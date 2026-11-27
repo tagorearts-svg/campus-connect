@@ -1,0 +1,1564 @@
+"use strict";
+/* ============ Utilities ============ */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const pad = n => String(n).padStart(2, "0");
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseISO = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const fmtDate = s => (typeof s === "string" ? parseISO(s) : s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+const fmtShort = s => (typeof s === "string" ? parseISO(s) : s).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+const inr = n => "₹" + Number(n).toLocaleString("en-IN");
+const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
+const tone = p => (p >= 85 ? "ok" : p >= 75 ? "warn" : "bad");
+let _id = 1000; const nid = () => ++_id;
+const NOW = new Date();
+const TODAY = iso(NOW);
+const ROMAN = ["", "I", "II", "III", "IV", "V", "VI"];
+const daysBetween = (a, b) => Math.round((parseISO(b) - parseISO(a)) / 86400000) + 1;
+const addDays = (s, n) => { const d = parseISO(s); d.setDate(d.getDate() + n); return iso(d); };
+
+
+/* ============ Icons (Lucide-style strokes) ============ */
+const IC = {
+  home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  check: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+  cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  mega: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>',
+  book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  buoy: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="m4.93 4.93 4.24 4.24M14.83 9.17l4.24-4.24M14.83 14.83l4.24 4.24M9.17 14.83l-4.24 4.24"/>',
+  star: '<path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/><path d="M19 17v4M17 19h4"/>',
+  wallet: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+  id: '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M13 10h5M13 14h3"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+  more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
+  list: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01"/>',
+  pencil: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',
+  ok: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  xc: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  chart: '<path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/>',
+  building: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/>',
+  layers: '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
+  pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 5L2 7"/>',
+  phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>',
+  cap: '<path d="M22 10 12 5 2 10l10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+  trash: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7"/><circle cx="12" cy="12" r="3"/>',
+  right: '<path d="m9 18 6-6-6-6"/>',
+  trend: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
+  clip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M8 7h8M8 11h8M8 15h5"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
+};
+const icon = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || IC.info}</svg>`;
+const CREST = (cls = "crest-mark") => `<svg class="${cls}" viewBox="0 0 52 52" aria-hidden="true">
+  <circle cx="26" cy="26" r="25" fill="#38BDF8"/><circle cx="26" cy="26" r="21" fill="#0B2545"/>
+  <path d="M14 30c4-2 8-2 12 0 4-2 8-2 12 0v-11c-4-2-8-2-12 0-4-2-8-2-12 0z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M26 19v11" stroke="#fff" stroke-width="2"/><circle cx="26" cy="12.5" r="2.6" fill="#38BDF8"/>
+  <path d="M17 36h18" stroke="#38BDF8" stroke-width="2" stroke-linecap="round"/></svg>`;
+
+/* ============ Components ============ */
+const badge = (t, tn = "") => `<span class="badge ${tn}">${esc(t)}</span>`;
+const STATUS_TONE = { Pending: "warn", Approved: "ok", Rejected: "bad", Submitted: "info", "In Progress": "info", Resolved: "ok", Ready: "ok", Paid: "ok", Due: "warn", Overdue: "bad", Graded: "ok", Active: "ok", Disabled: "bad", Scheduled: "info", Completed: "ok", Open: "warn", Locked: "ok" };
+const sbadge = t => badge(t, STATUS_TONE[t] || "");
+const card = (title, body, action = "", cls = "") => `<section class="card ${cls}">${title ? `<div class="card-h"><h3>${title}</h3>${action}</div>` : ""}${body}</section>`;
+const stat = (label, value, sub, ic, tn = "") => `<div class="card stat"><div class="ic ${tn}">${icon(ic)}</div><div><small>${esc(label)}</small><b>${value}</b>${sub ? `<small>${sub}</small>` : ""}</div></div>`;
+const pageHead = (title, sub, actions = "") => `<div class="page-head"><div><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ""}</div>${actions ? `<div class="row">${actions}</div>` : ""}</div>`;
+const empty = (msg, ic = "info") => `<div class="empty"><div class="ic">${icon(ic)}</div><p>${esc(msg)}</p></div>`;
+const bar = (p, tn) => `<div class="bar" role="img" aria-label="${p}%"><i class="${tn || tone(p)}" style="width:${Math.max(0, Math.min(100, p))}%"></i></div>`;
+const table = (heads, rows, emptyMsg = "No records found.") => rows.length
+  ? `<div class="tbl-wrap"><table><thead><tr>${heads.map(h => `<th class="${h.startsWith(">") ? "r" : ""}">${esc(h.replace(/^>/, ""))}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`
+  : empty(emptyMsg, "search");
+const tabs = (key, items, cur) => `<div class="tabs" role="tablist">${items.map(([v, l]) => `<button role="tab" aria-selected="${v === cur}" data-act="ui" data-k="${key}" data-v="${v}">${esc(l)}</button>`).join("")}</div>`;
+const chips = (key, items, cur) => `<div class="chips">${items.map(([v, l]) => `<button class="chip" aria-pressed="${v === cur}" data-act="ui" data-k="${key}" data-v="${v}">${esc(l)}</button>`).join("")}</div>`;
+function ring(p, size = 120, label = "Overall") {
+  const r = size / 2 - 10, c = 2 * Math.PI * r, off = c * (1 - p / 100);
+  const col = p >= 85 ? "var(--ok)" : p >= 75 ? "#EAB308" : "var(--bad)";
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${label} ${p}%">
+    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="10"/>
+    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" transform="rotate(-90 ${size / 2} ${size / 2})"/>
+    <text x="50%" y="48%" text-anchor="middle" style="font:800 ${size / 5.2}px var(--f-display);fill:var(--ink)">${p}%</text>
+    <text x="50%" y="64%" text-anchor="middle" style="font:500 ${size / 11}px var(--f-body);fill:var(--muted)">${label}</text></svg>`;
+}
+/* Vertical bar chart (to scale, 0–max) */
+function barChart(data, { max = 100, h = 200, threshold = null, unit = "%", cls = "bar-r" } = {}) {
+  const w = Math.max(320, data.length * 64), padL = 34, padB = 26, padT = 18, iw = w - padL - 8, ih = h - padB - padT;
+  const bw = Math.min(38, (iw / data.length) * 0.55), y = v => padT + ih - (v / max) * ih;
+  const ticks = [0, max / 4, max / 2, (3 * max) / 4, max];
+  let s = `<svg class="chart" viewBox="0 0 ${w} ${h}" width="100%" style="max-width:${w}px" role="img">`;
+  ticks.forEach(t => { s += `<line class="gl" x1="${padL}" x2="${w - 8}" y1="${y(t)}" y2="${y(t)}"/><text x="${padL - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`; });
+  data.forEach(([l, v, c], i) => {
+    const cx = padL + (iw / data.length) * (i + 0.5);
+    s += `<rect class="${c || cls}" x="${cx - bw / 2}" y="${y(v)}" width="${bw}" height="${Math.max(0, padT + ih - y(v))}" rx="5"/>`;
+    s += `<text class="v" x="${cx}" y="${y(v) - 5}" text-anchor="middle">${v}${unit}</text><text x="${cx}" y="${h - 8}" text-anchor="middle">${esc(l)}</text>`;
+  });
+  if (threshold != null) s += `<line class="th" x1="${padL}" x2="${w - 8}" y1="${y(threshold)}" y2="${y(threshold)}"/><text x="${w - 10}" y="${y(threshold) - 5}" text-anchor="end" style="fill:var(--bad)">${threshold}${unit} minimum</text>`;
+  return `<div style="overflow-x:auto">${s}</svg></div>`;
+}
+function lineChart(data, { min = 70, max = 100, h = 200 } = {}) {
+  const w = 520, padL = 34, padB = 26, padT = 16, iw = w - padL - 14, ih = h - padB - padT;
+  const x = i => padL + (iw / (data.length - 1)) * i, y = v => padT + ih - ((v - min) / (max - min)) * ih;
+  let s = `<svg class="chart" viewBox="0 0 ${w} ${h}" width="100%" role="img">`;
+  for (let t = min; t <= max; t += (max - min) / 3) s += `<line class="gl" x1="${padL}" x2="${w - 14}" y1="${y(t)}" y2="${y(t)}"/><text x="${padL - 6}" y="${y(t) + 4}" text-anchor="end">${Math.round(t)}</text>`;
+  const pts = data.map(([, v], i) => `${x(i)},${y(v)}`).join(" ");
+  s += `<polygon class="ar" points="${x(0)},${padT + ih} ${pts} ${x(data.length - 1)},${padT + ih}"/><polyline class="ln" points="${pts}"/>`;
+  data.forEach(([l, v], i) => { s += `<circle cx="${x(i)}" cy="${y(v)}" r="${i === data.length - 1 ? 5 : 3}" fill="var(--sky)" stroke="var(--card)" stroke-width="2"/><text x="${x(i)}" y="${h - 8}" text-anchor="middle">${esc(l)}</text>`; });
+  const [ll, lv] = data[data.length - 1];
+  s += `<text class="v" x="${x(data.length - 1) - 8}" y="${y(lv) - 10}" text-anchor="end">${lv}%</text>`;
+  return s + "</svg>";
+}
+
+/* Form fields */
+function fld({ n, l, type = "text", req = false, val = "", ph = "", opts = null, hint = "", attrs = "", full = false }) {
+  const id = "f-" + n;
+  let input;
+  if (opts) input = `<select class="input" id="${id}" name="${n}" ${req ? "required" : ""} ${attrs}><option value="">Select…</option>${opts.map(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(v) === String(val) ? "selected" : ""}>${esc(t)}</option>`; }).join("")}</select>`;
+  else if (type === "textarea") input = `<textarea class="input" id="${id}" name="${n}" placeholder="${esc(ph)}" ${req ? "required" : ""} ${attrs}>${esc(val)}</textarea>`;
+  else input = `<input class="input" id="${id}" name="${n}" type="${type}" value="${esc(val)}" placeholder="${esc(ph)}" ${req ? "required" : ""} ${attrs}>`;
+  return `<div class="field ${full ? "full" : ""}" data-f="${n}"><label for="${id}">${esc(l)}${req ? ' <span class="req">*</span>' : ""}</label>${input}${hint ? `<span class="hint">${esc(hint)}</span>` : ""}<span class="msg"></span></div>`;
+}
+/* Validates using native attributes plus data-* rules; shows inline messages; returns values or null */
+function validateForm(form) {
+  let ok = true; const vals = {};
+  $$(".field", form).forEach(f => { f.classList.remove("err"); const m = $(".msg", f); if (m) m.textContent = ""; });
+  const fail = (el, msg) => { ok = false; const f = el.closest(".field"); if (f) { f.classList.add("err"); $(".msg", f).textContent = msg; } };
+  $$("input,select,textarea", form).forEach(el => {
+    if (!el.name) return;
+    const v = el.type === "file" ? el.files[0] : el.type === "checkbox" ? el.checked : el.value.trim();
+    vals[el.name] = v;
+    const label = (el.closest(".field")?.querySelector("label")?.textContent || "This field").replace("*", "").trim();
+    if (el.type === "checkbox" && el.required && !v) return fail(el, "Tick this box to continue.");
+    if (el.required && (v === "" || v == null || v === false)) return fail(el, `${label} is required.`);
+    if (el.type === "file") {
+      if (v && el.dataset.maxmb && v.size > el.dataset.maxmb * 1048576) return fail(el, `File is larger than ${el.dataset.maxmb} MB.`);
+      if (v && el.accept && !el.accept.split(",").some(a => v.name.toLowerCase().endsWith(a.trim()))) return fail(el, `Use one of: ${el.accept}.`);
+      return;
+    }
+    if (v === "") return;
+    if (el.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return fail(el, "Enter a valid email address.");
+    if (el.dataset.pattern && !new RegExp(el.dataset.pattern).test(v)) return fail(el, el.dataset.msg || "Invalid format.");
+    if (el.minLength > 0 && v.length < el.minLength) return fail(el, `Enter at least ${el.minLength} characters (${v.length} so far).`);
+    if (el.type === "number") {
+      const n = Number(v);
+      if (el.min !== "" && n < Number(el.min)) return fail(el, `Must be ${el.min} or more.`);
+      if (el.max !== "" && n > Number(el.max)) return fail(el, `Must be ${el.max} or less.`);
+    }
+    if (el.type === "date" && el.dataset.minDate && v < el.dataset.minDate) return fail(el, el.dataset.minMsg || `Choose ${fmtDate(el.dataset.minDate)} or later.`);
+    if (el.type === "date" && el.dataset.after) { const o = form.elements[el.dataset.after]?.value; if (o && v < o) return fail(el, "End date cannot be before the start date."); }
+  });
+  if (!ok) $(".field.err .input", form)?.focus();
+  return ok ? vals : null;
+}
+
+/* Toast, modal, busy */
+function toast(msg, kind = "ok") {
+  const t = document.createElement("div");
+  t.className = "toast " + kind; t.innerHTML = icon(kind === "bad" ? "xc" : kind === "info" ? "info" : "ok") + `<span>${esc(msg)}</span>`;
+  $("#toasts").appendChild(t); setTimeout(() => t.remove(), 3600);
+}
+function openModal({ title, body, foot = "", wide = false }) {
+  $("#modal-root").innerHTML = `<div class="overlay" data-act="overlay"><div class="modal ${wide ? "wide" : ""}" role="dialog" aria-modal="true" aria-labelledby="m-title">
+    <div class="modal-h"><h2 id="m-title">${title}</h2><button class="icon-btn" data-act="close-modal" aria-label="Close">${icon("x")}</button></div>
+    <div class="modal-b">${body}</div>${foot ? `<div class="modal-f">${foot}</div>` : ""}</div></div>`;
+  setTimeout(() => $("#modal-root .modal input:not([type=hidden]), #modal-root .modal select, #modal-root .modal textarea")?.focus(), 30);
+}
+const closeModal = () => { $("#modal-root").innerHTML = ""; };
+let _confirmFn = null;
+function confirmBox(title, text, yesLabel, fn, danger = true) {
+  _confirmFn = fn;
+  openModal({ title, body: `<p>${text}</p>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn ${danger ? "btn-bad" : "btn-primary"}" data-act="confirm-yes">${esc(yesLabel)}</button>` });
+}
+async function busy(btn, ms = 650) {
+  if (!btn) { await sleep(ms); return () => {}; }
+  const html = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="spin"></span> ${btn.dataset.busy || "Saving…"}`;
+  await sleep(ms);
+  return () => { btn.disabled = false; btn.innerHTML = html; };
+}
+async function copyText(text, okMsg) {
+  try { await navigator.clipboard.writeText(text); toast(okMsg || "Copied to clipboard"); }
+  catch { openModal({ title: "Copy the text below", body: `<textarea class="input" style="min-height:220px" readonly id="copy-fallback">${esc(text)}</textarea><p class="muted">Your browser blocked clipboard access. Select the text and copy it.</p>` }); setTimeout(() => $("#copy-fallback")?.select(), 50); }
+}
+const toCSV = rows => rows.map(r => r.map(c => /[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c).join(",")).join("\n");
+
+
+/* =====================================================================
+   CAMPUS CONNECT · app core: Supabase client, lookups, auth, shell
+   ===================================================================== */
+const CFG = window.CAMPUS_CONFIG || {};
+const CONFIGURED = !!(window.supabase && CFG.supabaseUrl && CFG.supabaseAnonKey && !/YOUR-/.test(CFG.supabaseUrl + CFG.supabaseAnonKey));
+const sb = CONFIGURED ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
+
+const PERIODS = [["I", "9:00", "9:50"], ["II", "9:50", "10:40"], ["III", "10:55", "11:45"], ["IV", "11:45", "12:35"], ["V", "1:30", "2:20"], ["VI", "2:20", "3:10"]];
+const PERIOD_MIN = [[540, 590], [590, 640], [655, 705], [705, 755], [810, 860], [860, 910]];
+if (Array.isArray(CFG.periods) && CFG.periods.length === 6) { CFG.periods.forEach((p, i) => { PERIODS[i] = [ROMAN[i + 1], p[0], p[1]]; const m = s => { const [h, mm] = s.split(":").map(Number); return (h < 8 ? h + 12 : h) * 60 + mm; }; PERIOD_MIN[i] = [m(p[0]), m(p[1])]; }); }
+
+const S = { session: null, me: null, sp: null, settings: null, route: "dashboard", ui: {}, loading: false, data: {}, error: null, booted: false, recovery: false };
+const L = { departments: [], courses: [], sections: [], subjects: [], staff: [], fprofiles: [], allocations: [] };
+Object.assign(STATUS_TONE, { Withdrawn: "plain", Waived: "plain", "On duty": "info", Present: "ok", Absent: "bad" });
+
+/* ---------- Data helpers ---------- */
+async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
+async function fetchAll(make) { let out = [], from = 0; for (;;) { const rows = await q(make().range(from, from + 999)); out = out.concat(rows); if (rows.length < 1000) return out; from += 1000; } }
+function errMsg(e) {
+  const m = String(e?.message || e || "");
+  if (/CC_NOT_REGISTERED|Database error saving new user/i.test(m)) return "This email is not registered with the college. Ask the college office to add it first.";
+  if (e?.code === "23505" || /duplicate key/i.test(m)) return "This value already exists. It must be unique.";
+  if (e?.code === "23503" || /foreign key/i.test(m)) return "This record is used elsewhere (for example by classes, subjects or students), so it cannot be removed or changed this way.";
+  if (e?.code === "23514" || /check constraint/i.test(m)) return "One of the values is outside the allowed range or format.";
+  if (e?.code === "42501" || /row-level security|permission denied/i.test(m)) return "You do not have permission to do this.";
+  if (/Invalid login credentials/i.test(m)) return "The email or password is incorrect.";
+  if (/Email not confirmed/i.test(m)) return "Confirm your email first. Open the link we sent to your inbox, then sign in.";
+  if (/Failed to fetch|NetworkError/i.test(m)) return "Cannot reach the server. Check your internet connection and try again.";
+  return m || "Something went wrong. Please try again.";
+}
+const one = x => (Array.isArray(x) ? x[0] : x) || null;
+const stLabel = s => ({ pending: "Pending", approved: "Approved", rejected: "Rejected", withdrawn: "Withdrawn", submitted: "Submitted", in_progress: "In Progress", resolved: "Resolved", ready: "Ready", due: "Due", paid: "Paid", waived: "Waived", present: "Present", absent: "Absent", on_duty: "On duty" }[s] || s);
+const safeName = n => n.replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80);
+async function uploadFile(bucket, file) {
+  const path = `${S.session.user.id}/${Date.now()}-${safeName(file.name)}`;
+  const { error } = await sb.storage.from(bucket).upload(path, file, { upsert: false, contentType: file.type || undefined });
+  if (error) throw error; return path;
+}
+async function openStored(bucket, path) {
+  const w = window.open("", "_blank");
+  try { const { data, error } = await sb.storage.from(bucket).createSignedUrl(path, 3600); if (error) throw error; if (w) w.location = data.signedUrl; else location.href = data.signedUrl; }
+  catch (e) { if (w) w.close(); toast(errMsg(e), "bad"); }
+}
+function downloadText(filename, text, type = "text/csv") {
+  const url = URL.createObjectURL(new Blob([text], { type: type + ";charset=utf-8" }));
+  const a = document.createElement("a"); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function printHTML(title, inner) {
+  const w = window.open("", "_blank"); if (!w) { toast("Allow pop-ups to print.", "bad"); return; }
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:Inter,system-ui,sans-serif;color:#0E1B2E;margin:32px}h1{font-size:18px;margin:0}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid #CBD6E4;padding:6px 8px;text-align:left}.m{color:#5A6A80;font-size:12px}</style></head><body>${inner}<script>setTimeout(()=>print(),300)<\/script></body></html>`);
+  w.document.close();
+}
+
+/* ---------- Day order (from college settings) ---------- */
+function isWorking(d) { const s = iso(d); return d.getDay() !== 0 && !(S.settings?.holidays || []).includes(s); }
+function dayOrderFor(date) {
+  if (!S.settings) return 0;
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  if (!isWorking(d)) return 0;
+  const base = parseISO(S.settings.day_order_start); let n = 0; const step = d >= base ? 1 : -1; const cur = new Date(base); let g = 0;
+  while (cur.getTime() !== d.getTime() && g++ < 3000) { cur.setDate(cur.getDate() + step); if (isWorking(cur)) n += step; }
+  return (((n % 6) + 6) % 6) + 1;
+}
+const todayDO = () => dayOrderFor(NOW);
+function nextWorkingDO() { const d = new Date(NOW); for (let i = 0; i < 14; i++) { const x = dayOrderFor(d); if (x) return x; d.setDate(d.getDate() + 1); } return 1; }
+function currentPeriodIdx() { const m = NOW.getHours() * 60 + NOW.getMinutes(); return PERIOD_MIN.findIndex(([a, b]) => m >= a && m < b); }
+const minAtt = () => S.settings?.min_attendance ?? 75;
+const toneAtt = p => (p >= minAtt() + 10 ? "ok" : p >= minAtt() ? "warn" : "bad");
+
+/* ---------- Lookups (small reference tables, loaded once after sign-in) ---------- */
+async function loadLookups() {
+  const [st, d, c, s, sub, staff, fp, cs] = await Promise.all([
+    q(sb.from("settings").select("*").maybeSingle()),
+    q(sb.from("departments").select("*").order("name")),
+    q(sb.from("courses").select("*").order("name")),
+    q(sb.from("class_sections").select("*").order("year").order("section")),
+    q(sb.from("subjects").select("*").order("semester").order("code")),
+    q(sb.from("people").select("id,full_name,email,phone,role,department_id,is_active,auth_user_id").neq("role", "student").order("full_name")),
+    q(sb.from("faculty_profiles").select("*")),
+    q(sb.from("class_subjects").select("*")),
+  ]);
+  S.settings = st; Object.assign(L, { departments: d, courses: c, sections: s, subjects: sub, staff, fprofiles: fp, allocations: cs });
+}
+const byId = (arr, id) => arr.find(x => x.id === id) || null;
+const deptName = id => byId(L.departments, id)?.name || "–";
+const courseOf = sec => byId(L.courses, sec?.course_id);
+function sectionLabel(secOrId) { const s = typeof secOrId === "string" ? byId(L.sections, secOrId) : secOrId; if (!s) return "–"; const c = courseOf(s); return `${ROMAN[s.year] || s.year} ${c ? c.code : "?"} – ${s.section}`; }
+const subjectOf = cs => byId(L.subjects, cs?.subject_id);
+const csLabel = cs => { const c = typeof cs === "string" ? byId(L.allocations, cs) : cs; return c ? `${sectionLabel(c.section_id)} · ${subjectOf(c)?.name || "?"}` : "–"; };
+const staffName = id => byId(L.staff, id)?.full_name || "Not assigned";
+const myAllocations = () => L.allocations.filter(a => a.faculty_id === S.me?.id);
+const myAdvised = () => L.sections.filter(s => s.advisor_id === S.me?.id);
+const deptOfSection = sec => courseOf(typeof sec === "string" ? byId(L.sections, sec) : sec)?.department_id;
+
+/* ---------- Data sets fetched per page ---------- */
+const FETCH = {
+  notices: () => q(sb.from("announcements").select("*").order("published_at", { ascending: false }).limit(300)),
+  myAtt: () => q(sb.from("attendance_summary").select("*").eq("student_id", S.me.id)),
+  myAttRows: () => q(sb.from("attendance").select("date,period,status,class_subject_id").eq("student_id", S.me.id).order("date", { ascending: false }).limit(600)),
+  myTT: () => S.sp?.section_id ? q(sb.from("timetables").select("*").eq("section_id", S.sp.section_id)) : [],
+  exams: () => q(sb.from("exams").select("*").order("exam_date")),
+  assignments: () => q(sb.from("assignments").select("*").order("due_date", { ascending: false })),
+  submissions: () => q(sb.from("assignment_submissions").select("*")),
+  materials: () => q(sb.from("study_materials").select("*").order("created_at", { ascending: false })),
+  marks: () => q(sb.from("internal_marks").select("*")),
+  leaves: () => q(sb.from("leave_requests").select("*, student:people!leave_requests_student_id_fkey(full_name,email,student_profiles(register_no,section_id))").order("created_at", { ascending: false }).limit(500)),
+  requests: () => q(sb.from("student_requests").select("*, student:people!student_requests_student_id_fkey(full_name,student_profiles(register_no,section_id))").order("created_at", { ascending: false }).limit(500)),
+  events: () => q(sb.from("events").select("*").order("event_date")),
+  regs: () => q(sb.from("event_registrations").select("*")),
+  seats: async () => { const r = await q(sb.rpc("event_seat_counts")); const m = {}; (r || []).forEach(x => (m[x.event_id] = Number(x.taken))); return m; },
+  fees: () => fetchAll(() => sb.from("fee_records").select("*, student:people!fee_records_student_id_fkey(full_name,student_profiles(register_no))").order("due_date", { ascending: false })),
+  facTT: () => { const ids = myAllocations().map(a => a.id); return ids.length ? q(sb.from("timetables").select("*").in("class_subject_id", ids)) : []; },
+  allTT: () => fetchAll(() => sb.from("timetables").select("*")),
+  classAtt: () => fetchAll(() => sb.from("class_attendance_summary").select("*")),
+  attSummary: () => fetchAll(() => sb.from("attendance_summary").select("*")),
+  students: () => fetchAll(() => sb.from("student_profiles").select("*, person:people!student_profiles_person_id_fkey(id,full_name,email,phone,department_id,is_active,auth_user_id)").order("register_no")),
+  counts: async () => { const c = async r => { const { count, error } = await sb.from("people").select("id", { count: "exact", head: true }).eq("role", r); if (error) throw error; return count || 0; }; const [s, f, h, a] = await Promise.all(["student", "faculty", "hod", "admin"].map(c)); const { count: t } = await sb.from("timetables").select("id", { count: "exact", head: true }); return { student: s, faculty: f, hod: h, admin: a, tt: t || 0 }; },
+};
+async function roster(sectionId) {
+  if (!sectionId) return [];
+  const rows = await q(sb.from("student_profiles").select("person_id,register_no,roll_no,status,person:people!student_profiles_person_id_fkey(full_name,email,phone)").eq("section_id", sectionId).eq("status", "Active").order("register_no"));
+  return rows.map(r => ({ id: r.person_id, reg: r.register_no, roll: r.roll_no, name: one(r.person)?.full_name || "–" }));
+}
+async function need(keys) { const vals = await Promise.all(keys.map(k => FETCH[k]())); keys.forEach((k, i) => (S.data[k] = vals[i])); }
+
+/* ---------- Navigation ---------- */
+const NAV = {
+  student: [["Overview", [["dashboard", "Dashboard", "home"], ["profile", "My Profile", "user"], ["idcard", "Digital ID", "id"]]],
+    ["Academics", [["attendance", "Attendance", "check"], ["timetable", "Timetable", "cal"], ["academics", "Academics", "book"], ["notices", "Notices", "bell"]]],
+    ["Services", [["leave", "Leave", "file"], ["helpdesk", "Help Desk", "buoy"], ["events", "Events", "star"], ["fees", "Fees", "wallet"]]]],
+  faculty: [["Overview", [["dashboard", "Dashboard", "home"], ["classes", "My Classes", "users"], ["timetable", "Timetable", "cal"]]],
+    ["Teaching", [["mark", "Mark Attendance", "check"], ["materials", "Study Materials", "upload"], ["assignments", "Assignments", "list"], ["marks", "Internal Marks", "pencil"]]],
+    ["Students", [["approvals", "Leave Approvals", "ok"], ["reports", "Attendance Reports", "chart"], ["notices", "Notices", "bell"]]]],
+  hod: [["Department", [["dashboard", "Dashboard", "home"], ["students", "Department Students", "users"], ["monitor", "Attendance Monitor", "chart"], ["ftimetable", "Faculty Timetable", "grid"], ["deptnotices", "Department Notices", "mega"]]],
+    ["My Teaching", [["classes", "My Classes", "book"], ["timetable", "My Timetable", "cal"], ["mark", "Mark Attendance", "check"], ["materials", "Study Materials", "upload"], ["assignments", "Assignments", "list"], ["marks", "Internal Marks", "pencil"]]],
+    ["Students", [["approvals", "Leave Approvals", "ok"], ["reports", "Attendance Reports", "file"], ["notices", "Notices", "bell"]]]],
+  admin: [["Overview", [["dashboard", "Dashboard", "chart"], ["settings-page", "College Settings", "building"]]],
+    ["Academic setup", [["departments", "Departments", "building"], ["courses", "Courses", "layers"], ["sections", "Classes", "users"], ["subjects", "Subjects", "book"], ["allocations", "Teaching Allocation", "pencil"], ["timetables", "Timetables", "grid"]]],
+    ["People", [["staff", "Staff (HOD, Faculty)", "shield"], ["students", "Students", "cap"]]],
+    ["Office", [["circulars", "Circulars", "mega"], ["exams", "Examinations", "file"], ["events", "Events", "star"], ["fees", "Fees", "wallet"], ["helpdesk", "Help Desk", "buoy"], ["attendance", "Attendance", "check"]]]],
+};
+const BOTTOM = { student: ["dashboard", "attendance", "timetable", "notices"], faculty: ["dashboard", "mark", "approvals", "timetable"], hod: ["dashboard", "students", "mark", "approvals"], admin: ["dashboard", "students", "staff", "circulars"] };
+const navItems = role => NAV[role].flatMap(g => g[1]);
+const navLabel = (role, r) => (navItems(role).find(x => x[0] === r) || [r, "Page"])[1];
+const VIEWS = { student: {}, faculty: {}, hod: {}, admin: {} };
+const LOAD = { student: {}, faculty: {}, hod: {}, admin: {} };
+const AFTER = [];
+
+/* ---------- Render ---------- */
+function render() {
+  const root = $("#root");
+  if (!CONFIGURED) { root.innerHTML = viewNotConfigured(); return; }
+  if (!S.booted) { root.innerHTML = `<div class="login-form-wrap" style="min-height:100%"><div class="stack" style="align-items:center">${CREST()}<span class="spin" style="color:var(--sky-ink)"></span></div></div>`; return; }
+  if (!S.session || !S.me) { root.innerHTML = viewLogin(); return; }
+  const role = S.me.role;
+  if (!S.settings) { root.innerHTML = role === "admin" ? viewSetup() : viewNotReady(); return; }
+  const items = navItems(role);
+  if (!items.some(i => i[0] === S.route)) S.route = "dashboard";
+  const view = VIEWS[role][S.route];
+  const initials = S.me.full_name.split(/\s+/).filter(w => /^[A-Za-z]/.test(w) && !/^(Dr|Mr|Mrs|Ms|Prof)\.?$/i.test(w)).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "U";
+  const roleLabel = { student: "Student", faculty: "Faculty", hod: "Head of Department", admin: "Administrator" }[role];
+  const avatar = S.ui.photoUrl ? `<img src="${esc(S.ui.photoUrl)}" alt="">` : esc(initials);
+  root.innerHTML = `<div class="app">
+    <aside class="side" aria-label="Main navigation">
+      <div class="crest">${CREST()}<div style="min-width:0"><div class="crest-name">Campus Connect</div><div class="crest-sub">${esc(S.settings.college_name)}</div></div></div>
+      <nav class="nav">${NAV[role].map(([g, its]) => `<div class="nav-label">${g}</div>` + its.map(([r, l, ic]) => `<a href="#${r}" ${r === S.route ? 'aria-current="page"' : ""}>${icon(ic)}<span>${l}</span></a>`).join("")).join("")}</nav>
+      <div class="side-user"><div class="avatar">${avatar}</div><div style="min-width:0"><b>${esc(S.me.full_name)}</b><span>${roleLabel}</span></div><button data-act="logout" aria-label="Sign out" title="Sign out">${icon("logout")}</button></div>
+    </aside>
+    <div class="main">
+      <header class="topbar">${CREST("mob-crest")}
+        <div style="min-width:0"><div class="t-title">${esc(navLabel(role, S.route))}</div><div class="t-sub">${esc(S.settings.college_name)} · Academic year ${esc(S.settings.academic_year.replace("-", "–"))}</div></div>
+        <div class="spacer"></div>
+        ${role !== "admin" ? `<a class="icon-btn" href="#notices" aria-label="Notices">${icon("bell")}</a>` : ""}
+        <button class="icon-btn" data-act="logout" aria-label="Sign out" title="Sign out">${icon("logout")}</button>
+      </header>
+      <main class="content" id="content">${S.loading ? skeleton() : S.error ? errorState(S.error) : view ? safeView(view) : empty("This page is not available.")}</main>
+    </div>
+    <nav class="bottom-nav" aria-label="Quick navigation">
+      ${BOTTOM[role].map(r => { const it = items.find(x => x[0] === r); return `<a href="#${r}" ${r === S.route ? 'aria-current="page"' : ""}>${icon(it[2])}<span>${it[1].replace("Department ", "").replace("Mark Attendance", "Attendance").replace("Leave Approvals", "Approvals").replace(" (HOD, Faculty)", "")}</span></a>`; }).join("")}
+      <button data-act="more" ${BOTTOM[role].includes(S.route) ? "" : 'aria-current="page"'}>${icon("more")}<span>More</span></button>
+    </nav></div>`;
+  if (!S.loading) { while (AFTER.length) { try { AFTER.shift()(); } catch (e) { console.error(e); } } }
+}
+function safeView(v) { try { return v(); } catch (e) { console.error(e); return errorState(e); } }
+const errorState = e => `<section class="card"><div class="empty"><div class="ic" style="background:var(--bad-soft);color:var(--bad)">${icon("alert")}</div><b>This page could not load</b><p>${esc(errMsg(e))}</p><button class="btn btn-primary btn-sm" data-act="retry">Try again</button></div></section>`;
+function skeleton() { return `<div class="skel" style="height:34px;width:40%"></div><div class="grid g4">${'<div class="skel" style="height:96px"></div>'.repeat(4)}</div><div class="grid g-main"><div class="skel" style="height:280px"></div><div class="skel" style="height:280px"></div></div>`; }
+let _navSeq = 0;
+async function go(route) {
+  S.route = route || "dashboard"; S.error = null; S.ui.crudQ = ""; S.ui.sQ = "";
+  $("#sheet-root").innerHTML = ""; closeModal();
+  if (!S.me || !S.settings) { render(); return; }
+  const role = S.me.role; if (!navItems(role).some(i => i[0] === S.route)) S.route = "dashboard";
+  const loader = LOAD[role][S.route];
+  const seq = ++_navSeq;
+  S.loading = !!loader; render(); window.scrollTo(0, 0);
+  if (loader) { try { await loader(); } catch (e) { console.error(e); if (seq === _navSeq) S.error = e; } }
+  if (seq !== _navSeq) return;
+  S.loading = false; render();
+}
+async function refresh() { const role = S.me.role, loader = LOAD[role][S.route]; try { if (loader) await loader(); S.error = null; } catch (e) { S.error = e; } rerender(); }
+function rerender() { const y = window.scrollY; render(); window.scrollTo(0, y); }
+window.addEventListener("hashchange", () => { if (S.me && S.settings) go(location.hash.slice(1)); });
+
+/* ---------- Event delegation ---------- */
+const ACT = {}; const FORM = {};
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-act]"); if (!t) return;
+  if (t.dataset.act === "overlay" && e.target !== t) return;
+  const fn = ACT[t.dataset.act]; if (fn) { e.preventDefault(); fn(t, e); }
+});
+document.addEventListener("submit", async e => {
+  const form = e.target, name = form.dataset.form; if (!name || !FORM[name]) return;
+  e.preventDefault();
+  const vals = validateForm(form);
+  const btn = form.querySelector("[type=submit]") || document.querySelector(`[form="${form.id}"]`);
+  if (!vals) { toast("Please fix the highlighted fields.", "bad"); return; }
+  try { await FORM[name](vals, btn, form); }
+  catch (err) { console.error(err); if (btn) { btn.disabled = false; if (btn.dataset.html) btn.innerHTML = btn.dataset.html; } toast(errMsg(err), "bad"); }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeModal(); $("#sheet-root").innerHTML = ""; } });
+document.addEventListener("input", e => {
+  const el = e.target, f = el.closest?.(".field.err"); if (f) { f.classList.remove("err"); const m = $(".msg", f); if (m) m.textContent = ""; }
+  const map = { "n-search": "nQ", "s-search": "sQ", "crud-search": "crudQ" }, k = map[el.id];
+  if (k) { S.ui[k] = el.value; const pos = el.selectionStart; rerender(); const n = document.getElementById(el.id); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
+});
+document.addEventListener("change", e => { const k = e.target.dataset?.ui; if (k) { S.ui[k] = e.target.value; if (e.target.dataset.reload) refresh(); else rerender(); } });
+/* busy() that remembers the original label so errors can restore it */
+const _busy = busy;
+async function busyBtn(btn, ms = 0) { if (btn) btn.dataset.html = btn.innerHTML; return _busy(btn, ms); }
+ACT["close-modal"] = closeModal; ACT.overlay = closeModal;
+ACT["confirm-yes"] = async t => { const fn = _confirmFn; _confirmFn = null; const done = await busyBtn(t); try { if (fn) await fn(); closeModal(); } catch (e) { toast(errMsg(e), "bad"); } finally { done(); } };
+ACT.ui = t => { S.ui[t.dataset.k] = t.dataset.v; rerender(); };
+ACT.retry = () => go(S.route);
+ACT["ui-go"] = t => { S.ui[t.dataset.k] = t.dataset.v; const r = t.getAttribute("href").slice(1); if (r === S.route) rerender(); else location.hash = r; };
+ACT.logout = () => confirmBox("Sign out?", "You will return to the sign-in page.", "Sign out", async () => { await sb.auth.signOut(); }, false);
+ACT.more = () => {
+  const role = S.me.role;
+  $("#sheet-root").innerHTML = `<div class="overlay" data-act="close-sheet" style="place-items:end stretch;padding:0"></div><div class="sheet" role="dialog" aria-label="All pages"><div class="row between"><h3>All pages</h3><button class="icon-btn" data-act="close-sheet" aria-label="Close">${icon("x")}</button></div>
+  <div class="sheet-grid">${navItems(role).map(([r, l, ic]) => `<a href="#${r}" ${r === S.route ? 'aria-current="page"' : ""}>${icon(ic, "lg")}<span>${l}</span></a>`).join("")}</div>
+  <button class="btn btn-ghost btn-block" style="margin-top:14px" data-act="logout">${icon("logout")} Sign out</button></div>`;
+};
+ACT["close-sheet"] = () => { $("#sheet-root").innerHTML = ""; };
+ACT["open-stored"] = t => openStored(t.dataset.bucket, t.dataset.path);
+
+/* ---------- Auth lifecycle ---------- */
+async function loadMe() {
+  S.me = null; S.sp = null; S.ui = {};
+  if (!S.session) return;
+  const me = await q(sb.from("people").select("*").eq("auth_user_id", S.session.user.id).maybeSingle());
+  if (!me) { await sb.auth.signOut(); S.ui.loginError = "Your sign-in is not linked to a college record. Contact the college office."; return; }
+  if (!me.is_active) { await sb.auth.signOut(); S.ui.loginError = "Your account has been deactivated. Contact the college office."; return; }
+  S.me = me;
+  await loadLookups();
+  if (me.role === "student") {
+    S.sp = await q(sb.from("student_profiles").select("*").eq("person_id", me.id).maybeSingle());
+    if (S.sp?.photo_path) { const { data } = await sb.storage.from("photos").createSignedUrl(S.sp.photo_path, 3600 * 12); S.ui.photoUrl = data?.signedUrl || null; }
+  }
+}
+async function boot() {
+  if (!CONFIGURED) { render(); return; }
+  const { data } = await sb.auth.getSession();
+  S.session = data.session;
+  try { await loadMe(); } catch (e) { console.error(e); S.ui.loginError = errMsg(e); }
+  S.booted = true;
+  if (S.me && S.settings) go(location.hash.slice(1) || "dashboard"); else { if (!S.session) await checkSetup(); render(); }
+  sb.auth.onAuthStateChange(async (event, session) => {
+    if (event === "PASSWORD_RECOVERY") { S.recovery = true; S.session = session; render(); openRecovery(); return; }
+    if (event === "TOKEN_REFRESHED" || event === "USER_UPDATED" || event === "INITIAL_SESSION") { S.session = session; return; }
+    if (event === "SIGNED_IN" && S.me && session?.user?.id === S.session?.user?.id) { S.session = session; return; }
+    S.session = session;
+    try { await loadMe(); } catch (e) { S.ui.loginError = errMsg(e); }
+    if (!S.session) await checkSetup();
+    if (S.me && S.settings) { go(location.hash.slice(1) || "dashboard"); } else render();
+  });
+}
+async function checkSetup() { try { const { data } = await sb.rpc("setup_needed"); S.ui.setupNeeded = !!data; } catch { S.ui.setupNeeded = false; } }
+
+/* ---------- Screens before sign-in ---------- */
+function viewNotConfigured() {
+  return `<div class="login-form-wrap" style="min-height:100%"><div class="card stack" style="max-width:560px">
+    <div class="row">${CREST()}<div><h2>Campus Connect is not connected yet</h2><p class="muted">Add your Supabase project details to <span class="mono">config.js</span>.</p></div></div>
+    <ol style="margin:0;padding-left:20px;line-height:1.8"><li>Create a free project at supabase.com.</li><li>Run <span class="mono">supabase/schema.sql</span> and then <span class="mono">supabase/policies.sql</span> in the SQL Editor.</li><li>Copy the Project URL and the <b>anon public</b> key from Project Settings → API into <span class="mono">config.js</span>.</li><li>Reload this page. The first account you create becomes the Administrator.</li></ol>
+    <p class="muted" style="font-size:.8rem">See README.md for the full guide.</p></div></div>`;
+}
+function viewNotReady() {
+  return `<div class="login-form-wrap" style="min-height:100%"><div class="card stack" style="max-width:480px;text-align:center;align-items:center">${CREST()}<h2>College setup is not finished</h2><p class="muted">The administrator has not completed the college settings yet. Please try again later.</p><button class="btn btn-ghost" data-act="logout">${icon("logout")} Sign out</button></div></div>`;
+}
+function brandPanel() {
+  const name = S.settings?.college_name || CFG.collegeName || "Your College";
+  return `<section class="login-brand">
+      <div class="crest">${CREST()}<div><div class="crest-name">${esc(name.toUpperCase())}</div><div class="crest-sub">${esc(CFG.collegePlace || "")}${CFG.affiliation ? " · " + esc(CFG.affiliation) : ""}</div></div></div>
+      <div class="login-hero"><div class="eyebrow" style="color:#7DD3FC">Campus Connect</div><h1 style="margin-top:8px">Your College.<br>Your Campus.<br><span>Your Future.</span></h1>
+        <p>Attendance, timetables, notices, leave, marks, fees and your digital ID in one place, for students, faculty, HODs and the college office.</p></div>
+      <div class="login-facts"><div><b>4 roles</b><span>Student, Faculty, HOD, Admin</span></div><div><b>I–VI</b><span>Day Order timetable</span></div><div><b>Secure</b><span>Each person sees only their records</span></div></div>
+    </section>`;
+}
+function viewLogin() {
+  const mode = S.ui.loginMode || (S.ui.setupNeeded ? "setup" : "signin");
+  const tabsHtml = `<div class="role-tabs" style="grid-template-columns:repeat(${S.ui.setupNeeded ? 3 : 2},1fr)" role="group" aria-label="Choose">${[["signin", "Sign in"], ["activate", "Activate account"], ...(S.ui.setupNeeded ? [["setup", "First-time setup"]] : [])].map(([k, l]) => `<button type="button" aria-pressed="${k === mode}" data-act="login-mode" data-v="${k}">${l}</button>`).join("")}</div>`;
+  let body;
+  if (mode === "signin") body = `<form class="stack" data-form="signin" id="signin-form" novalidate>
+      ${fld({ n: "email", l: "College email", type: "email", req: true, attrs: 'autocomplete="username"' })}
+      ${fld({ n: "password", l: "Password", type: "password", req: true, attrs: 'autocomplete="current-password"' })}
+      <div class="row between"><span></span><button type="button" class="link" data-act="forgot">Forgot password?</button></div>
+      <button class="btn btn-primary btn-block" type="submit" style="padding:12px">Sign in ${icon("right", "sm")}</button></form>`;
+  else if (mode === "activate") body = `<form class="stack" data-form="activate" id="activate-form" novalidate>
+      <div class="alert info">${icon("info")}<div><p>Use the email the college office registered for you. You will set your own password.</p></div></div>
+      ${fld({ n: "email", l: "College email", type: "email", req: true, attrs: 'autocomplete="username"' })}
+      ${fld({ n: "password", l: "Choose a password", type: "password", req: true, attrs: 'minlength="8" autocomplete="new-password"', hint: "At least 8 characters." })}
+      ${fld({ n: "password2", l: "Confirm password", type: "password", req: true, attrs: 'autocomplete="new-password"' })}
+      <button class="btn btn-primary btn-block" type="submit" style="padding:12px">Activate my account</button></form>`;
+  else body = `<form class="stack" data-form="setupadmin" id="setup-form" novalidate>
+      <div class="alert warn">${icon("shield")}<div><b>No administrator exists yet.</b><p>The account you create now becomes the college Administrator. Do this once, right after installing.</p></div></div>
+      ${fld({ n: "full_name", l: "Your full name", req: true, attrs: 'minlength="3"' })}
+      ${fld({ n: "email", l: "Email", type: "email", req: true })}
+      ${fld({ n: "password", l: "Password", type: "password", req: true, attrs: 'minlength="8" autocomplete="new-password"', hint: "At least 8 characters." })}
+      ${fld({ n: "password2", l: "Confirm password", type: "password", req: true, attrs: 'autocomplete="new-password"' })}
+      <button class="btn btn-primary btn-block" type="submit" style="padding:12px">Create administrator account</button></form>`;
+  return `<div class="login">${brandPanel()}<section class="login-form-wrap"><div class="login-form">
+    <div><h2 style="font-size:1.5rem">${mode === "signin" ? "Sign in" : mode === "activate" ? "Activate your account" : "First-time setup"}</h2><p class="muted" style="margin-top:4px">${mode === "signin" ? "Welcome back. Use your college email." : mode === "activate" ? "First time here? Set up your password." : "Create the administrator account."}</p></div>
+    ${tabsHtml}<div id="login-msg">${S.ui.loginError ? `<div class="alert bad">${icon("alert")}<div><p>${esc(S.ui.loginError)}</p></div></div>` : S.ui.loginInfo ? `<div class="alert ok">${icon("ok")}<div><p>${esc(S.ui.loginInfo)}</p></div></div>` : ""}</div>
+    ${body}</div></section></div>`;
+}
+ACT["login-mode"] = t => { S.ui.loginMode = t.dataset.v; S.ui.loginError = ""; S.ui.loginInfo = ""; render(); };
+const loginMsg = (msg, ok = false) => { $("#login-msg").innerHTML = `<div class="alert ${ok ? "ok" : "bad"}">${icon(ok ? "ok" : "alert")}<div><p>${esc(msg)}</p></div></div>`; };
+function samePw(v, form) { if (v.password !== v.password2) { const f = $('[data-f="password2"]', form); f.classList.add("err"); $(".msg", f).textContent = "Passwords do not match."; return false; } return true; }
+FORM.signin = async (v, btn) => {
+  const done = await busyBtn(btn); S.ui.loginError = "";
+  const { error } = await sb.auth.signInWithPassword({ email: v.email, password: v.password });
+  done(); if (error) loginMsg(errMsg(error));
+};
+FORM.activate = async (v, btn, form) => {
+  if (!samePw(v, form)) return;
+  const done = await busyBtn(btn);
+  const { data, error } = await sb.auth.signUp({ email: v.email, password: v.password, options: { emailRedirectTo: location.origin + location.pathname } });
+  done();
+  if (error) { loginMsg(errMsg(error)); return; }
+  if (!data.session) { S.ui.loginMode = "signin"; S.ui.loginInfo = `Account created. We sent a confirmation link to ${v.email}. Open it, then sign in here.`; render(); }
+};
+FORM.setupadmin = async (v, btn, form) => {
+  if (!samePw(v, form)) return;
+  const done = await busyBtn(btn);
+  const { data, error } = await sb.auth.signUp({ email: v.email, password: v.password, options: { data: { full_name: v.full_name }, emailRedirectTo: location.origin + location.pathname } });
+  done();
+  if (error) { loginMsg(errMsg(error)); return; }
+  S.ui.setupNeeded = false;
+  if (!data.session) { S.ui.loginMode = "signin"; S.ui.loginInfo = `Administrator account created. Confirm the link sent to ${v.email}, then sign in.`; render(); }
+};
+ACT.forgot = () => openModal({ title: "Reset your password", body: `<form id="forgot-form" data-form="forgot" novalidate class="stack"><p class="muted">Enter your college email. We will send a link to set a new password.</p>${fld({ n: "email", l: "College email", type: "email", req: true, val: $("#f-email")?.value || "" })}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="forgot-form" data-busy="Sending…">Send reset link</button>` });
+FORM.forgot = async (v, btn) => { const done = await busyBtn(btn); const { error } = await sb.auth.resetPasswordForEmail(v.email, { redirectTo: location.origin + location.pathname }); done(); if (error) throw error; closeModal(); toast(`If ${v.email} has an account, a reset link is on its way.`, "info"); };
+function openRecovery() { openModal({ title: "Set a new password", body: `<form id="rec-form" data-form="recover" novalidate class="stack">${fld({ n: "password", l: "New password", type: "password", req: true, attrs: 'minlength="8" autocomplete="new-password"' })}${fld({ n: "password2", l: "Confirm password", type: "password", req: true })}</form>`, foot: `<button class="btn btn-primary" type="submit" form="rec-form">Save password</button>` }); }
+FORM.recover = async (v, btn, form) => { if (!samePw(v, form)) return; const done = await busyBtn(btn); const { error } = await sb.auth.updateUser({ password: v.password }); done(); if (error) throw error; S.recovery = false; closeModal(); toast("Password updated"); history.replaceState(null, "", location.pathname); };
+
+/* ---------- First-time college setup (admin) ---------- */
+function settingsForm(st = {}) {
+  return `<form id="settings-form" data-form="settings" novalidate class="form-grid">
+    ${fld({ n: "college_name", l: "College name", req: true, val: st.college_name || CFG.collegeName || "", full: true, attrs: 'minlength="3"' })}
+    ${fld({ n: "college_place", l: "Place", val: st.college_place ?? CFG.collegePlace ?? "", ph: "e.g. Chromepet, Chennai – 44" })}
+    ${fld({ n: "affiliation", l: "Affiliation", val: st.affiliation ?? CFG.affiliation ?? "", ph: "e.g. Affiliated to the University of Madras" })}
+    ${fld({ n: "academic_year", l: "Academic year", req: true, val: st.academic_year || "", ph: "2026-27", attrs: 'data-pattern="^\\d{4}-\\d{2}$" data-msg="Use the format 2026-27."' })}
+    ${fld({ n: "min_attendance", l: "Minimum attendance %", type: "number", req: true, val: st.min_attendance ?? 75, attrs: 'min="0" max="100"' })}
+    ${fld({ n: "day_order_start", l: "A date that is Day Order I", type: "date", req: true, val: st.day_order_start || "", hint: "Day orders then rotate I–VI over working days, skipping Sundays and the holidays below." })}
+    ${fld({ n: "holidays", l: "Holidays (one date per line, YYYY-MM-DD)", type: "textarea", val: (st.holidays || []).join("\n"), full: true, ph: "2026-12-25\n2027-01-14" })}
+  </form>`;
+}
+function viewSetup() {
+  return `<div class="login-form-wrap" style="min-height:100%;align-items:flex-start"><div class="card stack" style="max-width:720px;width:100%">
+    <div class="row">${CREST()}<div><span class="eyebrow">Step 1 of 1</span><h2>Welcome, ${esc(S.me.full_name)}. Set up your college.</h2><p class="muted">You can change these later under College Settings.</p></div></div>
+    ${settingsForm()}<div class="row" style="justify-content:space-between"><button class="btn btn-ghost" data-act="logout">${icon("logout")} Sign out</button><button class="btn btn-primary" type="submit" form="settings-form" data-busy="Saving…">Save and continue</button></div></div></div>`;
+}
+function parseHolidays(txt) {
+  const out = []; for (const line of String(txt || "").split(/[\s,]+/)) { if (!line) continue; if (!/^\d{4}-\d{2}-\d{2}$/.test(line) || isNaN(parseISO(line))) throw new Error(`"${line}" is not a valid date. Use YYYY-MM-DD.`); out.push(line); }
+  return [...new Set(out)].sort();
+}
+FORM.settings = async (v, btn) => {
+  const holidays = parseHolidays(v.holidays);
+  if (!isWorking(parseISO(v.day_order_start)) || parseISO(v.day_order_start).getDay() === 0 || holidays.includes(v.day_order_start)) throw new Error("The Day Order I date must be a working day (not a Sunday or holiday).");
+  const done = await busyBtn(btn);
+  const row = { id: 1, college_name: v.college_name, college_place: v.college_place, affiliation: v.affiliation, academic_year: v.academic_year, min_attendance: Number(v.min_attendance), day_order_start: v.day_order_start, holidays };
+  try { S.settings = await q(sb.from("settings").upsert(row).select().single()); } finally { done(); }
+  toast("College settings saved");
+  if (S.route === "settings-page") rerender(); else go("dashboard");
+};
+
+/* =====================================================================
+   STUDENT
+   ===================================================================== */
+const mySection = () => byId(L.sections, S.sp?.section_id);
+const myCS = () => L.allocations.filter(a => a.section_id === S.sp?.section_id);
+const needFor = (a, t) => Math.max(0, Math.ceil((minAtt() / 100 * t - a) / (1 - minAtt() / 100)));
+const canMiss = (a, t) => Math.max(0, Math.floor((a - minAtt() / 100 * t) / (minAtt() / 100)));
+function attStats() {
+  const rows = myCS().map(cs => { const s = (S.data.myAtt || []).find(x => x.class_subject_id === cs.id); const a = s?.attended || 0, t = s?.conducted || 0; return { cs, sub: subjectOf(cs), a, t, p: t ? pct(a, t) : null, need: needFor(a, t), miss: canMiss(a, t) }; });
+  const A = rows.reduce((s, r) => s + r.a, 0), T = rows.reduce((s, r) => s + r.t, 0);
+  return { rows, A, T, p: T ? pct(A, T) : null, low: rows.filter(r => r.p != null && r.p < minAtt()) };
+}
+const attMarks = p => (p == null ? 0 : p >= 90 ? 5 : p >= 85 ? 4 : p >= 80 ? 3 : p >= 75 ? 2 : 0);
+const internal25 = (m, p) => Math.round((((Number(m.test1) || 0) + (Number(m.test2) || 0)) / 100 * 15 + ((Number(m.assignment) || 0) / 10) * 5 + attMarks(p)) * 10) / 10;
+function ttEntry(rows, d, p) { const r = (rows || []).find(x => x.day_order === d && x.period === p + 1); if (!r || !r.class_subject_id) return null; const cs = byId(L.allocations, r.class_subject_id); if (!cs) return null; return { cs, sub: subjectOf(cs), fac: staffName(cs.faculty_id), room: r.room || byId(L.sections, cs.section_id)?.room || "" }; }
+const subjLine = e => e ? `<b>${esc(e.sub?.name || "?")}</b><div class="muted" style="font-size:.78rem">${esc(e.fac)}${e.room ? " · " + esc(e.room) : ""}</div>` : `<span class="faint">Free period</span>`;
+const readKey = () => "cc-read-" + (S.me?.id || "");
+function readSet() { try { return new Set(JSON.parse(localStorage.getItem(readKey()) || "[]")); } catch { return new Set(); } }
+function markRead(ids) { const s = readSet(); ids.forEach(i => s.add(i)); try { localStorage.setItem(readKey(), JSON.stringify([...s].slice(-500))); } catch { /* storage unavailable */ } }
+const NOTICE_IC = { general: "mega", department: "building", exam: "file", event: "star", important: "alert" };
+const NOTICE_LABEL = { general: "General circular", department: "Department", exam: "Examination", event: "Event", important: "Important" };
+function noticeItem(n, read) { return `<button class="notice" data-act="open-notice" data-id="${n.id}"><span class="ic ${n.category}">${icon(NOTICE_IC[n.category])}</span><span style="flex:1;min-width:0"><span class="row" style="gap:6px"><span class="eyebrow">${NOTICE_LABEL[n.category]}</span><span class="faint" style="font-size:.74rem">· ${fmtShort(n.published_at.slice(0, 10))}</span></span><h4 style="margin-top:2px">${esc(n.title)}</h4><span class="muted" style="font-size:.8rem">${esc(n.issued_by)}</span></span>${read ? "" : '<span class="unread" title="Unread"></span>'}</button>`; }
+ACT["open-notice"] = t => {
+  const n = (S.data.notices || []).find(x => x.id === t.dataset.id); if (!n) return;
+  markRead([n.id]);
+  openModal({ title: esc(n.title), body: `<div class="row">${badge(NOTICE_LABEL[n.category], n.category === "important" ? "bad" : n.category === "exam" ? "warn" : "info")}<span class="muted">${esc(n.issued_by)} · ${fmtDate(n.published_at.slice(0, 10))}</span></div><p style="font-size:.95rem;line-height:1.65;white-space:pre-wrap">${esc(n.body)}</p><p class="muted">Audience: ${esc(n.audience)}${n.department_id ? " · " + esc(deptName(n.department_id)) : ""}</p>`, foot: `<button class="btn btn-primary" data-act="close-modal">Done</button>` });
+  rerender();
+};
+const noProfile = () => `<section class="card">${empty("Your student record is not complete yet. Ask the college office to assign your class.", "info")}</section>`;
+
+/* ---------- Dashboard ---------- */
+LOAD.student.dashboard = () => need(["myAtt", "myTT", "notices", "exams", "assignments", "submissions", "fees"]);
+VIEWS.student.dashboard = () => {
+  const st = attStats(), d = nextWorkingDO(), tdo = todayDO(), cur = tdo ? currentPeriodIdx() : -1, sec = mySection();
+  const myCourse = courseOf(sec);
+  const exams = (S.data.exams || []).filter(e => e.exam_date >= TODAY && byId(L.subjects, e.subject_id)?.course_id === myCourse?.id);
+  const subs = new Set((S.data.submissions || []).filter(x => x.student_id === S.me.id).map(x => x.assignment_id));
+  const pendingA = (S.data.assignments || []).filter(a => !subs.has(a.id) && a.due_date >= TODAY).sort((a, b) => a.due_date.localeCompare(b.due_date));
+  const due = (S.data.fees || []).filter(f => f.status === "due").reduce((x, f) => x + Number(f.amount), 0);
+  const hr = NOW.getHours(), greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
+  const read = readSet();
+  return `<section class="hero">
+    <div class="eyebrow" style="color:#7DD3FC">${NOW.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${tdo ? `Day Order ${ROMAN[tdo]}` : "Holiday"}</div>
+    <h1 style="margin-top:6px">${greet}, ${esc(S.me.full_name.split(" ")[0])}</h1>
+    <div class="meta">${S.sp ? `<span class="mono">${esc(S.sp.register_no)}</span>` : ""}${sec ? `<span>${esc(myCourse?.name || "")}</span><span>${esc(sectionLabel(sec))}${S.sp?.semester ? " · Semester " + S.sp.semester : ""}</span>` : "<span>Class not assigned yet</span>"}</div>
+    <div class="quick"><a href="#leave">${icon("file")}Apply leave</a><a href="#timetable">${icon("cal")}Timetable</a><a href="#idcard">${icon("id")}Digital ID</a><a href="#fees">${icon("wallet")}Fees</a><a href="#helpdesk">${icon("buoy")}Help desk</a><a href="#events">${icon("star")}Events</a></div>
+  </section>
+  ${st.low.length ? `<div class="alert warn">${icon("alert")}<div><b>Low attendance in ${st.low.map(r => esc(r.sub?.name || "")).join(", ")}</b><p>${st.low.map(r => `${esc(r.sub?.name || "")} is at ${r.p}%. Attend the next ${r.need} classes without absence to reach ${minAtt()}%.`).join(" ")}</p></div></div>` : ""}
+  <div class="grid g4">
+    ${stat("Overall attendance", st.p == null ? "–" : st.p + "%", st.T ? `${st.A} of ${st.T} hours` : "No classes marked yet", "check", st.p == null ? "" : toneAtt(st.p))}
+    ${stat("Pending assignments", pendingA.length, pendingA[0] ? `Next due ${fmtShort(pendingA[0].due_date)}` : "All caught up", "list", pendingA.length ? "warn" : "ok")}
+    ${stat("Upcoming exams", exams.length, exams[0] ? `${esc(byId(L.subjects, exams[0].subject_id)?.name || "")} on ${fmtShort(exams[0].exam_date)}` : "None scheduled", "file", "")}
+    ${stat("Fee dues", inr(due), due ? "See Fees for details" : "No dues", "wallet", due ? "bad" : "ok")}
+  </div>
+  <div class="grid g-main">
+    ${card(`${tdo ? "Today's" : "Next working day's"} timetable <span class="faint" style="font-weight:500">· Day Order ${ROMAN[d]}</span>`, sec ? `<div class="list">${PERIODS.map((p, i) => { const e = ttEntry(S.data.myTT, d, i); return `<div class="period ${i === cur && d === tdo ? "now" : ""}"><div class="pno">${p[0]}<small>${p[1]}</small></div><div style="min-width:0">${subjLine(e)}</div>${i === cur && d === tdo ? badge("Now", "info") : ""}</div>`; }).join("")}</div>` : empty("Your class has not been assigned yet."), `<a href="#timetable">Full timetable</a>`)}
+    ${card("Latest announcements", (S.data.notices || []).length ? `<div class="list">${S.data.notices.slice(0, 5).map(n => noticeItem(n, read.has(n.id))).join("")}</div>` : empty("No announcements yet."), `<a href="#notices">View all</a>`)}
+  </div>
+  <div class="grid g2">
+    ${card("Upcoming examinations", exams.length ? `<div class="list">${exams.slice(0, 5).map(e => `<div class="row" style="flex-wrap:nowrap"><div class="date-tile"><b>${parseISO(e.exam_date).getDate()}</b><span>${parseISO(e.exam_date).toLocaleDateString("en-IN", { month: "short" })}</span></div><div style="flex:1;min-width:0"><b>${esc(byId(L.subjects, e.subject_id)?.name || "")}</b><div class="muted" style="font-size:.78rem">${e.exam_type} · ${e.session === "FN" ? "Forenoon" : "Afternoon"}${e.hall ? " · " + esc(e.hall) : ""}</div></div>${badge(e.exam_type, e.exam_type === "University" ? "navy" : "info")}</div>`).join("")}</div>` : empty("No upcoming exams."), `<a href="#academics" data-act="ui-go" data-k="acadTab" data-v="exams">Exam timetable</a>`)}
+    ${card("Pending assignments", pendingA.length ? `<div class="list">${pendingA.slice(0, 5).map(a => { const left = daysBetween(TODAY, a.due_date) - 1; return `<div class="row between" style="flex-wrap:nowrap"><div style="min-width:0"><b>${esc(a.title)}</b><div class="muted" style="font-size:.78rem">${esc(subjectOf(byId(L.allocations, a.class_subject_id))?.name || "")} · Due ${fmtDate(a.due_date)}</div></div>${badge(left === 0 ? "Due today" : `${left} day${left > 1 ? "s" : ""} left`, left <= 1 ? "bad" : left <= 3 ? "warn" : "info")}</div>`; }).join("")}</div>` : empty("No pending assignments.", "ok"), `<a href="#academics" data-act="ui-go" data-k="acadTab" data-v="assign">All assignments</a>`)}
+  </div>`;
+};
+
+/* ---------- Profile ---------- */
+VIEWS.student.profile = () => {
+  const s = S.sp || {}, me = S.me, sec = mySection();
+  const dl = rows => `<dl style="display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:10px 16px;margin:0">${rows.map(([k, v]) => `<dt class="muted">${k}</dt><dd style="margin:0;font-weight:600;min-width:0;overflow-wrap:anywhere">${v || '<span class="faint">–</span>'}</dd>`).join("")}</dl>`;
+  return `${pageHead("My profile", "Contact details can be updated here. For other corrections, raise a request in the Help Desk.")}
+  <section class="card"><div class="row" style="gap:18px">
+    <div class="avatar xl">${S.ui.photoUrl ? `<img src="${esc(S.ui.photoUrl)}" alt="Profile photo">` : esc(me.full_name[0] || "?")}</div>
+    <div style="flex:1;min-width:200px"><h2 style="font-size:1.4rem">${esc(me.full_name)}</h2><p class="mono" style="color:var(--sky-ink);margin-top:2px">${esc(s.register_no || "")}</p><p class="muted">${sec ? esc(courseOf(sec)?.name || "") + " · " + esc(sectionLabel(sec)) : "Class not assigned"}</p></div>
+    <div class="row"><label class="btn btn-ghost" for="photo-in">${icon("upload")} Change photo</label><input type="file" id="photo-in" accept=".jpg,.jpeg,.png" hidden data-change="photo"><button class="btn btn-primary" data-act="edit-contact">${icon("pencil")} Edit contact details</button></div>
+  </div></section>
+  <div class="grid g3">
+    ${card("Academic", dl([["Register No.", `<span class="mono">${esc(s.register_no || "")}</span>`], ["Roll No.", esc(s.roll_no || "")], ["Programme", esc(courseOf(sec)?.name || "")], ["Department", esc(deptName(courseOf(sec)?.department_id))], ["Class", sec ? esc(sectionLabel(sec)) : ""], ["Semester", s.semester || ""], ["Batch", esc(s.batch || "")], ["Class advisor", sec?.advisor_id ? esc(staffName(sec.advisor_id)) : ""]]))}
+    ${card("Personal", dl([["Date of birth", s.dob ? fmtDate(s.dob) : ""], ["Gender", esc(s.gender || "")], ["Blood group", esc(s.blood_group || "")], ["Parent / guardian", esc(s.parent_name || "")], ["Parent phone", esc(s.parent_phone || "")]]))}
+    ${card("Contact", dl([["Email", esc(me.email)], ["Mobile", esc(me.phone || "")], ["Address", esc(s.address || "")]]))}
+  </div>`;
+};
+document.addEventListener("change", async e => {
+  if (e.target.dataset.change !== "photo") return;
+  const f = e.target.files[0]; if (!f) return;
+  if (f.size > 2 * 1048576) { toast("Photo must be under 2 MB.", "bad"); return; }
+  if (!/\.(jpe?g|png)$/i.test(f.name)) { toast("Use a JPG or PNG photo.", "bad"); return; }
+  try {
+    toast("Uploading photo…", "info");
+    const path = await uploadFile("photos", f);
+    await q(sb.from("student_profiles").update({ photo_path: path }).eq("person_id", S.me.id));
+    S.sp.photo_path = path; const { data } = await sb.storage.from("photos").createSignedUrl(path, 3600 * 12); S.ui.photoUrl = data?.signedUrl || null;
+    rerender(); toast("Profile photo updated");
+  } catch (err) { toast(errMsg(err), "bad"); }
+});
+ACT["edit-contact"] = () => {
+  const s = S.sp || {};
+  openModal({ title: "Edit contact details", body: `<form id="contact-form" data-form="contact" novalidate class="form-grid">
+    ${fld({ n: "phone", l: "Mobile number", val: S.me.phone || "", attrs: 'inputmode="numeric" maxlength="10" data-pattern="^[6-9]\\d{9}$" data-msg="Enter a 10-digit Indian mobile number."', hint: "10 digits, without +91" })}
+    ${fld({ n: "parent_phone", l: "Parent's mobile", val: s.parent_phone || "", attrs: 'inputmode="numeric" maxlength="10" data-pattern="^[6-9]\\d{9}$" data-msg="Enter a 10-digit Indian mobile number."' })}
+    ${fld({ n: "parent_name", l: "Parent / guardian name", val: s.parent_name || "" })}
+    ${fld({ n: "blood_group", l: "Blood group", val: s.blood_group || "", opts: ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] })}
+    ${fld({ n: "address", l: "Residential address", type: "textarea", val: s.address || "", full: true })}
+  </form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="contact-form">Save changes</button>` });
+};
+FORM.contact = async (v, btn) => {
+  const done = await busyBtn(btn);
+  try {
+    await q(sb.from("people").update({ phone: v.phone || null }).eq("id", S.me.id));
+    if (S.sp) await q(sb.from("student_profiles").update({ parent_phone: v.parent_phone || null, parent_name: v.parent_name || null, blood_group: v.blood_group || null, address: v.address || null }).eq("person_id", S.me.id));
+    S.me.phone = v.phone || null; if (S.sp) Object.assign(S.sp, { parent_phone: v.parent_phone || null, parent_name: v.parent_name || null, blood_group: v.blood_group || null, address: v.address || null });
+  } finally { done(); }
+  closeModal(); rerender(); toast("Contact details updated");
+};
+
+/* ---------- Attendance ---------- */
+LOAD.student.attendance = () => need(["myAtt", "myAttRows"]);
+VIEWS.student.attendance = () => {
+  if (!S.sp?.section_id) return noProfile();
+  const st = attStats(), tab = S.ui.attTab || "subject";
+  let body;
+  if (tab === "subject") body = table(["Subject", "Type", ">Attended", ">Conducted", "Percentage", "Status"], st.rows.map(r => `<tr><td><b>${esc(r.sub?.name || "")}</b><div class="faint mono" style="font-size:.74rem">${esc(r.sub?.code || "")}</div></td><td>${esc(r.sub?.subject_type || "")}</td><td class="r num">${r.a}</td><td class="r num">${r.t}</td><td style="min-width:150px">${r.p == null ? '<span class="faint">Not started</span>' : `<div class="row" style="flex-wrap:nowrap"><div style="flex:1">${bar(r.p, toneAtt(r.p))}</div><b class="num" style="width:48px;text-align:right">${r.p}%</b></div>`}</td><td>${r.p == null ? "" : r.p < minAtt() ? badge(`Attend next ${r.need}`, "bad") : r.miss ? badge(`Can miss ${r.miss}`, "ok") : badge("At limit", "warn")}</td></tr>`), "No subjects allocated to your class yet.");
+  else if (tab === "monthly") {
+    const rows = S.data.myAttRows || []; const months = {};
+    rows.forEach(r => { const k = r.date.slice(0, 7); months[k] = months[k] || [0, 0]; months[k][1]++; if (r.status !== "absent") months[k][0]++; });
+    const keys = Object.keys(months).sort().slice(-6);
+    const m = S.ui.attMonth && months[S.ui.attMonth] ? S.ui.attMonth : keys[keys.length - 1];
+    body = keys.length ? `<div class="grid g2"><div class="stack"><div class="row between"><h3>${m ? parseISO(m + "-01").toLocaleDateString("en-IN", { month: "long", year: "numeric" }) : ""}</h3>${chips("attMonth", keys.map(k => [k, parseISO(k + "-01").toLocaleDateString("en-IN", { month: "short" })]), m)}</div>${monthCal(m, rows)}
+      <div class="legend"><span><i style="background:var(--ok-soft)"></i>All present</span><span><i style="background:var(--warn-soft)"></i>Partly present</span><span><i style="background:var(--bad-soft)"></i>Absent</span><span><i style="border:1px dashed var(--line-2)"></i>No class / holiday</span></div></div>
+      <div><h3 style="margin-bottom:10px">Month-wise attendance</h3>${barChart(keys.map(k => { const p = pct(...months[k]); return [parseISO(k + "-01").toLocaleDateString("en-IN", { month: "short" }), p, p < minAtt() ? "bar-w" : "bar-r"]; }), { threshold: minAtt() })}</div></div>` : empty("No attendance recorded yet.");
+  } else {
+    const byDate = {}; (S.data.myAttRows || []).forEach(r => { (byDate[r.date] = byDate[r.date] || {})[r.period] = r; });
+    const dates = Object.keys(byDate).sort().reverse().slice(0, 20);
+    body = dates.length ? `<div class="list">${dates.map(ds => { const dt = parseISO(ds), recs = byDate[ds]; return `<div class="row between"><div style="min-width:140px"><b>${dt.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}</b><div class="muted" style="font-size:.76rem">Day Order ${ROMAN[dayOrderFor(dt)] || "–"}</div></div><div class="pdots">${PERIODS.map((p, i) => { const r = recs[i + 1]; const c = !r ? "n" : r.status === "absent" ? "a" : "p"; return `<i class="${c}" title="Period ${p[0]}: ${r ? esc(subjectOf(byId(L.allocations, r.class_subject_id))?.name || "") + " – " + stLabel(r.status) : "Not marked"}">${p[0]}</i>`; }).join("")}</div></div>`; }).join("")}</div><div class="legend" style="margin-top:12px"><span><i style="background:var(--ok-soft)"></i>Present</span><span><i style="background:var(--bad-soft)"></i>Absent</span><span><i style="background:var(--surface)"></i>Not marked</span></div>` : empty("No attendance recorded yet.");
+  }
+  return `${pageHead("Attendance", `Minimum required: ${minAtt()}%`)}
+  <div class="grid g-main">
+    <section class="card"><div class="row" style="gap:22px">${ring(st.p ?? 0, 140)}<div class="stack" style="flex:1;min-width:200px">
+      <div class="grid g3" style="gap:10px"><div><div class="eyebrow">Present</div><b class="num" style="font-size:1.3rem;font-family:var(--f-display)">${st.A} hrs</b></div><div><div class="eyebrow">Conducted</div><b class="num" style="font-size:1.3rem;font-family:var(--f-display)">${st.T} hrs</b></div><div><div class="eyebrow">Absent</div><b class="num" style="font-size:1.3rem;font-family:var(--f-display)">${st.T - st.A} hrs</b></div></div>
+      <p class="muted">${st.p == null ? "No classes have been marked yet." : st.p >= minAtt() ? `You are ${(st.p - minAtt()).toFixed(1)} points above the ${minAtt()}% requirement.` : `You need ${needFor(st.A, st.T)} more hours to reach ${minAtt()}%.`}</p></div></div></section>
+    ${st.low.length ? `<div class="alert bad" style="align-self:start">${icon("alert", "lg")}<div><b>Low attendance warning</b><p>${st.low.map(r => `${esc(r.sub?.name || "")}: ${r.p}% (${r.a}/${r.t}). Attend the next ${r.need} classes to reach ${minAtt()}%.`).join("<br>")}</p></div></div>` : st.p != null ? `<div class="alert ok" style="align-self:start">${icon("ok")}<div><b>All subjects at or above ${minAtt()}%</b></div></div>` : "<div></div>"}
+  </div>
+  <section class="card stack">${tabs("attTab", [["subject", "Subject-wise"], ["monthly", "Monthly report"], ["history", "Attendance history"]], tab)}${body}</section>`;
+};
+function monthCal(m, rows) {
+  if (!m) return "";
+  const [y, mo] = m.split("-").map(Number), first = new Date(y, mo - 1, 1), days = new Date(y, mo, 0).getDate();
+  const day = {}; rows.filter(r => r.date.startsWith(m)).forEach(r => { day[r.date] = day[r.date] || [0, 0]; day[r.date][1]++; if (r.status !== "absent") day[r.date][0]++; });
+  let cells = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => `<div class="h">${d}</div>`).join("");
+  for (let i = 0; i < first.getDay(); i++) cells += "<div></div>";
+  for (let d = 1; d <= days; d++) { const ds = `${m}-${pad(d)}`, v = day[ds]; const c = !v ? "h2" : v[0] === v[1] ? "p" : v[0] === 0 ? "a" : "half"; cells += `<div class="d ${c}${ds === TODAY ? " t" : ""}" title="${fmtDate(ds)}${v ? `: ${v[0]}/${v[1]} hours` : ""}">${d}</div>`; }
+  return `<div class="cal">${cells}</div>`;
+}
+
+/* ---------- Timetable ---------- */
+function ttGrid(rows, cellFn) {
+  return `<div class="tbl-wrap"><table class="tt-grid"><thead><tr><th>Day Order</th>${PERIODS.map(p => `<th>Period ${p[0]}<div style="font-weight:500;text-transform:none;letter-spacing:0">${p[1]}–${p[2]}</div></th>`).join("")}</tr></thead><tbody>
+  ${[1, 2, 3, 4, 5, 6].map(n => `<tr class="${n === todayDO() ? "today" : ""}"><td><b>${ROMAN[n]}</b>${n === todayDO() ? `<div>${badge("Today", "info")}</div>` : ""}</td>${PERIODS.map((_, p) => `<td>${cellFn(n, p)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+LOAD.student.timetable = () => need(["myTT"]);
+VIEWS.student.timetable = () => {
+  if (!S.sp?.section_id) return noProfile();
+  const d = Number(S.ui.ttDay || nextWorkingDO()), tdo = todayDO(), cur = d === tdo ? currentPeriodIdx() : -1, rows = S.data.myTT;
+  return `${pageHead("Timetable", `${esc(sectionLabel(mySection()))} · Today is ${tdo ? `Day Order ${ROMAN[tdo]}` : "a holiday"}`)}
+  <section class="card stack">${chips("ttDay", [1, 2, 3, 4, 5, 6].map(n => [String(n), `Day Order ${ROMAN[n]}${n === tdo ? " · Today" : ""}`]), String(d))}
+    ${rows.length ? `<div class="list">${PERIODS.map((p, i) => `<div class="period ${i === cur ? "now" : ""}"><div class="pno">${p[0]}<small>${p[1]}–${p[2]}</small></div><div style="min-width:0">${subjLine(ttEntry(rows, d, i))}</div>${i === cur ? badge("Now", "info") : ""}</div>`).join("")}</div>` : empty("The timetable for your class has not been published yet.")}
+  </section>
+  ${rows.length ? card("Full week (all Day Orders)", ttGrid(rows, (n, p) => { const e = ttEntry(rows, n, p); return e ? `<div class="tt-cell ${e.sub?.subject_type === "Practical" ? "lab" : ""}"><b>${esc(e.sub?.name || "")}</b><span>${esc(e.fac)}</span><span>${esc(e.room)}</span></div>` : `<div class="tt-cell free">–</div>`; })) : ""}`;
+};
+
+/* ---------- Notices (all roles) ---------- */
+function viewNotices() {
+  const cat = S.ui.nCat || "all", qq = (S.ui.nQ || "").toLowerCase(), read = readSet();
+  const all = S.data.notices || [];
+  const list = all.filter(n => (cat === "all" || n.category === cat) && (!qq || (n.title + n.body + n.issued_by).toLowerCase().includes(qq)));
+  const unread = all.filter(n => !read.has(n.id)).length;
+  return `${pageHead("Notices", `${all.length} notices · ${unread} unread`, unread ? `<button class="btn btn-ghost btn-sm" data-act="read-all">${icon("ok", "sm")} Mark all as read</button>` : "")}
+  <section class="card stack"><div class="row between">${chips("nCat", [["all", "All"], ["important", "Important"], ["general", "General"], ["department", "Department"], ["exam", "Examinations"], ["event", "Events"]], cat)}
+    <div class="field" style="flex:1;max-width:280px;min-width:180px"><input class="input" id="n-search" placeholder="Search notices" value="${esc(S.ui.nQ || "")}" aria-label="Search notices"></div></div>
+    ${list.length ? `<div class="list">${list.map(n => noticeItem(n, read.has(n.id))).join("")}</div>` : empty(all.length ? "No notices match your filter." : "No notices have been published yet.", "bell")}</section>`;
+}
+["student", "faculty", "hod"].forEach(r => { VIEWS[r].notices = viewNotices; LOAD[r].notices = () => need(["notices"]); });
+ACT["read-all"] = () => { markRead((S.data.notices || []).map(n => n.id)); rerender(); toast("All notices marked as read"); };
+
+/* ---------- Leave ---------- */
+const leaveSteps = l => { const s = l.status; const fin = s === "approved" ? "done" : s === "rejected" ? "fail" : ""; return s === "withdrawn" ? "" : `<div class="steps"><span class="s done"><i>✓</i>Applied</span><span class="ln done"></span><span class="s ${s === "pending" ? "" : "done"}"><i>${s === "pending" ? "2" : "✓"}</i>Under review</span><span class="ln ${fin === "done" ? "done" : ""}"></span><span class="s ${fin}"><i>${fin === "done" ? "✓" : fin === "fail" ? "✕" : "3"}</i>${s === "rejected" ? "Rejected" : "Approved"}</span></div>`; };
+LOAD.student.leave = () => need(["leaves"]);
+VIEWS.student.leave = () => {
+  const mine = (S.data.leaves || []).filter(l => l.student_id === S.me.id);
+  const used = mine.filter(l => l.status === "approved").reduce((s, l) => s + daysBetween(l.from_date, l.to_date), 0);
+  const adv = mySection()?.advisor_id;
+  return `${pageHead("Leave application", "Apply for leave and track approval by your class advisor.")}
+  <div class="grid g3">${stat("Approved leave", `${used} day${used === 1 ? "" : "s"}`, "", "ok", "ok")}${stat("Pending requests", mine.filter(l => l.status === "pending").length, "", "clock", "warn")}${stat("Class advisor", adv ? esc(staffName(adv)) : "Not assigned", adv ? "Reviews your requests" : "Your HOD will review", "user", "")}</div>
+  <div class="grid g2">
+    ${card("Apply for leave", `<form id="leave-form" data-form="leave" novalidate class="form-grid">
+      ${fld({ n: "leave_type", l: "Leave type", req: true, opts: ["Medical", "Personal", "Family function", "On Duty"] })}
+      <div class="field"><label>Duration</label><div class="input" style="background:var(--surface)" id="leave-days">Select dates</div></div>
+      ${fld({ n: "from_date", l: "From date", type: "date", req: true, attrs: `data-min-date="${addDays(TODAY, -7)}" data-min-msg="Leave can be applied up to 7 days after the absence."` })}
+      ${fld({ n: "to_date", l: "To date", type: "date", req: true, attrs: 'data-after="from_date"' })}
+      ${fld({ n: "reason", l: "Reason", type: "textarea", req: true, ph: "Explain the reason for leave", attrs: 'minlength="15" maxlength="500"', full: true })}
+      <div class="field full" data-f="doc"><label for="f-doc">Supporting document</label><input class="input" type="file" id="f-doc" name="doc" accept=".pdf,.jpg,.jpeg,.png" data-maxmb="5"><span class="hint">PDF, JPG or PNG up to 5 MB. Required for medical leave.</span><span class="msg"></span></div>
+      <div class="full row" style="justify-content:flex-end"><button type="reset" class="btn btn-ghost">Clear</button><button class="btn btn-primary" type="submit" data-busy="Submitting…">${icon("send", "sm")} Submit request</button></div>
+    </form>`)}
+    ${card("My requests", mine.length ? `<div class="list">${mine.map(l => `<div><div class="row between"><div><b>${esc(l.leave_type)}</b> <span class="muted">· ${fmtShort(l.from_date)}${l.to_date !== l.from_date ? ` – ${fmtShort(l.to_date)}` : ""} (${daysBetween(l.from_date, l.to_date)} day${daysBetween(l.from_date, l.to_date) > 1 ? "s" : ""})</span></div>${sbadge(stLabel(l.status))}</div>
+      <p class="muted" style="font-size:.82rem;margin-top:4px">${esc(l.reason)}</p>${l.document_path ? `<button class="link row" style="gap:6px;margin-top:4px" data-act="open-stored" data-bucket="leave-documents" data-path="${esc(l.document_path)}">${icon("clip", "sm")} View document</button>` : ""}
+      ${leaveSteps(l)}${l.reviewer_remark ? `<p style="font-size:.8rem;margin-top:8px"><b>Remark${l.reviewed_by ? " from " + esc(staffName(l.reviewed_by)) : ""}:</b> ${esc(l.reviewer_remark)}</p>` : ""}
+      ${l.status === "pending" ? `<button class="btn btn-ghost btn-sm" style="margin-top:8px" data-act="cancel-leave" data-id="${l.id}">Withdraw request</button>` : ""}</div>`).join("")}</div>` : empty("You have not applied for leave yet."))}
+  </div>`;
+};
+document.addEventListener("change", e => {
+  const f = e.target.form; if (f?.id !== "leave-form" || !["from_date", "to_date"].includes(e.target.name)) return;
+  if (e.target.name === "from_date" && f.elements.from_date.value && !f.elements.to_date.value) f.elements.to_date.value = f.elements.from_date.value;
+  const a = f.elements.from_date.value, b = f.elements.to_date.value;
+  $("#leave-days").textContent = a && b && b >= a ? `${daysBetween(a, b)} day(s)` : "Select dates";
+});
+FORM.leave = async (v, btn, form) => {
+  if (v.leave_type === "Medical" && !v.doc) { const fd = $('[data-f="doc"]', form); fd.classList.add("err"); $(".msg", fd).textContent = "Attach a medical certificate for medical leave."; toast("Please fix the highlighted fields.", "bad"); return; }
+  if (daysBetween(v.from_date, v.to_date) > 30) throw new Error("Leave longer than 30 days must be requested through the college office.");
+  const clash = (S.data.leaves || []).find(l => l.student_id === S.me.id && ["pending", "approved"].includes(l.status) && !(v.to_date < l.from_date || v.from_date > l.to_date));
+  if (clash) throw new Error(`You already have a ${clash.status} request covering ${fmtShort(clash.from_date)}.`);
+  const done = await busyBtn(btn);
+  try {
+    const document_path = v.doc ? await uploadFile("leave-documents", v.doc) : null;
+    await q(sb.from("leave_requests").insert({ student_id: S.me.id, leave_type: v.leave_type, from_date: v.from_date, to_date: v.to_date, reason: v.reason, document_path }));
+  } finally { done(); }
+  toast("Leave request submitted"); refresh();
+};
+ACT["cancel-leave"] = t => confirmBox("Withdraw this leave request?", "Your class advisor will no longer review it.", "Withdraw", async () => { await q(sb.from("leave_requests").update({ status: "withdrawn" }).eq("id", t.dataset.id)); toast("Request withdrawn", "info"); refresh(); });
+
+/* ---------- Academics ---------- */
+LOAD.student.academics = () => need(["marks", "assignments", "submissions", "exams", "materials", "myAtt"]);
+VIEWS.student.academics = () => {
+  if (!S.sp?.section_id) return noProfile();
+  const tab = S.ui.acadTab || "marks", st = attStats();
+  let body;
+  if (tab === "marks") {
+    const rows = st.rows.map(r => ({ ...r, m: (S.data.marks || []).find(m => m.class_subject_id === r.cs.id && m.student_id === S.me.id) }));
+    body = `<p class="muted">Continuous Internal Assessment. Internal marks are out of 25: two tests (15) + assignment (5) + attendance (5).</p>
+    ${table(["Subject", ">Test I /50", ">Test II /50", ">Assignment /10", ">Attendance /5", ">Internal /25"], rows.map(r => `<tr><td><b>${esc(r.sub?.name || "")}</b><div class="faint mono" style="font-size:.74rem">${esc(r.sub?.code || "")}</div></td><td class="r num">${r.m?.test1 ?? "–"}</td><td class="r num">${r.m?.test2 ?? "–"}</td><td class="r num">${r.m?.assignment ?? "–"}</td><td class="r num">${attMarks(r.p)}</td><td class="r"><b class="num">${r.m ? internal25(r.m, r.p) : "–"}</b></td></tr>`), "No subjects allocated yet.")}`;
+  } else if (tab === "assign") {
+    const subs = S.data.submissions || [];
+    const list = S.data.assignments || [];
+    body = list.length ? `<div class="list">${list.map(a => { const sub = subs.find(s => s.assignment_id === a.id && s.student_id === S.me.id); const late = !sub && a.due_date < TODAY; return `<div><div class="row between"><div style="min-width:0"><b>${esc(a.title)}</b><div class="muted" style="font-size:.78rem">${esc(subjectOf(byId(L.allocations, a.class_subject_id))?.name || "")} · Due ${fmtDate(a.due_date)} · ${a.max_marks} marks</div></div><div class="row">${sub ? badge(sub.marks != null ? "Graded" : "Submitted", sub.marks != null ? "ok" : "info") : late ? badge("Missed", "bad") : badge("Pending", "warn")}${sub?.marks != null ? badge(`${sub.marks}/${a.max_marks}`, "navy") : ""}</div></div>
+      <p style="font-size:.84rem;margin-top:6px;white-space:pre-wrap">${esc(a.description)}</p>
+      ${sub ? `<button class="link row" style="gap:6px;margin-top:4px" data-act="open-stored" data-bucket="submissions" data-path="${esc(sub.file_path)}">${icon("clip", "sm")} Your submission</button>` : !late ? `<button class="btn btn-primary btn-sm" style="margin-top:8px" data-act="submit-assign" data-id="${a.id}">${icon("upload", "sm")} Submit work</button>` : ""}</div>`; }).join("")}</div>` : empty("No assignments yet.");
+  } else if (tab === "exams") {
+    const myCourse = courseOf(mySection())?.id;
+    const ex = (S.data.exams || []).filter(e => byId(L.subjects, e.subject_id)?.course_id === myCourse);
+    body = table(["Date", "Day", "Exam", "Subject", "Session", "Hall"], ex.map(e => { const s = byId(L.subjects, e.subject_id); return `<tr style="${e.exam_date < TODAY ? "opacity:.55" : ""}"><td class="num"><b>${fmtDate(e.exam_date)}</b></td><td>${parseISO(e.exam_date).toLocaleDateString("en-IN", { weekday: "short" })}</td><td>${badge(e.exam_type, e.exam_type === "University" ? "navy" : "info")}</td><td>${esc(s?.name || "")}<div class="faint mono" style="font-size:.74rem">${esc(s?.code || "")} · Sem ${s?.semester || ""}</div></td><td>${e.session === "FN" ? "Forenoon" : "Afternoon"}</td><td>${esc(e.hall || "")}</td></tr>`; }), "No examinations scheduled yet.");
+  } else {
+    const isPapers = tab === "papers";
+    const list = (S.data.materials || []).filter(m => (m.material_type === "Question paper") === isPapers);
+    body = list.length ? `<div class="list">${list.map(m => `<div class="row" style="flex-wrap:nowrap"><div class="stat"><div class="ic">${icon("file")}</div></div><div style="flex:1;min-width:0"><b>${esc(m.title)}</b><div class="muted" style="font-size:.78rem">${esc(subjectOf(byId(L.allocations, m.class_subject_id))?.name || "")} · ${esc(staffName(m.uploaded_by))} · ${fmtShort(m.created_at.slice(0, 10))} · ${esc(m.material_type)}</div></div><button class="btn btn-ghost btn-sm" data-act="open-stored" data-bucket="study-materials" data-path="${esc(m.file_path)}">${icon("eye", "sm")} Open</button></div>`).join("")}</div>` : empty(isPapers ? "No question papers uploaded yet." : "No study materials uploaded yet.");
+  }
+  return `${pageHead("Academics", "Internal marks, assignments, exam timetable, study materials and previous question papers.")}
+  <section class="card stack">${tabs("acadTab", [["marks", "Internal marks"], ["assign", "Assignments"], ["exams", "Exam timetable"], ["materials", "Study materials"], ["papers", "Question papers"]], tab)}${body}</section>`;
+};
+ACT["submit-assign"] = t => {
+  const a = (S.data.assignments || []).find(x => x.id === t.dataset.id);
+  openModal({ title: "Submit: " + esc(a.title), body: `<form id="asub-form" data-form="asub" novalidate class="stack"><input type="hidden" name="id" value="${a.id}"><p class="muted">Due ${fmtDate(a.due_date)}</p>
+    <div class="field" data-f="file"><label for="f-file">Your work <span class="req">*</span></label><input class="input" type="file" id="f-file" name="file" required accept=".pdf,.zip,.docx,.jpg,.png" data-maxmb="20"><span class="hint">PDF, DOCX, ZIP, JPG or PNG up to 20 MB.</span><span class="msg"></span></div>
+    ${fld({ n: "note", l: "Note to faculty (optional)", type: "textarea", attrs: 'maxlength="300"' })}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="asub-form" data-busy="Uploading…">Submit</button>` });
+};
+FORM.asub = async (v, btn) => { const done = await busyBtn(btn); try { const path = await uploadFile("submissions", v.file); await q(sb.from("assignment_submissions").insert({ assignment_id: v.id, student_id: S.me.id, file_path: path, note: v.note || null })); } finally { done(); } closeModal(); toast("Assignment submitted"); refresh(); };
+
+/* ---------- Help desk ---------- */
+const REQ_FLOW = { certificate: ["submitted", "in_progress", "ready"], complaint: ["submitted", "in_progress", "resolved"], query: ["submitted", "in_progress", "resolved"] };
+LOAD.student.helpdesk = () => need(["requests"]);
+VIEWS.student.helpdesk = () => {
+  const list = S.data.requests || [];
+  return `${pageHead("Student help desk", "Raise a complaint, request a certificate or contact the college office. Track every request here.")}
+  <div class="grid g3">
+    <button class="card stat" style="text-align:left" data-act="new-req" data-type="complaint"><div class="ic bad">${icon("alert")}</div><div><b style="font-size:1rem">Submit a complaint</b><small>Facilities, transport, Wi-Fi, canteen, ragging</small></div></button>
+    <button class="card stat" style="text-align:left" data-act="new-req" data-type="certificate"><div class="ic ok">${icon("file")}</div><div><b style="font-size:1rem">Request a certificate</b><small>Bonafide, conduct, course completion</small></div></button>
+    <button class="card stat" style="text-align:left" data-act="new-req" data-type="query"><div class="ic">${icon("mail")}</div><div><b style="font-size:1rem">Contact the office</b><small>Send a query to any section</small></div></button>
+  </div>
+  ${card("My requests", list.length ? `<div class="list">${list.map(r => { const flow = REQ_FLOW[r.request_type], idx = r.status === "rejected" ? 1 : flow.indexOf(r.status);
+    return `<div><div class="row between"><div style="min-width:0"><span class="eyebrow">${esc(r.request_type)} · <span class="mono">${esc(r.ref_no)}</span></span><h4 style="margin-top:2px">${esc(r.subject)}</h4><div class="muted" style="font-size:.78rem">${r.assigned_to ? "To " + esc(r.assigned_to) + " · " : ""}${fmtDate(r.created_at.slice(0, 10))}</div></div>${sbadge(stLabel(r.status))}</div>
+    ${r.status === "rejected" ? "" : `<div class="steps">${flow.map((f, i) => `${i ? `<span class="ln ${i <= idx ? "done" : ""}"></span>` : ""}<span class="s ${i <= idx ? "done" : ""}"><i>${i <= idx ? "✓" : i + 1}</i>${f === "ready" ? "Ready to collect" : stLabel(f)}</span>`).join("")}</div>`}
+    ${r.response ? `<p style="font-size:.82rem;margin-top:8px"><b>Office reply:</b> ${esc(r.response)}</p>` : ""}</div>`; }).join("")}</div>` : empty("No requests yet."))}`;
+};
+ACT["new-req"] = t => {
+  const type = t.dataset.type;
+  const sub = type === "certificate" ? fld({ n: "subject", l: "Certificate", req: true, opts: ["Bonafide certificate", "Conduct certificate", "Course completion certificate", "Fee structure (for education loan)", "Duplicate ID card"] })
+    : type === "complaint" ? fld({ n: "assigned_to", l: "Category", req: true, opts: ["Classroom / facilities", "Wi-Fi / IT", "Transport", "Canteen", "Library", "Ragging / harassment", "Other"] }) + fld({ n: "subject", l: "Subject", req: true, attrs: 'minlength="5" maxlength="120"' })
+    : fld({ n: "assigned_to", l: "Send to", req: true, opts: ["My department", "Examination Cell", "Accounts Section", "Principal's Office", "Library"] }) + fld({ n: "subject", l: "Subject", req: true, attrs: 'minlength="5" maxlength="120"' });
+  openModal({ title: { certificate: "Request a certificate", complaint: "Submit a complaint", query: "Contact the office" }[type],
+    body: `<form id="req-form" data-form="req" novalidate class="form-grid"><input type="hidden" name="type" value="${type}">${sub}${fld({ n: "details", l: type === "certificate" ? "Purpose" : "Details", type: "textarea", req: true, attrs: 'minlength="10" maxlength="1000"', full: true })}</form>`,
+    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="req-form" data-busy="Submitting…">Submit</button>` });
+};
+FORM.req = async (v, btn) => { const done = await busyBtn(btn); try { await q(sb.from("student_requests").insert({ student_id: S.me.id, request_type: v.type, subject: v.subject, details: v.details, assigned_to: v.type === "certificate" ? "Principal's Office" : v.assigned_to })); } finally { done(); } closeModal(); toast("Request submitted"); refresh(); };
+
+/* ---------- Events ---------- */
+const EV_TONE = { Cultural: "info", Sports: "ok", NSS: "warn", Technical: "navy", Academic: "plain" };
+LOAD.student.events = () => need(["events", "regs", "seats"]);
+VIEWS.student.events = () => {
+  const cat = S.ui.evCat || "all", mine = new Set((S.data.regs || []).filter(r => r.student_id === S.me.id).map(r => r.event_id));
+  const list = (S.data.events || []).filter(e => e.event_date >= TODAY || mine.has(e.id)).filter(e => cat === "all" || (cat === "mine" ? mine.has(e.id) : e.category === cat));
+  return `${pageHead("College events", "Cultural, NSS, sports and technical events. Register before the deadline.")}
+  ${chips("evCat", [["all", "All events"], ["Cultural", "Cultural"], ["NSS", "NSS"], ["Sports", "Sports"], ["Technical", "Technical"], ["Academic", "Academic"], ["mine", "My registrations"]], cat)}
+  ${list.length ? `<div class="grid g2">${list.map(e => { const taken = S.data.seats?.[e.id] || 0, left = e.capacity - taken, closed = e.registration_deadline < TODAY, me = mine.has(e.id);
+    return `<section class="card stack"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><div class="date-tile"><b>${parseISO(e.event_date).getDate()}</b><span>${parseISO(e.event_date).toLocaleDateString("en-IN", { month: "short" })}</span></div><div style="flex:1;min-width:0"><div class="row" style="gap:6px">${badge(e.category, EV_TONE[e.category])}${me ? badge("Registered", "ok") : ""}</div><h3 style="margin-top:6px">${esc(e.title)}</h3><div class="row muted" style="font-size:.8rem;gap:6px;margin-top:2px">${icon("pin", "sm")}${esc(e.venue)} · ${fmtDate(e.event_date)}</div></div></div>
+    <p style="font-size:.86rem;white-space:pre-wrap">${esc(e.description)}</p>
+    <div><div class="row between" style="font-size:.78rem"><span class="muted">${taken} registered</span><span class="muted">${Math.max(0, left)} seats left · closes ${fmtShort(e.registration_deadline)}</span></div>${bar(pct(taken, e.capacity), "")}</div>
+    ${me ? (closed ? "" : `<button class="btn btn-ghost" data-act="ev-cancel" data-id="${e.id}">Cancel registration</button>`) : `<button class="btn btn-primary" data-act="ev-reg" data-id="${e.id}" ${left <= 0 || closed ? "disabled" : ""}>${left <= 0 ? "Full" : closed ? "Registration closed" : "Register"}</button>`}</section>`; }).join("")}</div>` : `<section class="card">${empty("No events to show.", "star")}</section>`}`;
+};
+ACT["ev-reg"] = t => {
+  const e = S.data.events.find(x => x.id === t.dataset.id);
+  openModal({ title: "Register for " + esc(e.title), body: `<form id="ev-form" data-form="evreg" novalidate class="stack"><input type="hidden" name="id" value="${e.id}">
+    ${fld({ n: "details", l: e.category === "Sports" || e.category === "Technical" ? "Team name / role" : "Competition or role (optional)", attrs: 'maxlength="200"' })}
+    <div class="field" data-f="agree"><label class="row" style="gap:8px;font-size:.84rem;font-weight:500"><input type="checkbox" name="agree" required id="f-agree"> I will follow the college code of conduct during the event.</label><span class="msg"></span></div></form>`,
+    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="ev-form" data-busy="Registering…">Confirm registration</button>` });
+};
+FORM.evreg = async (v, btn) => { const done = await busyBtn(btn); try { await q(sb.from("event_registrations").insert({ event_id: v.id, student_id: S.me.id, details: v.details || null })); } finally { done(); } closeModal(); toast("Registered"); refresh(); };
+ACT["ev-cancel"] = t => confirmBox("Cancel registration?", "You will lose your seat for this event.", "Cancel registration", async () => { await q(sb.from("event_registrations").delete().eq("event_id", t.dataset.id).eq("student_id", S.me.id)); toast("Registration cancelled", "info"); refresh(); });
+
+/* ---------- Fees ---------- */
+LOAD.student.fees = () => need(["fees"]);
+VIEWS.student.fees = () => {
+  const fees = S.data.fees || [];
+  const total = fees.filter(f => f.status !== "waived").reduce((s, f) => s + Number(f.amount), 0), paid = fees.filter(f => f.status === "paid").reduce((s, f) => s + Number(f.amount), 0), dueList = fees.filter(f => f.status === "due");
+  return `${pageHead("Fees", `Academic year ${esc(S.settings.academic_year.replace("-", "–"))}`)}
+  <div class="grid g3">${stat("Total fees", inr(total), "", "wallet", "navy")}${stat("Paid", inr(paid), `${fees.filter(f => f.status === "paid").length} receipts`, "ok", "ok")}${stat("Pending dues", inr(total - paid), dueList[0] ? `Earliest due ${fmtDate(dueList.map(f => f.due_date).sort()[0])}` : "Nothing pending", "alert", total - paid ? "bad" : "ok")}</div>
+  ${dueList.length ? `<div class="alert warn">${icon("alert")}<div><b>${inr(total - paid)} pending</b><p>Pay at the college Accounts Section. Your receipt appears here once the office records the payment.</p></div></div>` : ""}
+  ${card("Fee details", table(["Particulars", ">Amount", "Due date", "Status", "Receipt", ""], fees.map(f => `<tr><td><b>${esc(f.fee_head)}</b></td><td class="r num">${inr(f.amount)}</td><td class="num">${fmtDate(f.due_date)}</td><td>${sbadge(f.status === "due" && f.due_date < TODAY ? "Overdue" : stLabel(f.status))}</td><td class="mono" style="font-size:.78rem">${esc(f.receipt_no || "–")}</td><td class="r">${f.status === "paid" ? `<button class="btn btn-ghost btn-sm" data-act="receipt" data-id="${f.id}">${icon("receipt", "sm")} Receipt</button>` : ""}</td></tr>`), "No fee records yet."))}`;
+};
+function receiptHTML(f, studentName, reg) {
+  const st = S.settings;
+  return `<div style="max-width:560px;border:1px solid #CBD6E4;border-radius:12px;padding:24px"><h1>${esc(st.college_name.toUpperCase())}</h1><p class="m">${esc(st.college_place)}${st.affiliation ? " · " + esc(st.affiliation) : ""}</p><h2 style="font-size:15px;margin:18px 0 10px">FEE RECEIPT</h2>
+  <table><tr><th>Receipt No.</th><td>${esc(f.receipt_no)}</td></tr><tr><th>Date</th><td>${fmtDate(f.paid_on)}</td></tr><tr><th>Name</th><td>${esc(studentName)}</td></tr><tr><th>Register No.</th><td>${esc(reg || "")}</td></tr><tr><th>Particulars</th><td>${esc(f.fee_head)}</td></tr><tr><th>Payment mode</th><td>${esc(f.payment_mode || "")}</td></tr><tr><th>Amount paid</th><td><b>${inr(f.amount)}</b></td></tr></table>
+  <p class="m" style="margin-top:16px">Computer-generated receipt from Campus Connect.</p></div>`;
+}
+ACT.receipt = t => {
+  const f = (S.data.fees || []).find(x => x.id === t.dataset.id);
+  const st = one(f.student), name = st?.full_name || S.me.full_name, reg = one(st?.student_profiles)?.register_no || S.sp?.register_no;
+  openModal({ title: "Fee receipt", body: receiptHTML(f, name, reg).replace(/class="m"/g, 'class="muted"').replace("<table>", '<div class="tbl-wrap"><table>').replace("</table>", "</table></div>"), foot: `<button class="btn btn-ghost" data-act="close-modal">Close</button><button class="btn btn-primary" data-act="print-receipt" data-id="${f.id}">${icon("download", "sm")} Print / save as PDF</button>`, wide: true });
+};
+ACT["print-receipt"] = t => { const f = (S.data.fees || []).find(x => x.id === t.dataset.id); const st = one(f.student); printHTML("Receipt " + f.receipt_no, receiptHTML(f, st?.full_name || S.me.full_name, one(st?.student_profiles)?.register_no || S.sp?.register_no)); };
+
+/* ---------- Digital ID ---------- */
+VIEWS.student.idcard = () => {
+  const s = S.sp || {}, sec = mySection(), st = S.settings;
+  AFTER.push(() => {
+    const box = $("#qr-box"); if (!box) return;
+    const data = `CAMPUS-CONNECT|${st.college_name}|${s.register_no || ""}|${S.me.full_name}|${sectionLabel(sec)}|${st.academic_year}`;
+    if (window.QRCode) { box.innerHTML = ""; new QRCode(box, { text: data, width: 130, height: 130, colorDark: "#0B2545", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M }); }
+    else box.innerHTML = `<span class="mono" style="font-size:.6rem;word-break:break-all;color:#0B2545">${esc(data)}</span>`;
+  });
+  return `${pageHead("Digital student ID", "Show this card at the gate, library and examination hall.")}
+  <div class="idc-wrap" id="idcard-print">
+    <article class="idc" aria-label="Student ID card front">
+      <div class="idc-top">${CREST("crest-mark")}<div><b>${esc(st.college_name.toUpperCase())}</b><span>${esc(st.college_place)}</span></div></div>
+      <div class="idc-body"><div class="idc-photo">${S.ui.photoUrl ? `<img src="${esc(S.ui.photoUrl)}" alt="">` : esc(S.me.full_name[0] || "?")}</div><div class="idc-name">${esc(S.me.full_name)}</div><div class="idc-reg">${esc(s.register_no || "")}</div>
+        <dl class="idc-dl"><dt>Programme</dt><dd>${esc(courseOf(sec)?.name || "–")}</dd><dt>Class</dt><dd>${sec ? esc(sectionLabel(sec)) : "–"}</dd><dt>Batch</dt><dd>${esc(s.batch || "–")}</dd><dt>Blood group</dt><dd>${esc(s.blood_group || "–")}</dd></dl></div>
+      <div class="idc-foot"><span>STUDENT</span><span>${esc(st.academic_year.replace("-", "–"))}</span></div>
+    </article>
+    <article class="idc" aria-label="Student ID card back">
+      <div class="idc-top"><div><b>VERIFICATION</b><span>Scan to read the student's details</span></div></div>
+      <div class="idc-body"><div class="qr" id="qr-box"></div>
+        <dl class="idc-dl"><dt>Address</dt><dd>${esc(s.address || "–")}</dd><dt>Emergency</dt><dd>${esc(s.parent_phone || "–")}</dd></dl>
+        <p style="font-size:.66rem;color:#5A6A80">If found, please return to the Principal, ${esc(st.college_name)}${st.college_place ? ", " + esc(st.college_place) : ""}.</p></div>
+      <div class="idc-foot"><span class="mono">${esc(s.roll_no || "")}</span><span>Principal</span></div>
+    </article>
+  </div>
+  <div class="row" style="justify-content:center"><label class="btn btn-ghost" for="photo-in2">${icon("upload")} Update photo</label><input type="file" id="photo-in2" accept=".jpg,.jpeg,.png" hidden data-change="photo"><button class="btn btn-primary" data-act="print-id">${icon("download")} Print ID card</button></div>`;
+};
+ACT["print-id"] = () => { const el = $("#idcard-print"); printHTML("Student ID", `<style>${document.querySelector("style").textContent}</style><div class="idc-wrap">${el.innerHTML}</div>`); };
+
+/* =====================================================================
+   FACULTY & HOD
+   ===================================================================== */
+const allocOpts = list => list.map(a => [a.id, csLabel(a)]);
+const noAlloc = () => `<section class="card">${empty("No classes are allocated to you yet. The college office assigns subjects under Teaching Allocation.", "book")}</section>`;
+const myDeptSections = () => L.sections.filter(s => deptOfSection(s) === S.me.department_id);
+function scheduleFor(rows, d) { return PERIODS.map((p, i) => { const r = (rows || []).find(x => x.day_order === d && x.period === i + 1); const cs = r && byId(L.allocations, r.class_subject_id); return cs ? { i, p, cs, room: r.room || byId(L.sections, cs.section_id)?.room || "" } : null; }).filter(Boolean); }
+function leavesInScope() {
+  const role = S.me.role, adv = new Set(myAdvised().map(s => s.id)), dsec = new Set(myDeptSections().map(s => s.id));
+  return (S.data.leaves || []).filter(l => { const sec = one(one(l.student)?.student_profiles)?.section_id; return role === "admin" || adv.has(sec) || (role === "hod" && dsec.has(sec)); });
+}
+
+/* ---------- Faculty dashboard ---------- */
+LOAD.faculty.dashboard = () => need(["facTT", "leaves", "classAtt"]);
+VIEWS.faculty.dashboard = () => {
+  const tdo = todayDO(), d = nextWorkingDO(), sched = scheduleFor(S.data.facTT, d), cur = d === tdo ? currentPeriodIdx() : -1;
+  const pend = leavesInScope().filter(l => l.status === "pending");
+  const mine = myAllocations(), ca = (S.data.classAtt || []).filter(x => mine.some(m => m.id === x.class_subject_id));
+  const A = ca.reduce((s, x) => s + Number(x.attended || 0), 0), T = ca.reduce((s, x) => s + Number(x.conducted || 0), 0);
+  const hr = NOW.getHours(), greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
+  return `<section class="hero"><div class="eyebrow" style="color:#7DD3FC">${NOW.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })} · ${tdo ? `Day Order ${ROMAN[tdo]}` : "Holiday"}</div>
+    <h1 style="margin-top:6px">${greet}, ${esc(S.me.full_name)}</h1><div class="meta"><span>${esc(byId(L.fprofiles, S.me.id)?.designation || (S.me.role === "hod" ? "Head of Department" : "Faculty"))}</span><span>${esc(deptName(S.me.department_id))}</span></div>
+    <div class="quick"><a href="#mark">${icon("check")}Mark attendance</a><a href="#approvals">${icon("ok")}Leave approvals</a><a href="#materials">${icon("upload")}Upload material</a><a href="#marks">${icon("pencil")}Internal marks</a></div></section>
+  <div class="grid g4">${stat("Classes allocated", mine.length, `${new Set(mine.map(m => m.section_id)).size} class sections`, "book", "")}${stat(tdo ? "Hours today" : "Hours next working day", sched.length, `Day Order ${ROMAN[d]}`, "clock", "")}${stat("Pending leave requests", pend.length, myAdvised().length || S.me.role === "hod" ? "Awaiting your review" : "You are not a class advisor", "file", pend.length ? "warn" : "ok")}${stat("Average attendance", T ? pct(A, T) + "%" : "–", T ? `Across your subjects` : "No classes marked yet", "chart", T ? toneAtt(pct(A, T)) : "")}</div>
+  <div class="grid g-main">
+    ${card(`${tdo ? "Today's" : "Next working day's"} classes · Day Order ${ROMAN[d]}`, sched.length ? `<div class="list">${sched.map(x => `<div class="period ${x.i === cur ? "now" : ""}"><div class="pno">${x.p[0]}<small>${x.p[1]}</small></div><div style="min-width:0;flex:1"><b>${esc(subjectOf(x.cs)?.name || "")}</b><div class="muted" style="font-size:.78rem">${esc(sectionLabel(x.cs.section_id))}${x.room ? " · " + esc(x.room) : ""}</div></div>${d === tdo ? `<a class="btn btn-ghost btn-sm" href="#mark" data-act="mark-go" data-cs="${x.cs.id}" data-p="${x.i + 1}">Mark</a>` : ""}</div>`).join("")}</div>` : empty(mine.length ? "No classes in the timetable for this day." : "No classes allocated yet."), `<a href="#timetable">Full timetable</a>`)}
+    ${card("Pending leave requests", pend.length ? `<div class="list">${pend.slice(0, 5).map(l => `<div class="row between"><div style="min-width:0"><b>${esc(one(l.student)?.full_name || "")}</b><div class="muted" style="font-size:.78rem">${esc(l.leave_type)} · ${fmtShort(l.from_date)}${l.to_date !== l.from_date ? " – " + fmtShort(l.to_date) : ""}</div></div>${sbadge("Pending")}</div>`).join("")}</div>` : empty("Nothing waiting for review.", "ok"), `<a href="#approvals">Review</a>`)}
+  </div>`;
+};
+ACT["mark-go"] = t => { S.ui.mCs = t.dataset.cs; S.ui.mDate = TODAY; S.ui.mPeriod = t.dataset.p; S.ui.mPeriodKey = `${t.dataset.cs}|${TODAY}`; if (S.route === "mark") go("mark"); else location.hash = "mark"; };
+
+/* ---------- My classes ---------- */
+LOAD.faculty.classes = () => need(["classAtt"]);
+VIEWS.faculty.classes = () => {
+  const mine = myAllocations(), adv = myAdvised();
+  return `${pageHead("My classes", `${mine.length} subject allocation${mine.length === 1 ? "" : "s"}`)}
+  ${adv.length ? card("Class advisor", `<div class="list">${adv.map(s => `<div class="row between"><div><b>${esc(sectionLabel(s))}</b><div class="muted" style="font-size:.78rem">${esc(courseOf(s)?.name || "")}${s.room ? " · Room " + esc(s.room) : ""}</div></div><button class="btn btn-ghost btn-sm" data-act="roster" data-sec="${s.id}">${icon("users", "sm")} Students</button></div>`).join("")}</div>`) : ""}
+  ${mine.length ? `<div class="grid g2">${mine.map(a => { const c = (S.data.classAtt || []).find(x => x.class_subject_id === a.id); const p = c && Number(c.conducted) ? pct(Number(c.attended), Number(c.conducted)) : null; const sub = subjectOf(a);
+    return `<section class="card stack"><div class="row between"><div style="min-width:0"><span class="eyebrow">${esc(sub?.code || "")} · Sem ${sub?.semester || ""}</span><h3 style="margin-top:2px">${esc(sub?.name || "")}</h3><p class="muted">${esc(sectionLabel(a.section_id))}</p></div>${badge(sub?.subject_type || "", "info")}</div>
+    <div class="grid g3" style="gap:8px"><div><div class="eyebrow">Students</div><b class="num">${c?.students ?? "–"}</b></div><div><div class="eyebrow">Hours taken</div><b class="num">${c?.sessions ?? 0}</b></div><div><div class="eyebrow">Attendance</div><b class="num">${p == null ? "–" : p + "%"}</b></div></div>
+    <div class="row"><a class="btn btn-primary btn-sm" href="#mark" data-act="mark-go" data-cs="${a.id}" data-p="1">${icon("check", "sm")} Mark attendance</a><button class="btn btn-ghost btn-sm" data-act="roster" data-sec="${a.section_id}">${icon("users", "sm")} Students</button></div></section>`; }).join("")}</div>` : noAlloc()}`;
+};
+ACT.roster = async t => {
+  openModal({ title: "Students · " + esc(sectionLabel(t.dataset.sec)), body: `<div class="row" style="justify-content:center;padding:20px"><span class="spin"></span></div>`, wide: true });
+  try { const r = await roster(t.dataset.sec); $("#modal-root .modal-b").innerHTML = table(["#", "Register No.", "Roll No.", "Name"], r.map((s, i) => `<tr><td class="num">${i + 1}</td><td class="mono">${esc(s.reg)}</td><td>${esc(s.roll || "")}</td><td><b>${esc(s.name)}</b></td></tr>`), "No students in this class yet."); }
+  catch (e) { $("#modal-root .modal-b").innerHTML = errorState(e); }
+};
+
+/* ---------- Timetable ---------- */
+LOAD.faculty.timetable = () => need(["facTT"]);
+VIEWS.faculty.timetable = () => {
+  const rows = S.data.facTT || [];
+  return `${pageHead("My timetable", `Today is ${todayDO() ? `Day Order ${ROMAN[todayDO()]}` : "a holiday"}`)}
+  ${rows.length ? card("", ttGrid(rows, (n, p) => { const r = rows.find(x => x.day_order === n && x.period === p + 1); const cs = r && byId(L.allocations, r.class_subject_id); return cs ? `<div class="tt-cell"><b>${esc(subjectOf(cs)?.name || "")}</b><span>${esc(sectionLabel(cs.section_id))}</span><span>${esc(r.room || byId(L.sections, cs.section_id)?.room || "")}</span></div>` : `<div class="tt-cell free">–</div>`; })) : `<section class="card">${empty("Your timetable has not been set up yet.", "cal")}</section>`}`;
+};
+
+/* ---------- Mark attendance ---------- */
+LOAD.faculty.mark = async () => {
+  await need(["facTT"]);
+  const mine = myAllocations(); if (!mine.length) return;
+  if (!S.ui.mDate) S.ui.mDate = TODAY;
+  if (!mine.some(a => a.id === S.ui.mCs)) { const now = scheduleFor(S.data.facTT, todayDO()).find(x => x.i === currentPeriodIdx()) || scheduleFor(S.data.facTT, todayDO())[0]; S.ui.mCs = now?.cs.id || mine[0].id; }
+  const key = `${S.ui.mCs}|${S.ui.mDate}`;
+  if (S.ui.mPeriodKey !== key) { const d = dayOrderFor(parseISO(S.ui.mDate)); const hit = (S.data.facTT || []).find(x => x.class_subject_id === S.ui.mCs && x.day_order === d); S.ui.mPeriod = String(hit?.period || 1); S.ui.mPeriodKey = key; }
+  const cs = byId(L.allocations, S.ui.mCs);
+  const [r, ex] = await Promise.all([roster(cs.section_id), q(sb.from("attendance").select("student_id,status").eq("class_subject_id", cs.id).eq("date", S.ui.mDate).eq("period", Number(S.ui.mPeriod)))]);
+  S.data.roster = r; S.data.mExisting = ex.length;
+  S.ui.mState = {}; r.forEach(s => (S.ui.mState[s.id] = "present")); ex.forEach(x => (S.ui.mState[x.student_id] = x.status));
+};
+VIEWS.faculty.mark = () => {
+  const mine = myAllocations(); if (!mine.length) return `${pageHead("Mark attendance", "")}${noAlloc()}`;
+  const dt = parseISO(S.ui.mDate), dOrd = dayOrderFor(dt), r = S.data.roster || [], st = S.ui.mState || {};
+  const future = S.ui.mDate > TODAY, P = r.filter(s => st[s.id] !== "absent").length;
+  const warn = future ? "You cannot mark attendance for a future date." : !dOrd ? "This date is a Sunday or a holiday." : "";
+  return `${pageHead("Mark attendance", "Choose the class, date and hour. Everyone starts as present; tap a student to change.")}
+  <section class="card"><div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+    <div class="field"><label for="m-cs">Class and subject</label><select class="input" id="m-cs" data-ui="mCs" data-reload="1">${allocOpts(mine).map(([v, l]) => `<option value="${v}" ${v === S.ui.mCs ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+    <div class="field"><label for="m-date">Date</label><input class="input" type="date" id="m-date" data-ui="mDate" data-reload="1" value="${S.ui.mDate}" max="${TODAY}"><span class="hint">${dOrd ? `Day Order ${ROMAN[dOrd]}` : "No day order"}</span></div>
+    <div class="field"><label for="m-p">Period</label><select class="input" id="m-p" data-ui="mPeriod" data-reload="1">${PERIODS.map((p, i) => `<option value="${i + 1}" ${String(i + 1) === String(S.ui.mPeriod) ? "selected" : ""}>Period ${p[0]} (${p[1]}–${p[2]})</option>`).join("")}</select></div>
+  </div></section>
+  ${warn ? `<div class="alert warn">${icon("alert")}<div><p>${warn}</p></div></div>` : ""}
+  ${S.data.mExisting ? `<div class="alert info">${icon("info")}<div><p>Attendance for this hour was already marked. Saving will update it.</p></div></div>` : ""}
+  <section class="card stack"><div class="row between"><div><b>${P}</b> present · <b>${r.length - P}</b> absent · ${r.length} students</div>
+    <div class="row"><button class="btn btn-ghost btn-sm" data-act="att-all" data-v="present">All present</button><button class="btn btn-ghost btn-sm" data-act="att-all" data-v="absent">All absent</button></div></div>
+    ${r.length ? `<div class="att-grid">${r.map(s => { const v = st[s.id] || "present"; return `<button class="att-st ${v === "absent" ? "a" : v === "on_duty" ? "od" : "p"}" data-act="att-cycle" data-id="${s.id}" aria-label="${esc(s.name)}: ${stLabel(v)}"><b>${esc(s.roll || s.reg.slice(-3))}</b><span>${esc(s.name)}</span><small>${stLabel(v)}</small></button>`; }).join("")}</div>
+    <div class="row" style="justify-content:flex-end"><button class="btn btn-primary" data-act="att-save" ${warn ? "disabled" : ""}>${icon("ok", "sm")} Save attendance</button></div>` : empty("No active students in this class yet.")}
+  </section>`;
+};
+ACT["att-cycle"] = t => { const order = ["present", "absent", "on_duty"], cur = S.ui.mState[t.dataset.id] || "present"; S.ui.mState[t.dataset.id] = order[(order.indexOf(cur) + 1) % 3]; rerender(); };
+ACT["att-all"] = t => { (S.data.roster || []).forEach(s => (S.ui.mState[s.id] = t.dataset.v)); rerender(); };
+ACT["att-save"] = async t => {
+  const rows = (S.data.roster || []).map(s => ({ student_id: s.id, class_subject_id: S.ui.mCs, date: S.ui.mDate, period: Number(S.ui.mPeriod), status: S.ui.mState[s.id] || "present", marked_by: S.me.id }));
+  const done = await busyBtn(t);
+  try { await q(sb.from("attendance").upsert(rows, { onConflict: "student_id,class_subject_id,date,period" })); S.data.mExisting = rows.length; toast(`Attendance saved for ${rows.length} students`); }
+  catch (e) { toast(errMsg(e), "bad"); } finally { done(); }
+  rerender();
+};
+
+/* ---------- Study materials ---------- */
+LOAD.faculty.materials = () => need(["materials"]);
+VIEWS.faculty.materials = () => {
+  const mine = myAllocations(); if (!mine.length) return `${pageHead("Study materials", "")}${noAlloc()}`;
+  const ids = new Set(mine.map(a => a.id)), list = (S.data.materials || []).filter(m => ids.has(m.class_subject_id));
+  return `${pageHead("Study materials", "Upload notes, slides, question banks and previous question papers for your classes.")}
+  <div class="grid g-main">
+    ${card("Your uploads", table(["Title", "Class · Subject", "Type", "Uploaded", ""], list.map(m => `<tr><td><b>${esc(m.title)}</b>${m.file_size ? `<div class="faint" style="font-size:.74rem">${(m.file_size / 1048576).toFixed(1)} MB</div>` : ""}</td><td>${esc(csLabel(m.class_subject_id))}</td><td>${badge(m.material_type, m.material_type === "Question paper" ? "navy" : "info")}</td><td class="num">${fmtShort(m.created_at.slice(0, 10))}</td><td class="r"><div class="row" style="justify-content:flex-end"><button class="btn btn-ghost btn-sm" data-act="open-stored" data-bucket="study-materials" data-path="${esc(m.file_path)}">${icon("eye", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="del-mat" data-id="${m.id}" aria-label="Delete">${icon("trash", "sm")}</button></div></td></tr>`), "Nothing uploaded yet."))}
+    ${card("Upload", `<form id="mat-form" data-form="mat" novalidate class="stack">
+      ${fld({ n: "cs", l: "Class and subject", req: true, opts: allocOpts(mine) })}
+      ${fld({ n: "title", l: "Title", req: true, attrs: 'minlength="3" maxlength="120"', ph: "e.g. Unit 2 – Normalisation notes" })}
+      ${fld({ n: "type", l: "Type", req: true, opts: ["PDF", "PPT", "Notes", "Question bank", "Question paper"] })}
+      <div class="field" data-f="file"><label for="f-mfile">File <span class="req">*</span></label><input class="input" type="file" id="f-mfile" name="file" required accept=".pdf,.ppt,.pptx,.doc,.docx,.zip,.jpg,.png" data-maxmb="25"><span class="hint">Up to 25 MB.</span><span class="msg"></span></div>
+      <button class="btn btn-primary" type="submit" data-busy="Uploading…">${icon("upload", "sm")} Upload</button></form>`)}
+  </div>`;
+};
+FORM.mat = async (v, btn) => { const done = await busyBtn(btn); try { const path = await uploadFile("study-materials", v.file); await q(sb.from("study_materials").insert({ class_subject_id: v.cs, title: v.title, material_type: v.type, file_path: path, file_size: v.file.size, uploaded_by: S.me.id })); } finally { done(); } toast("Material uploaded"); refresh(); };
+ACT["del-mat"] = t => confirmBox("Delete this material?", "Students will no longer see it.", "Delete", async () => { const m = S.data.materials.find(x => x.id === t.dataset.id); await q(sb.from("study_materials").delete().eq("id", m.id)); await sb.storage.from("study-materials").remove([m.file_path]); toast("Deleted", "info"); refresh(); });
+
+/* ---------- Assignments ---------- */
+LOAD.faculty.assignments = () => need(["assignments", "submissions"]);
+VIEWS.faculty.assignments = () => {
+  const mine = myAllocations(); if (!mine.length) return `${pageHead("Assignments", "")}${noAlloc()}`;
+  const ids = new Set(mine.map(a => a.id)), list = (S.data.assignments || []).filter(a => ids.has(a.class_subject_id));
+  return `${pageHead("Assignments", "Post assignments and grade submissions.", `<button class="btn btn-primary" data-act="new-asg">${icon("plus", "sm")} New assignment</button>`)}
+  ${card("", table(["Title", "Class · Subject", "Due", ">Submissions", ""], list.map(a => { const n = (S.data.submissions || []).filter(s => s.assignment_id === a.id).length; return `<tr><td><b>${esc(a.title)}</b><div class="faint" style="font-size:.74rem">${a.max_marks} marks</div></td><td>${esc(csLabel(a.class_subject_id))}</td><td class="num">${fmtDate(a.due_date)} ${a.due_date < TODAY ? badge("Closed", "plain") : ""}</td><td class="r num">${n}</td><td class="r"><div class="row" style="justify-content:flex-end"><button class="btn btn-ghost btn-sm" data-act="asg-subs" data-id="${a.id}">Submissions</button><button class="btn btn-ghost btn-sm" data-act="del-asg" data-id="${a.id}" aria-label="Delete">${icon("trash", "sm")}</button></div></td></tr>`; }), "No assignments posted yet."))}`;
+};
+ACT["new-asg"] = () => openModal({ title: "New assignment", body: `<form id="asg-form" data-form="asg" novalidate class="form-grid">
+  ${fld({ n: "cs", l: "Class and subject", req: true, opts: allocOpts(myAllocations()), full: true })}
+  ${fld({ n: "title", l: "Title", req: true, attrs: 'minlength="3" maxlength="140"', full: true })}
+  ${fld({ n: "due", l: "Due date", type: "date", req: true, attrs: `data-min-date="${TODAY}" data-min-msg="The due date cannot be in the past."` })}
+  ${fld({ n: "max", l: "Maximum marks", type: "number", req: true, val: 10, attrs: 'min="1" max="100"' })}
+  ${fld({ n: "desc", l: "Instructions", type: "textarea", req: true, attrs: 'minlength="10"', full: true })}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="asg-form">Post</button>` });
+FORM.asg = async (v, btn) => { const done = await busyBtn(btn); try { await q(sb.from("assignments").insert({ class_subject_id: v.cs, title: v.title, description: v.desc, due_date: v.due, max_marks: Number(v.max), created_by: S.me.id })); } finally { done(); } closeModal(); toast("Assignment posted"); refresh(); };
+ACT["del-asg"] = t => confirmBox("Delete this assignment?", "All its submissions will also be removed.", "Delete", async () => { await q(sb.from("assignments").delete().eq("id", t.dataset.id)); toast("Deleted", "info"); refresh(); });
+ACT["asg-subs"] = async t => {
+  const a = S.data.assignments.find(x => x.id === t.dataset.id), cs = byId(L.allocations, a.class_subject_id);
+  openModal({ title: esc(a.title), body: `<div class="row" style="justify-content:center;padding:20px"><span class="spin"></span></div>`, wide: true });
+  try {
+    const r = await roster(cs.section_id), subs = (S.data.submissions || []).filter(s => s.assignment_id === a.id);
+    $("#modal-root .modal-b").innerHTML = `<form id="grade-form" data-form="grade" novalidate><input type="hidden" name="aid" value="${a.id}">${table(["Register No.", "Name", "Submitted", "File", `>Marks /${a.max_marks}`], r.map(s => { const sub = subs.find(x => x.student_id === s.id); return `<tr><td class="mono">${esc(s.reg)}</td><td><b>${esc(s.name)}</b>${sub?.note ? `<div class="muted" style="font-size:.76rem">${esc(sub.note)}</div>` : ""}</td><td>${sub ? fmtShort(sub.submitted_at?.slice(0, 10) || sub.created_at?.slice(0, 10) || TODAY) : badge("Not submitted", "plain")}</td><td>${sub ? `<button type="button" class="link" data-act="open-stored" data-bucket="submissions" data-path="${esc(sub.file_path)}">Open</button>` : ""}</td><td class="r">${sub ? `<div class="field" style="max-width:90px;margin-left:auto"><input class="input" type="number" name="m_${sub.id}" min="0" max="${a.max_marks}" step="0.5" value="${sub.marks ?? ""}" aria-label="Marks"><span class="msg"></span></div>` : ""}</td></tr>`; }), "No students in this class.")}</form>`;
+    $("#modal-root .modal").insertAdjacentHTML("beforeend", `<div class="modal-f"><button class="btn btn-ghost" data-act="close-modal">Close</button>${subs.length ? `<button class="btn btn-primary" type="submit" form="grade-form">Save marks</button>` : ""}</div>`);
+  } catch (e) { $("#modal-root .modal-b").innerHTML = errorState(e); }
+};
+FORM.grade = async (v, btn) => {
+  const ups = Object.entries(v).filter(([k]) => k.startsWith("m_")).map(([k, val]) => ({ id: k.slice(2), marks: val === "" ? null : Number(val) }));
+  const done = await busyBtn(btn); try { for (const u of ups) await q(sb.from("assignment_submissions").update({ marks: u.marks }).eq("id", u.id)); } finally { done(); }
+  closeModal(); toast("Marks saved"); refresh();
+};
+
+/* ---------- Internal marks ---------- */
+LOAD.faculty.marks = async () => {
+  const mine = myAllocations(); if (!mine.length) return;
+  if (!mine.some(a => a.id === S.ui.kCs)) S.ui.kCs = mine[0].id;
+  const cs = byId(L.allocations, S.ui.kCs);
+  const [r, m] = await Promise.all([roster(cs.section_id), q(sb.from("internal_marks").select("*").eq("class_subject_id", cs.id))]);
+  S.data.kRoster = r; S.data.kMarks = m;
+};
+VIEWS.faculty.marks = () => {
+  const mine = myAllocations(); if (!mine.length) return `${pageHead("Internal marks", "")}${noAlloc()}`;
+  const r = S.data.kRoster || [], m = S.data.kMarks || [];
+  const inp = (n, val, max) => `<div class="field" style="max-width:86px;margin-left:auto"><input class="input" type="number" name="${n}" min="0" max="${max}" step="0.5" value="${val ?? ""}" aria-label="${n}"><span class="msg"></span></div>`;
+  return `${pageHead("Internal marks", "Enter CIA marks. Test I and II are out of 50, assignment out of 10. Leave a box empty if not yet assessed.")}
+  <section class="card stack"><div class="field" style="max-width:420px"><label for="k-cs">Class and subject</label><select class="input" id="k-cs" data-ui="kCs" data-reload="1">${allocOpts(mine).map(([v, l]) => `<option value="${v}" ${v === S.ui.kCs ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+  ${r.length ? `<form id="marks-form" data-form="imarks" novalidate>${table(["Register No.", "Name", ">Test I /50", ">Test II /50", ">Assignment /10"], r.map(s => { const x = m.find(y => y.student_id === s.id) || {}; return `<tr><td class="mono">${esc(s.reg)}</td><td><b>${esc(s.name)}</b></td><td class="r">${inp("t1_" + s.id, x.test1, 50)}</td><td class="r">${inp("t2_" + s.id, x.test2, 50)}</td><td class="r">${inp("as_" + s.id, x.assignment, 10)}</td></tr>`; }))}
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn btn-primary" type="submit" data-busy="Saving…">${icon("ok", "sm")} Save marks</button></div></form>` : empty("No active students in this class yet.")}</section>`;
+};
+FORM.imarks = async (v, btn) => {
+  const num = x => (x === "" || x == null ? null : Number(x));
+  const rows = (S.data.kRoster || []).map(s => ({ student_id: s.id, class_subject_id: S.ui.kCs, test1: num(v["t1_" + s.id]), test2: num(v["t2_" + s.id]), assignment: num(v["as_" + s.id]), entered_by: S.me.id }))
+    .filter(r => r.test1 != null || r.test2 != null || r.assignment != null || (S.data.kMarks || []).some(m => m.student_id === r.student_id));
+  if (!rows.length) { toast("Enter at least one mark.", "info"); return; }
+  const done = await busyBtn(btn); try { await q(sb.from("internal_marks").upsert(rows, { onConflict: "student_id,class_subject_id" })); } finally { done(); }
+  toast(`Marks saved for ${rows.length} students`); refresh();
+};
+
+/* ---------- Leave approvals ---------- */
+LOAD.faculty.approvals = () => need(["leaves"]);
+VIEWS.faculty.approvals = () => {
+  const tab = S.ui.apTab || "pending", all = leavesInScope(), list = all.filter(l => tab === "pending" ? l.status === "pending" : l.status !== "pending");
+  const scope = S.me.role === "hod" ? `All classes in ${esc(deptName(S.me.department_id))}` : myAdvised().length ? `Classes you advise: ${myAdvised().map(s => esc(sectionLabel(s))).join(", ")}` : "You are not a class advisor, so no requests come to you.";
+  return `${pageHead("Leave approvals", scope)}
+  <section class="card stack">${tabs("apTab", [["pending", `Pending (${all.filter(l => l.status === "pending").length})`], ["history", "Reviewed"]], tab)}
+  ${list.length ? `<div class="list">${list.map(l => { const st = one(l.student), sp = one(st?.student_profiles); return `<div><div class="row between"><div style="min-width:0"><b>${esc(st?.full_name || "")}</b> <span class="mono muted" style="font-size:.78rem">${esc(sp?.register_no || "")}</span><div class="muted" style="font-size:.8rem">${esc(sectionLabel(sp?.section_id))} · ${esc(l.leave_type)} · ${fmtDate(l.from_date)}${l.to_date !== l.from_date ? " – " + fmtDate(l.to_date) : ""} (${daysBetween(l.from_date, l.to_date)} day${daysBetween(l.from_date, l.to_date) > 1 ? "s" : ""})</div></div>${sbadge(stLabel(l.status))}</div>
+    <p style="font-size:.86rem;margin-top:6px">${esc(l.reason)}</p>${l.document_path ? `<button class="link row" style="gap:6px" data-act="open-stored" data-bucket="leave-documents" data-path="${esc(l.document_path)}">${icon("clip", "sm")} View document</button>` : ""}
+    ${l.reviewer_remark ? `<p class="muted" style="font-size:.8rem;margin-top:6px"><b>Remark:</b> ${esc(l.reviewer_remark)}${l.reviewed_by ? " – " + esc(staffName(l.reviewed_by)) : ""}</p>` : ""}
+    ${l.status === "pending" ? `<div class="row" style="margin-top:8px"><button class="btn btn-primary btn-sm" data-act="review" data-id="${l.id}" data-s="approved">${icon("ok", "sm")} Approve</button><button class="btn btn-ghost btn-sm" data-act="review" data-id="${l.id}" data-s="rejected">Reject</button></div>` : ""}</div>`; }).join("")}</div>` : empty(tab === "pending" ? "No pending requests." : "No reviewed requests yet.", "ok")}</section>`;
+};
+ACT.review = t => {
+  const ok = t.dataset.s === "approved";
+  openModal({ title: ok ? "Approve leave" : "Reject leave", body: `<form id="rev-form" data-form="review" novalidate class="stack"><input type="hidden" name="id" value="${t.dataset.id}"><input type="hidden" name="status" value="${t.dataset.s}">${fld({ n: "remark", l: ok ? "Remark (optional)" : "Reason for rejection", type: "textarea", req: !ok, attrs: 'maxlength="300"' })}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn ${ok ? "btn-primary" : "btn-bad"}" type="submit" form="rev-form">${ok ? "Approve" : "Reject"}</button>` });
+};
+FORM.review = async (v, btn) => { const done = await busyBtn(btn); try { await q(sb.from("leave_requests").update({ status: v.status, reviewer_remark: v.remark || null }).eq("id", v.id)); } finally { done(); } closeModal(); toast(v.status === "approved" ? "Leave approved" : "Leave rejected", v.status === "approved" ? "ok" : "info"); refresh(); };
+
+/* ---------- Attendance reports ---------- */
+LOAD.faculty.reports = async () => {
+  const opts = S.me.role === "hod" ? L.allocations.filter(a => deptOfSection(a.section_id) === S.me.department_id) : myAllocations();
+  if (!opts.length) return;
+  if (!opts.some(a => a.id === S.ui.rCs)) S.ui.rCs = opts[0].id;
+  const cs = byId(L.allocations, S.ui.rCs);
+  const [r, sm] = await Promise.all([roster(cs.section_id), q(sb.from("attendance_summary").select("*").eq("class_subject_id", cs.id))]);
+  S.data.rRoster = r; S.data.rSum = sm;
+};
+function reportRows() { return (S.data.rRoster || []).map(s => { const x = (S.data.rSum || []).find(y => y.student_id === s.id); const a = Number(x?.attended || 0), t = Number(x?.conducted || 0); return { ...s, a, t, p: t ? pct(a, t) : null }; }); }
+VIEWS.faculty.reports = () => {
+  const opts = S.me.role === "hod" ? L.allocations.filter(a => deptOfSection(a.section_id) === S.me.department_id) : myAllocations();
+  if (!opts.length) return `${pageHead("Attendance reports", "")}${noAlloc()}`;
+  const rows = reportRows(), low = rows.filter(r => r.p != null && r.p < minAtt());
+  return `${pageHead("Attendance reports", `Students below ${minAtt()}% are highlighted.`, rows.length ? `<button class="btn btn-ghost" data-act="report-csv">${icon("download", "sm")} Download CSV</button>` : "")}
+  <section class="card stack"><div class="field" style="max-width:420px"><label for="r-cs">Class and subject</label><select class="input" id="r-cs" data-ui="rCs" data-reload="1">${allocOpts(opts).map(([v, l]) => `<option value="${v}" ${v === S.ui.rCs ? "selected" : ""}>${esc(l)}${S.me.role === "hod" ? " · " + esc(staffName(byId(L.allocations, v).faculty_id)) : ""}</option>`).join("")}</select></div>
+  ${low.length ? `<div class="alert warn">${icon("alert")}<div><p><b>${low.length}</b> student${low.length > 1 ? "s are" : " is"} below ${minAtt()}%.</p></div></div>` : ""}
+  ${table(["Register No.", "Name", ">Attended", ">Conducted", "Percentage"], rows.map(r => `<tr style="${r.p != null && r.p < minAtt() ? "background:var(--bad-soft)" : ""}"><td class="mono">${esc(r.reg)}</td><td><b>${esc(r.name)}</b></td><td class="r num">${r.a}</td><td class="r num">${r.t}</td><td style="min-width:140px">${r.p == null ? '<span class="faint">–</span>' : `<div class="row" style="flex-wrap:nowrap"><div style="flex:1">${bar(r.p, toneAtt(r.p))}</div><b class="num">${r.p}%</b></div>`}</td></tr>`), "No students in this class yet.")}</section>`;
+};
+ACT["report-csv"] = () => { const cs = byId(L.allocations, S.ui.rCs); downloadText(`attendance-${safeName(csLabel(cs))}-${TODAY}.csv`, toCSV([["Register No", "Name", "Attended", "Conducted", "Percentage"], ...reportRows().map(r => [r.reg, r.name, r.a, r.t, r.p ?? ""])])); };
+
+/* HOD reuses all teaching pages */
+["dashboard", "classes", "timetable", "mark", "materials", "assignments", "marks", "approvals", "reports"].forEach(k => { if (k !== "dashboard") { VIEWS.hod[k] = VIEWS.faculty[k]; LOAD.hod[k] = LOAD.faculty[k]; } });
+
+/* ---------- HOD dashboard ---------- */
+LOAD.hod.dashboard = () => need(["facTT", "leaves", "classAtt", "students"]);
+VIEWS.hod.dashboard = () => {
+  const dsec = new Set(myDeptSections().map(s => s.id));
+  const studs = (S.data.students || []).filter(s => dsec.has(s.section_id) && s.status === "Active");
+  const fac = L.staff.filter(p => p.department_id === S.me.department_id && ["faculty", "hod"].includes(p.role) && p.is_active);
+  const ca = (S.data.classAtt || []).filter(x => dsec.has(byId(L.allocations, x.class_subject_id)?.section_id));
+  const A = ca.reduce((s, x) => s + Number(x.attended || 0), 0), T = ca.reduce((s, x) => s + Number(x.conducted || 0), 0);
+  const pend = leavesInScope().filter(l => l.status === "pending");
+  const bySec = myDeptSections().map(s => { const rows = ca.filter(x => byId(L.allocations, x.class_subject_id)?.section_id === s.id); const a = rows.reduce((t, x) => t + Number(x.attended || 0), 0), t = rows.reduce((u, x) => u + Number(x.conducted || 0), 0); return [sectionLabel(s), t ? pct(a, t) : 0, t && pct(a, t) < minAtt() ? "bar-w" : "bar-r", t]; }).filter(x => x[3]);
+  const sched = scheduleFor(S.data.facTT, nextWorkingDO());
+  return `<section class="hero"><div class="eyebrow" style="color:#7DD3FC">Head of Department · ${esc(deptName(S.me.department_id))}</div><h1 style="margin-top:6px">${esc(S.me.full_name)}</h1><div class="meta"><span>${todayDO() ? `Today: Day Order ${ROMAN[todayDO()]}` : "Today is a holiday"}</span></div>
+    <div class="quick"><a href="#students">${icon("users")}Students</a><a href="#monitor">${icon("chart")}Attendance</a><a href="#approvals">${icon("ok")}Approvals</a><a href="#deptnotices">${icon("mega")}Post notice</a></div></section>
+  ${!S.me.department_id ? `<div class="alert warn">${icon("alert")}<div><p>You are not linked to a department yet. Ask the administrator to set your department.</p></div></div>` : ""}
+  <div class="grid g4">${stat("Students", studs.length, `${dsec.size} classes`, "users", "")}${stat("Faculty", fac.length, "In the department", "shield", "")}${stat("Department attendance", T ? pct(A, T) + "%" : "–", T ? `${T} student-hours recorded` : "No classes marked yet", "chart", T ? toneAtt(pct(A, T)) : "")}${stat("Pending leave", pend.length, "Across the department", "file", pend.length ? "warn" : "ok")}</div>
+  <div class="grid g-main">${card("Attendance by class", bySec.length ? barChart(bySec, { threshold: minAtt() }) : empty("No attendance recorded yet."), `<a href="#monitor">Details</a>`)}
+    ${card("Your classes · Day Order " + ROMAN[nextWorkingDO()], sched.length ? `<div class="list">${sched.map(x => `<div class="period"><div class="pno">${x.p[0]}<small>${x.p[1]}</small></div><div><b>${esc(subjectOf(x.cs)?.name || "")}</b><div class="muted" style="font-size:.78rem">${esc(sectionLabel(x.cs.section_id))}</div></div></div>`).join("")}</div>` : empty("No teaching hours."))}</div>`;
+};
+
+/* ---------- HOD: department students ---------- */
+LOAD.hod.students = () => need(["students", "attSummary"]);
+function studentOverall(id) { const rows = (S.data.attSummary || []).filter(x => x.student_id === id); const a = rows.reduce((s, x) => s + Number(x.attended || 0), 0), t = rows.reduce((s, x) => s + Number(x.conducted || 0), 0); return t ? pct(a, t) : null; }
+VIEWS.hod.students = () => {
+  const dsec = myDeptSections(), ids = new Set(dsec.map(s => s.id)), sec = S.ui.hSec || "all", qq = (S.ui.sQ || "").toLowerCase();
+  const list = (S.data.students || []).filter(s => ids.has(s.section_id) && (sec === "all" || s.section_id === sec)).filter(s => !qq || (s.register_no + " " + (one(s.person)?.full_name || "")).toLowerCase().includes(qq));
+  return `${pageHead("Department students", `${list.length} student${list.length === 1 ? "" : "s"}`)}
+  <section class="card stack"><div class="row between"><div class="field" style="min-width:200px"><select class="input" data-ui="hSec" aria-label="Class"><option value="all">All classes</option>${dsec.map(s => `<option value="${s.id}" ${s.id === sec ? "selected" : ""}>${esc(sectionLabel(s))}</option>`).join("")}</select></div>
+  <div class="field" style="flex:1;max-width:300px;min-width:180px"><input class="input" id="s-search" placeholder="Search name or register no." value="${esc(S.ui.sQ || "")}" aria-label="Search students"></div></div>
+  ${table(["Register No.", "Name", "Class", "Semester", "Status", "Attendance"], list.map(s => { const p = studentOverall(s.person_id), pr = one(s.person); return `<tr><td class="mono">${esc(s.register_no)}</td><td><b>${esc(pr?.full_name || "")}</b><div class="faint" style="font-size:.74rem">${esc(pr?.email || "")}</div></td><td>${esc(sectionLabel(s.section_id))}</td><td>${s.semester || ""}</td><td>${sbadge(s.status)}</td><td>${p == null ? '<span class="faint">–</span>' : badge(p + "%", toneAtt(p))}</td></tr>`; }), "No students found.")}</section>`;
+};
+
+/* ---------- HOD: attendance monitor ---------- */
+LOAD.hod.monitor = () => need(["classAtt", "attSummary", "students"]);
+VIEWS.hod.monitor = () => {
+  const ids = new Set(myDeptSections().map(s => s.id));
+  const rows = (S.data.classAtt || []).map(x => ({ ...x, cs: byId(L.allocations, x.class_subject_id) })).filter(x => x.cs && ids.has(x.cs.section_id));
+  const low = (S.data.students || []).filter(s => ids.has(s.section_id)).map(s => ({ s, p: studentOverall(s.person_id) })).filter(x => x.p != null && x.p < minAtt()).sort((a, b) => a.p - b.p);
+  return `${pageHead("Attendance monitor", esc(deptName(S.me.department_id)))}
+  ${card("By class and subject", table(["Class · Subject", "Faculty", ">Hours taken", ">Students", "Average"], rows.map(x => { const p = Number(x.conducted) ? pct(Number(x.attended), Number(x.conducted)) : null; return `<tr><td><b>${esc(csLabel(x.cs))}</b></td><td>${esc(staffName(x.cs.faculty_id))}</td><td class="r num">${x.sessions}</td><td class="r num">${x.students}</td><td style="min-width:140px">${p == null ? "–" : `<div class="row" style="flex-wrap:nowrap"><div style="flex:1">${bar(p, toneAtt(p))}</div><b class="num">${p}%</b></div>`}</td></tr>`; }), "No attendance recorded yet."))}
+  ${card(`Students below ${minAtt()}%`, table(["Register No.", "Name", "Class", ">Overall"], low.map(x => `<tr><td class="mono">${esc(x.s.register_no)}</td><td><b>${esc(one(x.s.person)?.full_name || "")}</b></td><td>${esc(sectionLabel(x.s.section_id))}</td><td class="r">${badge(x.p + "%", "bad")}</td></tr>`), "No student is below the minimum."))}`;
+};
+
+/* ---------- HOD: faculty timetable ---------- */
+LOAD.hod.ftimetable = () => need(["allTT"]);
+VIEWS.hod.ftimetable = () => {
+  const fac = L.staff.filter(p => p.department_id === S.me.department_id && ["faculty", "hod"].includes(p.role));
+  if (!fac.length) return `${pageHead("Faculty timetable", "")}<section class="card">${empty("No faculty in your department yet.")}</section>`;
+  const f = fac.some(p => p.id === S.ui.hFac) ? S.ui.hFac : fac[0].id, ids = new Set(L.allocations.filter(a => a.faculty_id === f).map(a => a.id));
+  const rows = (S.data.allTT || []).filter(r => ids.has(r.class_subject_id));
+  return `${pageHead("Faculty timetable", `${rows.length} teaching hours per Day Order cycle`)}
+  <section class="card stack"><div class="field" style="max-width:360px"><label for="h-fac">Faculty member</label><select class="input" id="h-fac" data-ui="hFac">${fac.map(p => `<option value="${p.id}" ${p.id === f ? "selected" : ""}>${esc(p.full_name)}</option>`).join("")}</select></div>
+  ${rows.length ? ttGrid(rows, (n, p) => { const r = rows.find(x => x.day_order === n && x.period === p + 1); const cs = r && byId(L.allocations, r.class_subject_id); return cs ? `<div class="tt-cell"><b>${esc(subjectOf(cs)?.name || "")}</b><span>${esc(sectionLabel(cs.section_id))}</span></div>` : `<div class="tt-cell free">–</div>`; }) : empty("No timetable hours for this faculty member yet.")}</section>`;
+};
+
+/* ---------- HOD: department notices ---------- */
+LOAD.hod.deptnotices = () => need(["notices"]);
+VIEWS.hod.deptnotices = () => {
+  const list = (S.data.notices || []).filter(n => n.department_id === S.me.department_id);
+  return `${pageHead("Department notices", `Visible to students and staff of ${esc(deptName(S.me.department_id))}`)}
+  <div class="grid g-main">${card("Published", list.length ? `<div class="list">${list.map(n => `<div class="row between" style="flex-wrap:nowrap"><div style="min-width:0"><b>${esc(n.title)}</b><div class="muted" style="font-size:.78rem">${fmtDate(n.published_at.slice(0, 10))} · ${esc(n.audience)}</div></div><button class="btn btn-ghost btn-sm" data-act="del-notice" data-id="${n.id}" aria-label="Delete">${icon("trash", "sm")}</button></div>`).join("")}</div>` : empty("No department notices yet."))}
+  ${card("Post a notice", `<form id="dn-form" data-form="deptnotice" novalidate class="stack">
+    ${fld({ n: "title", l: "Title", req: true, attrs: 'minlength="5" maxlength="160"' })}
+    ${fld({ n: "audience", l: "Audience", req: true, opts: ["All department", "Students", "Faculty"] })}
+    ${fld({ n: "body", l: "Message", type: "textarea", req: true, attrs: 'minlength="10"' })}
+    <button class="btn btn-primary" type="submit" ${S.me.department_id ? "" : "disabled"}>${icon("send", "sm")} Publish</button></form>`)}</div>`;
+};
+FORM.deptnotice = async (v, btn) => { const done = await busyBtn(btn); try { await q(sb.from("announcements").insert({ title: v.title, body: v.body, category: "department", department_id: S.me.department_id, audience: v.audience, issued_by: `HOD, ${deptName(S.me.department_id)}`, published_by: S.me.id })); } finally { done(); } toast("Notice published"); refresh(); };
+ACT["del-notice"] = t => confirmBox("Delete this notice?", "It will be removed for everyone.", "Delete", async () => { await q(sb.from("announcements").delete().eq("id", t.dataset.id)); toast("Notice deleted", "info"); refresh(); });
+
+/* =====================================================================
+   ADMIN
+   ===================================================================== */
+const reloadLookups = async () => { await loadLookups(); };
+const deptOpts = () => L.departments.map(d => [d.id, `${d.name} (${d.code})`]);
+const courseOpts = () => L.courses.map(c => [c.id, `${c.name} (${c.code})`]);
+const secOpts = () => L.sections.map(s => [s.id, sectionLabel(s)]);
+const teacherOpts = () => L.staff.filter(p => ["faculty", "hod"].includes(p.role) && p.is_active).map(p => [p.id, `${p.full_name}${p.department_id ? " · " + (byId(L.departments, p.department_id)?.code || "") : ""}`]);
+const searchBox = ph => `<div class="field" style="flex:1;max-width:300px;min-width:180px"><input class="input" id="crud-search" placeholder="${esc(ph)}" value="${esc(S.ui.crudQ || "")}" aria-label="${esc(ph)}"></div>`;
+const actBtns = (kind, id) => `<div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn btn-ghost btn-sm" data-act="crud-edit" data-kind="${kind}" data-id="${id}" aria-label="Edit">${icon("pencil", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="crud-del" data-kind="${kind}" data-id="${id}" aria-label="Delete">${icon("trash", "sm")}</button></div>`;
+
+/* ---------- Generic CRUD for reference tables ---------- */
+const CRUD = {
+  departments: { table: "departments", title: "department", rows: () => L.departments, reload: true,
+    fields: r => fld({ n: "code", l: "Code", req: true, val: r.code || "", ph: "e.g. CS", hint: "2–8 capital letters", attrs: 'data-pattern="^[A-Z]{2,8}$" data-msg="Use 2–8 capital letters." style="text-transform:uppercase"' }) + fld({ n: "name", l: "Department name", req: true, val: r.name || "", ph: "e.g. Computer Science", attrs: 'minlength="3"' }) + fld({ n: "hod_id", l: "Head of Department", val: r.hod_id || "", opts: L.staff.filter(p => p.role === "hod").map(p => [p.id, p.full_name]), hint: "Add the person under Staff with the role HOD first.", full: true }),
+    toRow: v => ({ code: v.code.toUpperCase(), name: v.name, hod_id: v.hod_id || null }) },
+  courses: { table: "courses", title: "course", rows: () => L.courses, reload: true,
+    fields: r => fld({ n: "code", l: "Short code", req: true, val: r.code || "", ph: "e.g. BSC-CS", attrs: 'maxlength="16"' }) + fld({ n: "name", l: "Programme name", req: true, val: r.name || "", ph: "e.g. B.Sc. Computer Science" }) + fld({ n: "department_id", l: "Department", req: true, val: r.department_id || "", opts: deptOpts() }) + fld({ n: "duration_years", l: "Duration (years)", type: "number", req: true, val: r.duration_years || 3, attrs: 'min="1" max="6"' }),
+    toRow: v => ({ code: v.code.toUpperCase(), name: v.name, department_id: v.department_id, duration_years: Number(v.duration_years) }) },
+  sections: { table: "class_sections", title: "class", rows: () => L.sections, reload: true,
+    fields: r => fld({ n: "course_id", l: "Course", req: true, val: r.course_id || "", opts: courseOpts(), full: true }) + fld({ n: "year", l: "Year", req: true, val: r.year || "", opts: [[1, "I year"], [2, "II year"], [3, "III year"], [4, "IV year"], [5, "V year"]] }) + fld({ n: "section", l: "Section", req: true, val: r.section || "A", attrs: 'maxlength="1" data-pattern="^[A-Za-z]$" data-msg="One letter, e.g. A." style="text-transform:uppercase"' }) + fld({ n: "advisor_id", l: "Class advisor", val: r.advisor_id || "", opts: teacherOpts(), hint: "Reviews leave requests of this class." }) + fld({ n: "room", l: "Room", val: r.room || "", ph: "e.g. B-204" }),
+    toRow: v => ({ course_id: v.course_id, year: Number(v.year), section: v.section.toUpperCase(), advisor_id: v.advisor_id || null, room: v.room || null }) },
+  subjects: { table: "subjects", title: "subject", rows: () => L.subjects, reload: true,
+    fields: r => fld({ n: "code", l: "Subject code", req: true, val: r.code || "", ph: "e.g. 24UCS301" }) + fld({ n: "name", l: "Subject name", req: true, val: r.name || "" }) + fld({ n: "course_id", l: "Course", req: true, val: r.course_id || "", opts: courseOpts() }) + fld({ n: "semester", l: "Semester", type: "number", req: true, val: r.semester || "", attrs: 'min="1" max="12"' }) + fld({ n: "subject_type", l: "Type", req: true, val: r.subject_type || "Core", opts: ["Core", "Allied", "Language", "Elective", "Practical", "Skill Enhancement"] }),
+    toRow: v => ({ code: v.code.toUpperCase(), name: v.name, course_id: v.course_id, semester: Number(v.semester), subject_type: v.subject_type }) },
+  allocations: { table: "class_subjects", title: "teaching allocation", rows: () => L.allocations, reload: true,
+    fields: r => fld({ n: "section_id", l: "Class", req: true, val: r.section_id || "", opts: secOpts() }) + fld({ n: "subject_id", l: "Subject", req: true, val: r.subject_id || "", opts: L.subjects.map(s => [s.id, `${s.code} – ${s.name} (${byId(L.courses, s.course_id)?.code || ""}, Sem ${s.semester})`]) }) + fld({ n: "faculty_id", l: "Faculty", req: true, val: r.faculty_id || "", opts: teacherOpts(), full: true }),
+    check: v => { const sec = byId(L.sections, v.section_id), sub = byId(L.subjects, v.subject_id); if (sec && sub && sec.course_id !== sub.course_id) throw new Error("This subject belongs to a different course than the class."); },
+    toRow: v => ({ section_id: v.section_id, subject_id: v.subject_id, faculty_id: v.faculty_id }) },
+  exams: { table: "exams", title: "exam", rows: () => S.data.exams || [],
+    fields: r => fld({ n: "exam_type", l: "Exam", req: true, val: r.exam_type || "", opts: ["CIA", "Model", "University", "Practical"] }) + fld({ n: "subject_id", l: "Subject", req: true, val: r.subject_id || "", opts: L.subjects.map(s => [s.id, `${s.code} – ${s.name} (${byId(L.courses, s.course_id)?.code || ""})`]) }) + fld({ n: "exam_date", l: "Date", type: "date", req: true, val: r.exam_date || "" }) + fld({ n: "session", l: "Session", req: true, val: r.session || "FN", opts: [["FN", "Forenoon"], ["AN", "Afternoon"]] }) + fld({ n: "hall", l: "Hall", val: r.hall || "" }),
+    toRow: v => ({ exam_type: v.exam_type, subject_id: v.subject_id, exam_date: v.exam_date, session: v.session, hall: v.hall || null }) },
+  events: { table: "events", title: "event", rows: () => S.data.events || [],
+    fields: r => fld({ n: "title", l: "Title", req: true, val: r.title || "", full: true }) + fld({ n: "category", l: "Category", req: true, val: r.category || "", opts: ["Cultural", "NSS", "Sports", "Technical", "Academic"] }) + fld({ n: "venue", l: "Venue", req: true, val: r.venue || "" }) + fld({ n: "event_date", l: "Event date", type: "date", req: true, val: r.event_date || "" }) + fld({ n: "registration_deadline", l: "Registration closes", type: "date", req: true, val: r.registration_deadline || "" }) + fld({ n: "capacity", l: "Seats", type: "number", req: true, val: r.capacity || 100, attrs: 'min="1"' }) + fld({ n: "description", l: "Description", type: "textarea", req: true, val: r.description || "", full: true }),
+    check: v => { if (v.registration_deadline > v.event_date) throw new Error("Registration must close on or before the event date."); },
+    toRow: v => ({ title: v.title, category: v.category, venue: v.venue, event_date: v.event_date, registration_deadline: v.registration_deadline, capacity: Number(v.capacity), description: v.description }) },
+};
+function crudModal(kind, id) {
+  const c = CRUD[kind], r = id ? c.rows().find(x => x.id === id) || {} : {};
+  openModal({ title: `${id ? "Edit" : "Add"} ${c.title}`, body: `<form id="crud-form" data-form="crud" novalidate class="form-grid"><input type="hidden" name="_kind" value="${kind}"><input type="hidden" name="_id" value="${id || ""}">${c.fields(r)}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="crud-form" data-busy="Saving…">Save</button>`, wide: kind === "events" });
+}
+ACT["crud-new"] = t => crudModal(t.dataset.kind);
+ACT["crud-edit"] = t => crudModal(t.dataset.kind, t.dataset.id);
+ACT["crud-del"] = t => { const c = CRUD[t.dataset.kind]; confirmBox(`Delete this ${c.title}?`, "This cannot be undone.", "Delete", async () => { await q(sb.from(c.table).delete().eq("id", t.dataset.id)); if (c.reload) await reloadLookups(); toast("Deleted", "info"); await refresh(); }); };
+FORM.crud = async (v, btn) => {
+  const c = CRUD[v._kind]; if (c.check) c.check(v);
+  const row = c.toRow(v), done = await busyBtn(btn);
+  try { if (v._id) await q(sb.from(c.table).update(row).eq("id", v._id)); else await q(sb.from(c.table).insert(row)); if (c.reload) await reloadLookups(); } finally { done(); }
+  closeModal(); toast(`${c.title[0].toUpperCase() + c.title.slice(1)} saved`); await refresh();
+};
+function crudPage(kind, title, sub, heads, rowFn, searchText, emptyMsg, extra = "") {
+  const qq = (S.ui.crudQ || "").toLowerCase(), all = CRUD[kind].rows(), list = all.filter(r => !qq || searchText(r).toLowerCase().includes(qq));
+  return `${pageHead(title, sub, `<button class="btn btn-primary" data-act="crud-new" data-kind="${kind}">${icon("plus", "sm")} Add ${CRUD[kind].title}</button>`)}${extra}
+  <section class="card stack">${all.length > 6 ? `<div class="row">${searchBox("Search")}</div>` : ""}${table([...heads, ""], list.map(r => `<tr>${rowFn(r)}<td class="r">${actBtns(kind, r.id)}</td></tr>`), all.length ? "No matches." : emptyMsg)}</section>`;
+}
+
+/* ---------- Dashboard ---------- */
+LOAD.admin.dashboard = () => need(["counts", "classAtt"]);
+VIEWS.admin.dashboard = () => {
+  const c = S.data.counts || {}, staff = (c.faculty || 0) + (c.hod || 0);
+  const steps = [["settings-page", "College settings", true], ["departments", "Add departments", L.departments.length > 0], ["courses", "Add courses (programmes)", L.courses.length > 0], ["sections", "Add classes (year and section)", L.sections.length > 0], ["subjects", "Add subjects", L.subjects.length > 0], ["staff", "Add HODs and faculty", staff > 0], ["students", "Add students (one by one or CSV import)", (c.student || 0) > 0], ["allocations", "Allocate subjects to faculty", L.allocations.length > 0], ["timetables", "Build the Day Order timetable", (c.tt || 0) > 0]];
+  const doneN = steps.filter(s => s[2]).length;
+  const ca = S.data.classAtt || [], A = ca.reduce((s, x) => s + Number(x.attended || 0), 0), T = ca.reduce((s, x) => s + Number(x.conducted || 0), 0);
+  const byDept = L.departments.map(d => { const rows = ca.filter(x => deptOfSection(byId(L.allocations, x.class_subject_id)?.section_id) === d.id); const a = rows.reduce((s, x) => s + Number(x.attended || 0), 0), t = rows.reduce((s, x) => s + Number(x.conducted || 0), 0); return [d.code, t ? pct(a, t) : 0, t && pct(a, t) < minAtt() ? "bar-w" : "bar-r", t]; }).filter(x => x[3]);
+  return `${pageHead("Administration", `${esc(S.settings.college_name)} · Academic year ${esc(S.settings.academic_year.replace("-", "–"))}`)}
+  <div class="grid g4">${stat("Students", c.student || 0, "", "cap", "")}${stat("Faculty", c.faculty || 0, `${c.hod || 0} HOD${c.hod === 1 ? "" : "s"}`, "shield", "")}${stat("Departments", L.departments.length, `${L.courses.length} courses · ${L.sections.length} classes`, "building", "")}${stat("Overall attendance", T ? pct(A, T) + "%" : "–", T ? "All classes" : "No classes marked yet", "chart", T ? toneAtt(pct(A, T)) : "")}</div>
+  <div class="grid g-main">
+    ${card(`Getting started · ${doneN} of ${steps.length} done`, `${bar(pct(doneN, steps.length), "ok")}<div class="list" style="margin-top:12px">${steps.map(([r, l, ok], i) => `<a href="#${r}" class="row between" style="text-decoration:none;color:inherit"><span class="row" style="flex-wrap:nowrap"><span class="badge ${ok ? "ok" : "plain"}" style="min-width:26px;justify-content:center">${ok ? "✓" : i + 1}</span><b style="font-weight:${ok ? 500 : 700}">${l}</b></span>${icon("right", "sm")}</a>`).join("")}</div>`)}
+    ${card("Attendance by department", byDept.length ? barChart(byDept, { threshold: minAtt() }) : empty("Charts appear once faculty start marking attendance."))}
+  </div>
+  <div class="alert info">${icon("info")}<div><b>How people sign in</b><p>Add a person (staff or student) with their email. They open the app, choose <b>Activate account</b>, enter that same email and set a password. Nobody else can create an account.</p></div></div>`;
+};
+
+/* ---------- Settings ---------- */
+VIEWS.admin["settings-page"] = () => `${pageHead("College settings", "Name, academic year, Day Order calendar and attendance rule.")}
+  <section class="card stack">${settingsForm(S.settings)}<div class="row" style="justify-content:flex-end"><button class="btn btn-primary" type="submit" form="settings-form" data-busy="Saving…">Save settings</button></div></section>
+  <div class="alert info">${icon("info")}<div><p>Today is <b>${todayDO() ? `Day Order ${ROMAN[todayDO()]}` : "not a working day"}</b> according to these settings.</p></div></div>`;
+
+/* ---------- Reference pages ---------- */
+VIEWS.admin.departments = () => crudPage("departments", "Departments", `${L.departments.length} departments`, ["Code", "Name", "HOD", ">Courses"], d => `<td class="mono"><b>${esc(d.code)}</b></td><td>${esc(d.name)}</td><td>${d.hod_id ? esc(staffName(d.hod_id)) : '<span class="faint">Not set</span>'}</td><td class="r num">${L.courses.filter(c => c.department_id === d.id).length}</td>`, d => d.code + d.name, "No departments yet. Add your first department, e.g. Computer Science (CS).");
+VIEWS.admin.courses = () => crudPage("courses", "Courses", "Programmes offered, e.g. B.Sc. Computer Science, B.Com.", ["Code", "Programme", "Department", ">Years", ">Classes"], c => `<td class="mono"><b>${esc(c.code)}</b></td><td>${esc(c.name)}</td><td>${esc(deptName(c.department_id))}</td><td class="r num">${c.duration_years}</td><td class="r num">${L.sections.filter(s => s.course_id === c.id).length}</td>`, c => c.code + c.name, L.departments.length ? "No courses yet." : "Add a department first, then courses.");
+VIEWS.admin.sections = () => crudPage("sections", "Classes", "Each class is a course + year + section, e.g. II BSC-CS – A.", ["Class", "Course", "Advisor", "Room"], s => `<td><b>${esc(sectionLabel(s))}</b></td><td>${esc(courseOf(s)?.name || "")}</td><td>${s.advisor_id ? esc(staffName(s.advisor_id)) : '<span class="faint">Not set</span>'}</td><td>${esc(s.room || "")}</td>`, s => sectionLabel(s), L.courses.length ? "No classes yet." : "Add a course first, then classes.");
+VIEWS.admin.subjects = () => crudPage("subjects", "Subjects", `${L.subjects.length} subjects`, ["Code", "Subject", "Course", ">Sem", "Type"], s => `<td class="mono"><b>${esc(s.code)}</b></td><td>${esc(s.name)}</td><td>${esc(byId(L.courses, s.course_id)?.code || "")}</td><td class="r num">${s.semester}</td><td>${badge(s.subject_type, "info")}</td>`, s => s.code + s.name, L.courses.length ? "No subjects yet." : "Add a course first, then subjects.");
+VIEWS.admin.allocations = () => crudPage("allocations", "Teaching allocation", "Which faculty member teaches which subject to which class. This drives timetables, attendance and marks.", ["Class", "Subject", "Faculty"], a => `<td><b>${esc(sectionLabel(a.section_id))}</b></td><td>${esc(subjectOf(a)?.name || "")}<div class="faint mono" style="font-size:.74rem">${esc(subjectOf(a)?.code || "")}</div></td><td>${esc(staffName(a.faculty_id))}</td>`, a => csLabel(a) + staffName(a.faculty_id), L.sections.length && L.subjects.length && teacherOpts().length ? "No allocations yet." : "Add classes, subjects and faculty first.");
+LOAD.admin.exams = () => need(["exams"]);
+VIEWS.admin.exams = () => crudPage("exams", "Examinations", "Students see exams for their own course.", ["Date", "Exam", "Subject", "Session", "Hall"], e => { const s = byId(L.subjects, e.subject_id); return `<td class="num"><b>${fmtDate(e.exam_date)}</b></td><td>${badge(e.exam_type, e.exam_type === "University" ? "navy" : "info")}</td><td>${esc(s?.name || "")}<div class="faint" style="font-size:.74rem">${esc(byId(L.courses, s?.course_id)?.code || "")} · Sem ${s?.semester || ""}</div></td><td>${e.session}</td><td>${esc(e.hall || "")}</td>`; }, e => (byId(L.subjects, e.subject_id)?.name || "") + e.exam_type, "No exams scheduled yet.");
+LOAD.admin.events = () => need(["events", "seats"]);
+VIEWS.admin.events = () => crudPage("events", "Events", "Students register from their Events page.", ["Date", "Event", "Category", ">Registered", ""], e => `<td class="num"><b>${fmtDate(e.event_date)}</b></td><td><b>${esc(e.title)}</b><div class="faint" style="font-size:.74rem">${esc(e.venue)} · closes ${fmtShort(e.registration_deadline)}</div></td><td>${badge(e.category, EV_TONE[e.category])}</td><td class="r num">${S.data.seats?.[e.id] || 0} / ${e.capacity}</td><td><button class="btn btn-ghost btn-sm" data-act="ev-list" data-id="${e.id}">List</button></td>`, e => e.title, "No events yet.");
+ACT["ev-list"] = async t => {
+  const e = S.data.events.find(x => x.id === t.dataset.id);
+  openModal({ title: "Registrations · " + esc(e.title), body: `<div class="row" style="justify-content:center;padding:20px"><span class="spin"></span></div>`, wide: true });
+  try {
+    const rows = await q(sb.from("event_registrations").select("details,created_at,student:people(full_name,email,student_profiles(register_no,section_id))").eq("event_id", e.id));
+    S.data.evList = rows.map(r => { const p = one(r.student), sp = one(p?.student_profiles); return [sp?.register_no || "", p?.full_name || "", sectionLabel(sp?.section_id), r.details || ""]; });
+    $("#modal-root .modal-b").innerHTML = table(["Register No.", "Name", "Class", "Details"], S.data.evList.map(r => `<tr><td class="mono">${esc(r[0])}</td><td><b>${esc(r[1])}</b></td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`), "No registrations yet.") + (rows.length ? `<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn btn-ghost" data-act="ev-csv" data-name="${esc(e.title)}">${icon("download", "sm")} Download CSV</button></div>` : "");
+  } catch (err) { $("#modal-root .modal-b").innerHTML = errorState(err); }
+};
+ACT["ev-csv"] = t => downloadText(`registrations-${safeName(t.dataset.name)}.csv`, toCSV([["Register No", "Name", "Class", "Details"], ...S.data.evList]));
+
+/* ---------- Staff ---------- */
+const ROLE_LABEL = { faculty: "Faculty", hod: "HOD", admin: "Administrator", student: "Student" };
+VIEWS.admin.staff = () => {
+  const qq = (S.ui.crudQ || "").toLowerCase(), list = L.staff.filter(p => !qq || (p.full_name + p.email + (byId(L.fprofiles, p.id)?.employee_id || "")).toLowerCase().includes(qq));
+  return `${pageHead("Staff", "HODs, faculty and administrators. Each person activates their own account with the email you enter here.", `<button class="btn btn-primary" data-act="staff-edit">${icon("plus", "sm")} Add staff member</button>`)}
+  <section class="card stack"><div class="row">${searchBox("Search name, email or employee ID")}</div>
+  ${table(["Name", "Role", "Department", "Employee ID", "Account", ""], list.map(p => { const fp = byId(L.fprofiles, p.id); return `<tr style="${p.is_active ? "" : "opacity:.55"}"><td><b>${esc(p.full_name)}</b><div class="faint" style="font-size:.74rem">${esc(p.email)}${fp ? " · " + esc(fp.designation) : ""}</div></td><td>${badge(ROLE_LABEL[p.role], p.role === "admin" ? "navy" : p.role === "hod" ? "warn" : "info")}</td><td>${esc(deptName(p.department_id))}</td><td class="mono">${esc(fp?.employee_id || "")}</td><td>${!p.is_active ? sbadge("Disabled") : p.auth_user_id ? badge("Activated", "ok") : badge("Not activated", "plain")}</td><td class="r">${p.id === S.me.id ? '<span class="faint">You</span>' : `<button class="btn btn-ghost btn-sm" data-act="staff-edit" data-id="${p.id}" aria-label="Edit">${icon("pencil", "sm")}</button>`}</td></tr>`; }), "No staff yet.")}</section>`;
+};
+ACT["staff-edit"] = t => {
+  const p = t.dataset.id ? byId(L.staff, t.dataset.id) : {}, fp = p.id ? byId(L.fprofiles, p.id) || {} : {};
+  openModal({ title: p.id ? "Edit staff member" : "Add staff member", wide: true, body: `<form id="staff-form" data-form="staff" novalidate class="form-grid"><input type="hidden" name="id" value="${p.id || ""}">
+    ${fld({ n: "full_name", l: "Full name", req: true, val: p.full_name || "", ph: "e.g. Dr. R. Lakshmi", attrs: 'minlength="2"' })}
+    ${fld({ n: "email", l: "Email (used to sign in)", type: "email", req: true, val: p.email || "", attrs: p.auth_user_id ? "readonly" : "", hint: p.auth_user_id ? "Locked: this account is already activated." : "" })}
+    ${fld({ n: "role", l: "Role", req: true, val: p.role || "faculty", opts: [["faculty", "Faculty"], ["hod", "Head of Department (HOD)"], ["admin", "Administrator"]] })}
+    ${fld({ n: "department_id", l: "Department", val: p.department_id || "", opts: deptOpts(), hint: "Required for HOD and faculty." })}
+    ${fld({ n: "employee_id", l: "Employee ID", val: fp.employee_id || "", hint: "Required for HOD and faculty." })}
+    ${fld({ n: "designation", l: "Designation", val: fp.designation || "", ph: "e.g. Assistant Professor" })}
+    ${fld({ n: "phone", l: "Mobile", val: p.phone || "", attrs: 'inputmode="numeric" maxlength="10" data-pattern="^[6-9]\\d{9}$" data-msg="Enter a 10-digit Indian mobile number."' })}
+    ${p.id ? fld({ n: "is_active", l: "Status", val: p.is_active === false ? "0" : "1", opts: [["1", "Active"], ["0", "Disabled (cannot sign in)"]] }) : ""}
+  </form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="staff-form" data-busy="Saving…">Save</button>` });
+};
+FORM.staff = async (v, btn) => {
+  const teach = v.role !== "admin";
+  if (teach && !v.department_id) throw new Error("Choose a department for HOD and faculty.");
+  if (teach && !v.employee_id) throw new Error("Enter the employee ID.");
+  const row = { full_name: v.full_name, email: v.email.toLowerCase(), role: v.role, department_id: v.department_id || null, phone: v.phone || null };
+  if (v.id) row.is_active = v.is_active !== "0";
+  const done = await busyBtn(btn);
+  try {
+    let id = v.id;
+    if (id) await q(sb.from("people").update(row).eq("id", id)); else id = (await q(sb.from("people").insert(row).select("id").single())).id;
+    if (v.employee_id) await q(sb.from("faculty_profiles").upsert({ person_id: id, employee_id: v.employee_id, designation: v.designation || (v.role === "hod" ? "Head of Department" : v.role === "admin" ? "Administrator" : "Faculty") }));
+    if (v.role === "hod" && v.department_id) await q(sb.from("departments").update({ hod_id: id }).eq("id", v.department_id));
+    await reloadLookups();
+  } finally { done(); }
+  closeModal(); toast(v.id ? "Staff member updated" : "Staff member added. They can now activate their account."); rerender();
+};
+
+/* ---------- Students ---------- */
+LOAD.admin.students = () => need(["students"]);
+VIEWS.admin.students = () => {
+  const sec = S.ui.aSec || "all", qq = (S.ui.crudQ || "").toLowerCase(), all = S.data.students || [];
+  const list = all.filter(s => (sec === "all" || (sec === "none" ? !s.section_id : s.section_id === sec)) && (!qq || (s.register_no + " " + (one(s.person)?.full_name || "") + " " + (one(s.person)?.email || "")).toLowerCase().includes(qq)));
+  const act = all.filter(s => one(s.person)?.auth_user_id).length;
+  return `${pageHead("Students", `${all.length} students · ${act} activated`, `<button class="btn btn-ghost" data-act="stu-import">${icon("upload", "sm")} Import CSV</button><button class="btn btn-primary" data-act="stu-edit">${icon("plus", "sm")} Add student</button>`)}
+  ${!L.sections.length ? `<div class="alert warn">${icon("alert")}<div><p>Create classes first (Academic setup → Classes) so students can be placed in a class.</p></div></div>` : ""}
+  <section class="card stack"><div class="row between"><div class="field" style="min-width:200px"><select class="input" data-ui="aSec" aria-label="Class"><option value="all">All classes</option>${L.sections.map(s => `<option value="${s.id}" ${s.id === sec ? "selected" : ""}>${esc(sectionLabel(s))}</option>`).join("")}<option value="none" ${sec === "none" ? "selected" : ""}>No class assigned</option></select></div>${searchBox("Search name, email or register no.")}</div>
+  ${table(["Register No.", "Name", "Class", "Sem", "Status", "Account", ""], list.slice(0, 500).map(s => { const p = one(s.person); return `<tr style="${p?.is_active === false ? "opacity:.55" : ""}"><td class="mono"><b>${esc(s.register_no)}</b></td><td><b>${esc(p?.full_name || "")}</b><div class="faint" style="font-size:.74rem">${esc(p?.email || "")}</div></td><td>${esc(sectionLabel(s.section_id))}</td><td>${s.semester || ""}</td><td>${sbadge(s.status)}</td><td>${p?.is_active === false ? sbadge("Disabled") : p?.auth_user_id ? badge("Activated", "ok") : badge("Not activated", "plain")}</td><td class="r"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn btn-ghost btn-sm" data-act="stu-edit" data-id="${s.person_id}" aria-label="Edit">${icon("pencil", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="stu-del" data-id="${s.person_id}" aria-label="Delete">${icon("trash", "sm")}</button></div></td></tr>`; }), all.length ? "No matches." : "No students yet. Add them one by one or import a CSV list.")}
+  ${list.length > 500 ? `<p class="muted">Showing the first 500. Use the class filter or search to narrow down.</p>` : ""}</section>`;
+};
+ACT["stu-edit"] = t => {
+  const s = t.dataset.id ? (S.data.students || []).find(x => x.person_id === t.dataset.id) : {}, p = one(s.person) || {};
+  openModal({ title: s.person_id ? "Edit student" : "Add student", wide: true, body: `<form id="stu-form" data-form="student" novalidate class="form-grid"><input type="hidden" name="id" value="${s.person_id || ""}">
+    ${fld({ n: "full_name", l: "Full name", req: true, val: p.full_name || "", attrs: 'minlength="2"' })}
+    ${fld({ n: "email", l: "Email (used to sign in)", type: "email", req: true, val: p.email || "", attrs: p.auth_user_id ? "readonly" : "", hint: p.auth_user_id ? "Locked: account already activated." : "" })}
+    ${fld({ n: "register_no", l: "Register number", req: true, val: s.register_no || "", attrs: 'data-pattern="^[A-Za-z0-9]{4,20}$" data-msg="4–20 letters or digits."' })}
+    ${fld({ n: "roll_no", l: "Roll number", val: s.roll_no || "" })}
+    ${fld({ n: "section_id", l: "Class", req: true, val: s.section_id || "", opts: secOpts() })}
+    ${fld({ n: "semester", l: "Semester", type: "number", val: s.semester || "", attrs: 'min="1" max="12"' })}
+    ${fld({ n: "batch", l: "Batch", val: s.batch || "", ph: "e.g. 2025-2028" })}
+    ${fld({ n: "phone", l: "Mobile", val: p.phone || "", attrs: 'inputmode="numeric" maxlength="10" data-pattern="^[6-9]\\d{9}$" data-msg="Enter a 10-digit Indian mobile number."' })}
+    ${fld({ n: "dob", l: "Date of birth", type: "date", val: s.dob || "" })}
+    ${fld({ n: "gender", l: "Gender", val: s.gender || "", opts: ["Female", "Male", "Other"] })}
+    ${fld({ n: "parent_name", l: "Parent / guardian", val: s.parent_name || "" })}
+    ${fld({ n: "parent_phone", l: "Parent mobile", val: s.parent_phone || "", attrs: 'inputmode="numeric" maxlength="10" data-pattern="^[6-9]\\d{9}$" data-msg="Enter a 10-digit Indian mobile number."' })}
+    ${fld({ n: "status", l: "Status", req: true, val: s.status || "Active", opts: ["Active", "Discontinued", "Alumni"] })}
+    ${s.person_id ? fld({ n: "is_active", l: "Sign-in", val: p.is_active === false ? "0" : "1", opts: [["1", "Allowed"], ["0", "Disabled"]] }) : ""}
+    ${fld({ n: "address", l: "Address", type: "textarea", val: s.address || "", full: true })}
+  </form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="stu-form" data-busy="Saving…">Save</button>` });
+};
+FORM.student = async (v, btn) => {
+  const person = { full_name: v.full_name, email: v.email.toLowerCase(), role: "student", phone: v.phone || null, department_id: deptOfSection(v.section_id) || null };
+  if (v.id) person.is_active = v.is_active !== "0";
+  const prof = { register_no: v.register_no.toUpperCase(), roll_no: v.roll_no || null, section_id: v.section_id, semester: v.semester ? Number(v.semester) : null, batch: v.batch || null, dob: v.dob || null, gender: v.gender || null, parent_name: v.parent_name || null, parent_phone: v.parent_phone || null, address: v.address || null, status: v.status };
+  const done = await busyBtn(btn);
+  try {
+    if (v.id) { await q(sb.from("people").update(person).eq("id", v.id)); await q(sb.from("student_profiles").update(prof).eq("person_id", v.id)); }
+    else { const id = (await q(sb.from("people").insert(person).select("id").single())).id; try { await q(sb.from("student_profiles").insert({ ...prof, person_id: id })); } catch (e) { await sb.from("people").delete().eq("id", id); throw e; } }
+  } finally { done(); }
+  closeModal(); toast(v.id ? "Student updated" : "Student added. They can now activate their account."); refresh();
+};
+ACT["stu-del"] = t => confirmBox("Delete this student?", "Their attendance, marks, leave and fee records are deleted too. To keep records, edit the student and set the status to Discontinued instead.", "Delete permanently", async () => { await q(sb.from("people").delete().eq("id", t.dataset.id)); toast("Student deleted", "info"); refresh(); });
+ACT["stu-import"] = () => {
+  if (!L.sections.length) { toast("Create classes first.", "bad"); return; }
+  openModal({ title: "Import students from CSV", wide: true, body: `<form id="imp-form" data-form="import" novalidate class="form-grid">
+    ${fld({ n: "section_id", l: "Class", req: true, opts: secOpts() })}
+    ${fld({ n: "semester", l: "Semester", type: "number", attrs: 'min="1" max="12"' })}
+    ${fld({ n: "batch", l: "Batch", ph: "e.g. 2025-2028" })}
+    <div class="field full" data-f="csvfile"><label for="f-csvfile">CSV file (optional)</label><input class="input" type="file" id="f-csvfile" accept=".csv,.txt" data-change="csvload"><span class="hint">Or paste the rows below.</span><span class="msg"></span></div>
+    ${fld({ n: "rows", l: "Rows: register_no, full_name, email, phone (phone optional)", type: "textarea", req: true, full: true, ph: "24UCS001, Priya S, priya.s@example.com, 9876543210\n24UCS002, Arun K, arun.k@example.com", attrs: 'style="min-height:180px;font-family:var(--f-mono,monospace)"' })}
+  </form><p class="muted" style="font-size:.8rem">A header row is skipped automatically. Every email and register number must be new.</p>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="imp-form" data-busy="Importing…">Import</button>` });
+};
+document.addEventListener("change", e => {
+  if (e.target.dataset.change !== "csvload") return; const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader(); rd.onload = () => { const ta = $("#f-rows"); if (ta) ta.value = String(rd.result).trim(); }; rd.readAsText(f);
+});
+function parseCSVLine(line) { const out = []; let cur = "", qt = false; for (let i = 0; i < line.length; i++) { const ch = line[i]; if (qt) { if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') qt = false; else cur += ch; } else if (ch === '"') qt = true; else if (ch === "," || ch === "\t" || ch === ";") { out.push(cur.trim()); cur = ""; } else cur += ch; } out.push(cur.trim()); return out; }
+FORM.import = async (v, btn) => {
+  const lines = v.rows.split(/\r?\n/).map(l => l.trim()).filter(Boolean), errs = [], recs = [], seenE = new Set(), seenR = new Set();
+  lines.forEach((l, i) => {
+    const [reg, name, email, phone] = parseCSVLine(l);
+    if (i === 0 && /register|reg|name/i.test(reg + name) && !/@/.test(email || "")) return;
+    const n = i + 1;
+    if (!/^[A-Za-z0-9]{4,20}$/.test(reg || "")) return errs.push(`Line ${n}: register number "${reg || ""}" is invalid.`);
+    if (!name || name.length < 2) return errs.push(`Line ${n}: name is missing.`);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email || "")) return errs.push(`Line ${n}: email "${email || ""}" is invalid.`);
+    if (phone && !/^[6-9]\d{9}$/.test(phone)) return errs.push(`Line ${n}: phone "${phone}" must be a 10-digit mobile number.`);
+    const e = email.toLowerCase(), r = reg.toUpperCase();
+    if (seenE.has(e) || seenR.has(r)) return errs.push(`Line ${n}: duplicate email or register number in the list.`);
+    seenE.add(e); seenR.add(r); recs.push({ reg: r, name, email: e, phone: phone || null });
+  });
+  if (errs.length) { openModal({ title: "Fix these rows first", body: `<div class="alert bad">${icon("alert")}<div><p>${errs.slice(0, 30).map(esc).join("<br>")}${errs.length > 30 ? `<br>…and ${errs.length - 30} more` : ""}</p></div></div><p class="muted">Nothing was imported.</p>`, foot: `<button class="btn btn-primary" data-act="stu-import">Back to import</button>` }); return; }
+  if (!recs.length) throw new Error("No rows to import.");
+  const dept = deptOfSection(v.section_id) || null, done = await busyBtn(btn); let added = 0;
+  try {
+    for (let i = 0; i < recs.length; i += 200) {
+      const chunk = recs.slice(i, i + 200);
+      const people = await q(sb.from("people").insert(chunk.map(r => ({ full_name: r.name, email: r.email, phone: r.phone, role: "student", department_id: dept }))).select("id,email"));
+      const idOf = Object.fromEntries(people.map(p => [p.email, p.id]));
+      try { await q(sb.from("student_profiles").insert(chunk.map(r => ({ person_id: idOf[r.email], register_no: r.reg, section_id: v.section_id, semester: v.semester ? Number(v.semester) : null, batch: v.batch || null })))); }
+      catch (e) { await sb.from("people").delete().in("id", people.map(p => p.id)); throw e; }
+      added += chunk.length;
+    }
+  } catch (e) { done(); throw new Error(`${added ? `${added} students were imported, then the import stopped. ` : ""}${errMsg(e)}`); }
+  done(); closeModal(); toast(`${added} students imported`); refresh();
+};
+
+/* ---------- Timetables ---------- */
+LOAD.admin.timetables = () => need(["allTT"]);
+VIEWS.admin.timetables = () => {
+  if (!L.sections.length) return `${pageHead("Timetables", "")}<section class="card">${empty("Create classes and teaching allocations first.", "grid")}</section>`;
+  const sec = L.sections.some(s => s.id === S.ui.tSec) ? S.ui.tSec : L.sections[0].id, rows = (S.data.allTT || []).filter(r => r.section_id === sec), allocs = L.allocations.filter(a => a.section_id === sec);
+  return `${pageHead("Timetables", "Day Order I–VI × Periods I–VI. Click a cell to set the subject.")}
+  <section class="card stack"><div class="field" style="max-width:360px"><label for="t-sec">Class</label><select class="input" id="t-sec" data-ui="tSec">${L.sections.map(s => `<option value="${s.id}" ${s.id === sec ? "selected" : ""}>${esc(sectionLabel(s))}</option>`).join("")}</select></div>
+  ${!allocs.length ? `<div class="alert warn">${icon("alert")}<div><p>No subjects are allocated to this class yet. Add them under Teaching Allocation.</p></div></div>` : ""}
+  ${ttGrid(rows, (n, p) => { const r = rows.find(x => x.day_order === n && x.period === p + 1), cs = r && byId(L.allocations, r.class_subject_id); return `<button class="tt-cell ${cs ? "" : "free"}" style="width:100%;text-align:left;cursor:pointer" data-act="tt-cell" data-sec="${sec}" data-d="${n}" data-p="${p + 1}" ${allocs.length ? "" : "disabled"}>${cs ? `<b>${esc(subjectOf(cs)?.name || "")}</b><span>${esc(staffName(cs.faculty_id))}</span>${r.room ? `<span>${esc(r.room)}</span>` : ""}` : "+ Add"}</button>`; })}</section>`;
+};
+ACT["tt-cell"] = t => {
+  const { sec, d, p } = t.dataset, r = (S.data.allTT || []).find(x => x.section_id === sec && x.day_order === Number(d) && x.period === Number(p)) || {};
+  openModal({ title: `${esc(sectionLabel(sec))} · Day Order ${ROMAN[d]} · Period ${ROMAN[p]}`, body: `<form id="tt-form" data-form="ttcell" novalidate class="stack"><input type="hidden" name="sec" value="${sec}"><input type="hidden" name="d" value="${d}"><input type="hidden" name="p" value="${p}">
+    ${fld({ n: "cs", l: "Subject", val: r.class_subject_id || "", opts: L.allocations.filter(a => a.section_id === sec).map(a => [a.id, `${subjectOf(a)?.name || ""} – ${staffName(a.faculty_id)}`]), hint: "Choose “Select…” to make this a free period." })}
+    ${fld({ n: "room", l: "Room (optional)", val: r.room || "", ph: byId(L.sections, sec)?.room || "" })}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="tt-form">Save</button>` });
+};
+FORM.ttcell = async (v, btn) => {
+  const d = Number(v.d), p = Number(v.p);
+  if (v.cs) { const fac = byId(L.allocations, v.cs).faculty_id; const clash = (S.data.allTT || []).find(x => x.day_order === d && x.period === p && x.section_id !== v.sec && byId(L.allocations, x.class_subject_id)?.faculty_id === fac); if (clash) throw new Error(`${staffName(fac)} already teaches ${sectionLabel(clash.section_id)} in this period.`); }
+  const done = await busyBtn(btn);
+  try { if (v.cs) await q(sb.from("timetables").upsert({ section_id: v.sec, day_order: d, period: p, class_subject_id: v.cs, room: v.room || null }, { onConflict: "section_id,day_order,period" })); else await q(sb.from("timetables").delete().eq("section_id", v.sec).eq("day_order", d).eq("period", p)); } finally { done(); }
+  closeModal(); toast("Timetable updated"); refresh();
+};
+
+/* ---------- Circulars ---------- */
+LOAD.admin.circulars = () => need(["notices"]);
+VIEWS.admin.circulars = () => {
+  const list = S.data.notices || [];
+  return `${pageHead("Circulars and notices", "Published notices appear on every user's Notices page.")}
+  <div class="grid g-main">${card("Published", list.length ? `<div class="list">${list.map(n => `<div class="row between" style="flex-wrap:nowrap"><div style="min-width:0"><span class="eyebrow">${NOTICE_LABEL[n.category]}${n.department_id ? " · " + esc(deptName(n.department_id)) : ""}</span><b style="display:block">${esc(n.title)}</b><div class="muted" style="font-size:.78rem">${esc(n.issued_by)} · ${fmtDate(n.published_at.slice(0, 10))}</div></div><button class="btn btn-ghost btn-sm" data-act="del-notice" data-id="${n.id}" aria-label="Delete">${icon("trash", "sm")}</button></div>`).join("")}</div>` : empty("No circulars yet."))}
+  ${card("New circular", `<form id="circ-form" data-form="circular" novalidate class="stack">
+    ${fld({ n: "title", l: "Title", req: true, attrs: 'minlength="5" maxlength="160"' })}
+    ${fld({ n: "category", l: "Category", req: true, opts: [["general", "General circular"], ["important", "Important"], ["exam", "Examination"], ["event", "Event"], ["department", "Department only"]] })}
+    ${fld({ n: "department_id", l: "Department (for department notices)", opts: deptOpts() })}
+    ${fld({ n: "audience", l: "Audience", req: true, val: "Everyone", opts: ["Everyone", "Students", "Staff"] })}
+    ${fld({ n: "issued_by", l: "Issued by", req: true, val: "Principal" })}
+    ${fld({ n: "body", l: "Message", type: "textarea", req: true, attrs: 'minlength="10"' })}
+    <button class="btn btn-primary" type="submit">${icon("send", "sm")} Publish</button></form>`)}</div>`;
+};
+FORM.circular = async (v, btn) => {
+  if (v.category === "department" && !v.department_id) throw new Error("Choose the department for a department notice.");
+  const done = await busyBtn(btn); try { await q(sb.from("announcements").insert({ title: v.title, body: v.body, category: v.category, department_id: v.category === "department" ? v.department_id : null, audience: v.audience, issued_by: v.issued_by, published_by: S.me.id })); } finally { done(); }
+  toast("Circular published"); refresh();
+};
+
+/* ---------- Fees ---------- */
+LOAD.admin.fees = () => need(["fees"]);
+VIEWS.admin.fees = () => {
+  const f = S.ui.fSt || "due", qq = (S.ui.crudQ || "").toLowerCase(), all = S.data.fees || [];
+  const list = all.filter(x => (f === "all" || x.status === f) && (!qq || ((one(x.student)?.full_name || "") + (one(one(x.student)?.student_profiles)?.register_no || "") + x.fee_head).toLowerCase().includes(qq)));
+  const sum = s => all.filter(x => x.status === s).reduce((t, x) => t + Number(x.amount), 0);
+  return `${pageHead("Fees", "Add fee demands, record payments and issue receipts.", `<button class="btn btn-primary" data-act="fee-new">${icon("plus", "sm")} Add fee</button>`)}
+  <div class="grid g3">${stat("Pending", inr(sum("due")), `${all.filter(x => x.status === "due").length} records`, "alert", "warn")}${stat("Collected", inr(sum("paid")), `${all.filter(x => x.status === "paid").length} receipts`, "ok", "ok")}${stat("Waived", inr(sum("waived")), "", "wallet", "")}</div>
+  <section class="card stack"><div class="row between">${chips("fSt", [["due", "Pending"], ["paid", "Paid"], ["waived", "Waived"], ["all", "All"]], f)}${searchBox("Search student or fee")}</div>
+  ${table(["Student", "Particulars", ">Amount", "Due", "Status", ""], list.slice(0, 500).map(x => { const st = one(x.student); return `<tr><td><b>${esc(st?.full_name || "")}</b><div class="faint mono" style="font-size:.74rem">${esc(one(st?.student_profiles)?.register_no || "")}</div></td><td>${esc(x.fee_head)}</td><td class="r num">${inr(x.amount)}</td><td class="num">${fmtDate(x.due_date)}</td><td>${sbadge(x.status === "due" && x.due_date < TODAY ? "Overdue" : stLabel(x.status))}${x.receipt_no ? `<div class="faint mono" style="font-size:.72rem">${esc(x.receipt_no)}</div>` : ""}</td><td class="r"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${x.status === "due" ? `<button class="btn btn-primary btn-sm" data-act="fee-pay" data-id="${x.id}">Record payment</button><button class="btn btn-ghost btn-sm" data-act="fee-waive" data-id="${x.id}">Waive</button><button class="btn btn-ghost btn-sm" data-act="fee-del" data-id="${x.id}" aria-label="Delete">${icon("trash", "sm")}</button>` : x.status === "paid" ? `<button class="btn btn-ghost btn-sm" data-act="receipt" data-id="${x.id}">${icon("receipt", "sm")} Receipt</button>` : ""}</div></td></tr>`; }), all.length ? "No matches." : "No fee records yet.")}</section>`;
+};
+ACT["fee-new"] = () => openModal({ title: "Add fee", wide: true, body: `<form id="fee-form" data-form="fee" novalidate class="form-grid">
+  ${fld({ n: "target", l: "Apply to", req: true, val: "class", opts: [["class", "Every active student in a class"], ["one", "One student (by register number)"]] })}
+  ${fld({ n: "section_id", l: "Class", opts: secOpts() })}
+  ${fld({ n: "register_no", l: "Register number", hint: "Only when applying to one student." })}
+  ${fld({ n: "fee_head", l: "Particulars", req: true, ph: "e.g. Tuition fee – Semester III" })}
+  ${fld({ n: "amount", l: "Amount (₹)", type: "number", req: true, attrs: 'min="1" step="0.01"' })}
+  ${fld({ n: "due_date", l: "Due date", type: "date", req: true })}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="fee-form" data-busy="Saving…">Add</button>` });
+FORM.fee = async (v, btn) => {
+  let ids;
+  if (v.target === "class") { if (!v.section_id) throw new Error("Choose a class."); ids = (await roster(v.section_id)).map(s => s.id); if (!ids.length) throw new Error("This class has no active students."); }
+  else { if (!v.register_no) throw new Error("Enter the register number."); const r = await q(sb.from("student_profiles").select("person_id").ilike("register_no", v.register_no.trim()).maybeSingle()); if (!r) throw new Error("No student has that register number."); ids = [r.person_id]; }
+  const done = await busyBtn(btn); try { await q(sb.from("fee_records").insert(ids.map(id => ({ student_id: id, fee_head: v.fee_head, amount: Number(v.amount), due_date: v.due_date })))); } finally { done(); }
+  closeModal(); toast(`Fee added for ${ids.length} student${ids.length > 1 ? "s" : ""}`); refresh();
+};
+ACT["fee-pay"] = t => openModal({ title: "Record payment", body: `<form id="pay-form" data-form="pay" novalidate class="stack"><input type="hidden" name="id" value="${t.dataset.id}">${fld({ n: "mode", l: "Payment mode", req: true, opts: ["Cash", "UPI", "Card", "Bank transfer", "Demand draft", "Cheque"] })}${fld({ n: "paid_on", l: "Paid on", type: "date", req: true, val: TODAY })}<p class="muted">A receipt number is generated automatically.</p></form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="pay-form">Save</button>` });
+FORM.pay = async (v, btn) => { const done = await busyBtn(btn); try { await q(sb.from("fee_records").update({ status: "paid", payment_mode: v.mode, paid_on: v.paid_on }).eq("id", v.id)); } finally { done(); } closeModal(); toast("Payment recorded"); refresh(); };
+ACT["fee-waive"] = t => confirmBox("Waive this fee?", "The student will no longer owe it.", "Waive", async () => { await q(sb.from("fee_records").update({ status: "waived" }).eq("id", t.dataset.id)); toast("Fee waived", "info"); refresh(); }, false);
+ACT["fee-del"] = t => confirmBox("Delete this fee record?", "Use this only for records added by mistake.", "Delete", async () => { await q(sb.from("fee_records").delete().eq("id", t.dataset.id)); toast("Deleted", "info"); refresh(); });
+
+/* ---------- Help desk ---------- */
+LOAD.admin.helpdesk = () => need(["requests"]);
+VIEWS.admin.helpdesk = () => {
+  const f = S.ui.hdSt || "open", all = S.data.requests || [], list = all.filter(r => f === "all" || (f === "open" ? ["submitted", "in_progress"].includes(r.status) : !["submitted", "in_progress"].includes(r.status)));
+  return `${pageHead("Help desk", "Student complaints, certificate requests and queries.")}
+  <section class="card stack">${chips("hdSt", [["open", `Open (${all.filter(r => ["submitted", "in_progress"].includes(r.status)).length})`], ["closed", "Closed"], ["all", "All"]], f)}
+  ${table(["Ref", "Student", "Request", "Sent to", "Date", "Status", ""], list.map(r => { const st = one(r.student); return `<tr><td class="mono" style="font-size:.78rem">${esc(r.ref_no)}</td><td><b>${esc(st?.full_name || "")}</b><div class="faint mono" style="font-size:.74rem">${esc(one(st?.student_profiles)?.register_no || "")}</div></td><td><span class="eyebrow">${esc(r.request_type)}</span><div><b>${esc(r.subject)}</b></div><div class="muted" style="font-size:.78rem;max-width:340px">${esc(r.details)}</div></td><td>${esc(r.assigned_to || "")}</td><td class="num">${fmtShort(r.created_at.slice(0, 10))}</td><td>${sbadge(stLabel(r.status))}</td><td class="r"><button class="btn btn-ghost btn-sm" data-act="hd-update" data-id="${r.id}">Update</button></td></tr>`; }), "No requests here.")}</section>`;
+};
+ACT["hd-update"] = t => {
+  const r = S.data.requests.find(x => x.id === t.dataset.id), opts = r.request_type === "certificate" ? ["submitted", "in_progress", "ready", "rejected"] : ["submitted", "in_progress", "resolved", "rejected"];
+  openModal({ title: `${esc(r.ref_no)} · ${esc(r.subject)}`, body: `<form id="hd-form" data-form="hd" novalidate class="stack"><input type="hidden" name="id" value="${r.id}"><p style="white-space:pre-wrap">${esc(r.details)}</p>${fld({ n: "status", l: "Status", req: true, val: r.status, opts: opts.map(o => [o, o === "ready" ? "Ready to collect" : stLabel(o)]) })}${fld({ n: "response", l: "Reply to student", type: "textarea", val: r.response || "", attrs: 'maxlength="1000"' })}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="hd-form">Save</button>` });
+};
+FORM.hd = async (v, btn) => { const done = await busyBtn(btn); try { await q(sb.from("student_requests").update({ status: v.status, response: v.response || null }).eq("id", v.id)); } finally { done(); } closeModal(); toast("Request updated"); refresh(); };
+
+/* ---------- Attendance overview ---------- */
+LOAD.admin.attendance = () => need(["classAtt"]);
+VIEWS.admin.attendance = () => {
+  const dep = S.ui.atDep || "all";
+  const rows = (S.data.classAtt || []).map(x => ({ ...x, cs: byId(L.allocations, x.class_subject_id) })).filter(x => x.cs && (dep === "all" || deptOfSection(x.cs.section_id) === dep)).sort((a, b) => csLabel(a.cs).localeCompare(csLabel(b.cs)));
+  return `${pageHead("Attendance overview", `Classes averaging below ${minAtt()}% are highlighted.`, rows.length ? `<button class="btn btn-ghost" data-act="att-csv">${icon("download", "sm")} Download CSV</button>` : "")}
+  <section class="card stack"><div class="field" style="max-width:300px"><select class="input" data-ui="atDep" aria-label="Department"><option value="all">All departments</option>${L.departments.map(d => `<option value="${d.id}" ${d.id === dep ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select></div>
+  ${table(["Class · Subject", "Faculty", ">Hours", ">Students", "Average"], rows.map(x => { const p = Number(x.conducted) ? pct(Number(x.attended), Number(x.conducted)) : null; return `<tr style="${p != null && p < minAtt() ? "background:var(--bad-soft)" : ""}"><td><b>${esc(csLabel(x.cs))}</b></td><td>${esc(staffName(x.cs.faculty_id))}</td><td class="r num">${x.sessions}</td><td class="r num">${x.students}</td><td style="min-width:140px">${p == null ? "–" : `<div class="row" style="flex-wrap:nowrap"><div style="flex:1">${bar(p, toneAtt(p))}</div><b class="num">${p}%</b></div>`}</td></tr>`; }), "No attendance recorded yet.")}</section>`;
+};
+ACT["att-csv"] = () => downloadText(`attendance-overview-${TODAY}.csv`, toCSV([["Class", "Subject", "Faculty", "Hours", "Students", "Attended", "Conducted", "Average %"], ...(S.data.classAtt || []).map(x => { const cs = byId(L.allocations, x.class_subject_id); return cs ? [sectionLabel(cs.section_id), subjectOf(cs)?.name || "", staffName(cs.faculty_id), x.sessions, x.students, x.attended, x.conducted, Number(x.conducted) ? pct(Number(x.attended), Number(x.conducted)) : ""] : null; }).filter(Boolean)]));
+
+/* ---------- Start ---------- */
+boot();
