@@ -431,6 +431,73 @@ tbody tr{transition:background .15s}
 .note-box{border:1px dashed var(--line-2);border-radius:12px;padding:12px;background:var(--surface)}
 .note-box>b{display:block}
 
+/* ---------- Moving cursor ---------- */
+.cur-dot,.cur-ring{position:fixed;left:0;top:0;pointer-events:none;z-index:200;opacity:0;transition:opacity .25s}
+.cur-on .cur-dot,.cur-on .cur-ring{opacity:1}
+.cur-dot{width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--sky)}
+.cur-ring{width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:1.5px solid rgba(56,189,248,.65);background:rgba(56,189,248,.06);transition:opacity .25s,width .25s,height .25s,margin .25s,background .25s,border-color .25s}
+.cur-ring.hover{width:54px;height:54px;margin:-27px 0 0 -27px;background:rgba(56,189,248,.12);border-color:var(--sky)}
+.cur-ring.text{width:4px;height:28px;margin:-14px 0 0 -2px;border-radius:2px}
+.cur-ring.press{width:24px;height:24px;margin:-12px 0 0 -12px;background:rgba(56,189,248,.25)}
+.modal-root .cur-ring{z-index:300}
+
+/* ---------- Background aurora ---------- */
+.aurora{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.aurora i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.35;animation:aur 22s ease-in-out infinite alternate}
+.aurora i:nth-child(1){width:42vw;height:42vw;left:60%;top:-12%;background:radial-gradient(circle,#7DD3FC,transparent 65%)}
+.aurora i:nth-child(2){width:36vw;height:36vw;left:20%;top:55%;background:radial-gradient(circle,#BAE6FD,transparent 65%);animation-duration:28s;animation-delay:-6s}
+.aurora i:nth-child(3){width:28vw;height:28vw;left:85%;top:60%;background:radial-gradient(circle,#C7D2FE,transparent 65%);animation-duration:34s;animation-delay:-12s}
+@keyframes aur{0%{transform:translate(0,0) scale(1)}50%{transform:translate(-8vw,6vh) scale(1.15)}100%{transform:translate(5vw,-5vh) scale(.92)}}
+@media (prefers-color-scheme:dark){.aurora i{opacity:.12}}
+.app,.login{position:relative;z-index:1}
+.content{background:transparent}
+
+/* ---------- Tilt, shine, magnetic ---------- */
+.card.stat,.hero,.idcard,.step-card{transform-style:preserve-3d;will-change:transform;transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .3s}
+.tilting{transition:transform .08s linear,box-shadow .3s}
+.hero::before{background:radial-gradient(400px circle at var(--gx,30%) var(--gy,20%),rgba(255,255,255,.14),transparent 55%),linear-gradient(90deg,transparent,rgba(255,255,255,.10),transparent)}
+.btn-primary,.quick a{transition:transform .25s cubic-bezier(.2,.8,.2,1),background .2s,box-shadow .2s}
+
+/* ---------- Hero banners: moving gradient and floating rings ---------- */
+.hero{background:linear-gradient(120deg,#0B2545 0%,#13315C 40%,#0B2545 70%,#134074 100%);background-size:240% 240%;animation:hero-pan 14s ease-in-out infinite}
+@keyframes hero-pan{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.hero h1{animation:rise .7s cubic-bezier(.2,.8,.2,1) .1s both}
+.hero .meta span{animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
+.hero .meta span:nth-child(2){animation-delay:.12s}
+.hero .quick a{animation:rise .55s cubic-bezier(.2,.8,.2,1) backwards}
+.hero .quick a:nth-child(1){animation-delay:.2s}.hero .quick a:nth-child(2){animation-delay:.28s}.hero .quick a:nth-child(3){animation-delay:.36s}.hero .quick a:nth-child(4){animation-delay:.44s}
+.hero .quick a svg{transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+.hero .quick a:hover svg{transform:scale(1.2) rotate(-8deg)}
+
+/* ---------- Page header text reveal ---------- */
+.page-enter .page-head h1,.page-enter .page-head h2{animation:reveal .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes reveal{from{clip-path:inset(0 100% 0 0);transform:translateX(-8px)}to{clip-path:inset(0 0 0 0);transform:none}}
+
+/* ---------- Table rows stagger ---------- */
+.page-enter tbody tr{animation:row-in .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes row-in{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+tbody tr:hover{background:var(--sky-soft)}
+
+/* ---------- Sidebar: moving active pill, icon wiggle ---------- */
+.nav a[aria-current="page"]{background:linear-gradient(90deg,rgba(56,189,248,.22),rgba(56,189,248,.04));box-shadow:inset 3px 0 0 var(--sky)}
+.nav a[aria-current="page"] svg{animation:wiggle .6s ease}
+@keyframes wiggle{0%,100%{transform:none}30%{transform:rotate(-12deg) scale(1.15)}60%{transform:rotate(8deg)}}
+.side .crest-mark{animation:float 7s ease-in-out infinite;--fx:0px;--fy:-3px}
+.bottom-nav a[aria-current="page"] svg{animation:wiggle .6s ease}
+
+/* ---------- Student ID card shine ---------- */
+.idcard{position:relative;overflow:hidden}
+.idcard::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.35) 50%,transparent 65%);transform:translateX(-120%);animation:sheen 5s ease-in-out 1.2s infinite}
+
+/* ---------- New-class box in Excel upload ---------- */
+.newclass{border:1px solid var(--sky);background:var(--sky-soft);border-radius:14px;padding:14px}
+.newclass-item{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
+.newclass>.row svg{color:var(--sky-ink);flex:none}
+
+@media (prefers-reduced-motion:reduce){.aurora,.cur-dot,.cur-ring{display:none}.hero{animation:none}}
+
+[hidden]{display:none!important}
+
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>

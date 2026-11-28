@@ -433,7 +433,13 @@ ACT["confirm-yes"] = async t => { const fn = _confirmFn; _confirmFn = null; cons
 ACT.ui = t => { S.ui[t.dataset.k] = t.dataset.v; rerender(); };
 ACT.retry = () => go(S.route);
 ACT["ui-go"] = t => { S.ui[t.dataset.k] = t.dataset.v; const r = t.getAttribute("href").slice(1); if (r === S.route) rerender(); else location.hash = r; };
-ACT.logout = () => confirmBox("Sign out?", "You will return to the sign-in page.", "Sign out", async () => { await sb.auth.signOut(); }, false);
+async function signOutNow() {
+  S.me = null; S.sp = null; S.session = null; S.data = {}; S.ui = { loginInfo: "You have signed out." }; S.loading = false;
+  closeModal(); history.replaceState(null, "", location.pathname); render();
+  try { await sb.auth.signOut({ scope: "local" }); } catch (e) { console.warn(e); }
+  try { Object.keys(localStorage).filter(k => k.startsWith("sb-")).forEach(k => localStorage.removeItem(k)); } catch {}
+}
+ACT.logout = () => confirmBox("Sign out?", "You will return to the sign-in page.", "Sign out", signOutNow, false);
 ACT.more = () => {
   const role = S.me.role;
   $("#sheet-root").innerHTML = `<div class="overlay" data-act="close-sheet" style="place-items:end stretch;padding:0"></div><div class="sheet" role="dialog" aria-label="All pages"><div class="row between"><h3>All pages</h3><button class="icon-btn" data-act="close-sheet" aria-label="Close">${icon("x")}</button></div>
@@ -464,7 +470,9 @@ async function boot() {
   try { await loadMe(); } catch (e) { console.error(e); S.ui.loginError = errMsg(e); }
   S.booted = true;
   if (S.me && S.settings) go(location.hash.slice(1) || "dashboard"); else { if (!S.session) await checkSetup(); render(); }
-  sb.auth.onAuthStateChange(async (event, session) => {
+  sb.auth.onAuthStateChange((event, session) => { setTimeout(() => onAuth(event, session), 0); });
+  async function onAuth(event, session) {
+    if (event === "SIGNED_OUT" && !S.me) { S.session = null; return; }
     if (event === "PASSWORD_RECOVERY") { S.recovery = true; S.session = session; render(); openRecovery(); return; }
     if (event === "TOKEN_REFRESHED" || event === "USER_UPDATED" || event === "INITIAL_SESSION") { S.session = session; return; }
     if (event === "SIGNED_IN" && S.me && session?.user?.id === S.session?.user?.id) { S.session = session; return; }
@@ -472,7 +480,7 @@ async function boot() {
     try { await loadMe(); } catch (e) { S.ui.loginError = errMsg(e); }
     if (!S.session) await checkSetup();
     if (S.me && S.settings) { go(location.hash.slice(1) || "dashboard"); } else render();
-  });
+  }
 }
 async function checkSetup() { try { const { data } = await sb.rpc("setup_needed"); S.ui.setupNeeded = !!data; } catch { S.ui.setupNeeded = false; } }
 
@@ -496,8 +504,8 @@ function brandPanel() {
     </section>`;
 }
 function viewLogin() {
-  const mode = S.ui.loginMode || (S.ui.setupNeeded ? "setup" : "signin");
-  const tabsHtml = `<div class="role-tabs" style="grid-template-columns:repeat(${S.ui.setupNeeded ? 3 : 2},1fr)" role="group" aria-label="Choose">${[["signin", "Sign in"], ["activate", "Activate account"], ...(S.ui.setupNeeded ? [["setup", "First-time setup"]] : [])].map(([k, l]) => `<button type="button" aria-pressed="${k === mode}" data-act="login-mode" data-v="${k}">${l}</button>`).join("")}</div>`;
+  let mode = S.ui.loginMode || (S.ui.setupNeeded ? "setup" : "signin"); if (mode === "activate" || (mode === "setup" && !S.ui.setupNeeded)) mode = "signin";
+  const tabsHtml = !S.ui.setupNeeded ? "" : `<div class="role-tabs" style="grid-template-columns:repeat(2,1fr)" role="group" aria-label="Choose">${[["signin", "Sign in"], ["setup", "First-time setup"]].map(([k, l]) => `<button type="button" aria-pressed="${k === mode}" data-act="login-mode" data-v="${k}">${l}</button>`).join("")}</div>`;
   let body;
   if (mode === "signin") body = `<form class="stack" data-form="signin" id="signin-form" novalidate>
       ${fld({ n: "email", l: "College email", type: "email", req: true, attrs: 'autocomplete="username"' })}
@@ -518,7 +526,7 @@ function viewLogin() {
       ${fld({ n: "password2", l: "Confirm password", type: "password", req: true, attrs: 'autocomplete="new-password"' })}
       <button class="btn btn-primary btn-block" type="submit" style="padding:12px">Create administrator account</button></form>`;
   return `<div class="login">${brandPanel()}<section class="login-form-wrap"><div class="login-form">
-    <div><h2 style="font-size:1.5rem">${mode === "signin" ? "Sign in" : mode === "activate" ? "Activate your account" : "First-time setup"}</h2><p class="muted" style="margin-top:4px">${mode === "signin" ? "Welcome back. Use your college email." : mode === "activate" ? "First time here? Set up your password." : "Create the administrator account."}</p></div>
+    <div><h2 style="font-size:1.5rem">${mode === "signin" ? "Sign in" : mode === "activate" ? "Activate your account" : "First-time setup"}</h2><p class="muted" style="margin-top:4px">${mode === "signin" ? "Use the email and password given by the college office." : mode === "activate" ? "First time here? Set up your password." : "Create the administrator account."}</p></div>
     ${tabsHtml}<div id="login-msg">${S.ui.loginError ? `<div class="alert bad">${icon("alert")}<div><p>${esc(S.ui.loginError)}</p></div></div>` : S.ui.loginInfo ? `<div class="alert ok">${icon("ok")}<div><p>${esc(S.ui.loginInfo)}</p></div></div>` : ""}</div>
     ${body}</div></section></div>`;
 }
@@ -1238,6 +1246,21 @@ ACT["del-notice"] = t => confirmBox("Delete this notice?", "It will be removed f
    ADMIN
    ===================================================================== */
 const reloadLookups = async () => { await loadLookups(); };
+const pwField = p => `<div class="field full" data-f="login_password"><label for="f-login_password">${p.auth_user_id ? "New password <span class=\"faint\">(leave empty to keep the current one)</span>" : "Password for sign-in"}</label><div class="row" style="flex-wrap:nowrap"><input class="input" id="f-login_password" name="login_password" type="text" minlength="8" autocomplete="off" placeholder="At least 8 characters"><button type="button" class="btn btn-ghost" data-act="pw-gen-field">Generate</button></div><span class="hint">${p.auth_user_id ? "This person can already sign in." : "They sign in with the email above and this password. No activation step."}</span><span class="msg"></span></div>`;
+ACT["pw-gen-field"] = () => { const i = $("#f-login_password"); if (i) { i.value = strongPw(); i.focus(); i.select(); } };
+async function afterPw(id, v, kind) {
+  let res;
+  try { res = await q(sb.rpc("admin_set_password", { p_person: id, p_password: v.login_password })); }
+  catch (e) { closeModal(); toast(`Saved, but the password was not set: ${errMsg(e)}`, "bad"); kind === "staff" ? rerender() : refresh(); return; }
+  await reloadLookups(); S.data.students = null;
+  showCreds(v.full_name, v.email.toLowerCase(), v.login_password, res);
+  refresh();
+}
+function showCreds(name, email, pw, res) {
+  openModal({ title: "Login ready", body: `<div class="alert ok">${icon("ok")}<div><b>${res === "created" ? "Sign-in account created" : "Password updated"}</b><p>${esc(name || "")} can sign in now.</p></div></div>
+    <div class="cred"><div><span class="eyebrow">Email</span><b>${esc(email)}</b></div><div><span class="eyebrow">Password</span><b class="mono">${esc(pw)}</b></div></div>`,
+    foot: `<button class="btn btn-ghost" data-act="copy-cred" data-t="${esc(`Campus Connect login\nEmail: ${email}\nPassword: ${pw}\n${location.origin + location.pathname}`)}">${icon("clip", "sm")} Copy</button><button class="btn btn-primary" data-act="close-modal">Done</button>` });
+}
 const deptOpts = () => L.departments.map(d => [d.id, `${d.name} (${d.code})`]);
 const courseOpts = () => L.courses.map(c => [c.id, `${c.name} (${c.code})`]);
 const secOpts = () => L.sections.map(s => [s.id, sectionLabel(s)]);
@@ -1299,13 +1322,16 @@ VIEWS.admin.dashboard = () => {
   const doneN = steps.filter(s => s[2]).length;
   const ca = S.data.classAtt || [], A = ca.reduce((s, x) => s + Number(x.attended || 0), 0), T = ca.reduce((s, x) => s + Number(x.conducted || 0), 0);
   const byDept = L.departments.map(d => { const rows = ca.filter(x => deptOfSection(byId(L.allocations, x.class_subject_id)?.section_id) === d.id); const a = rows.reduce((s, x) => s + Number(x.attended || 0), 0), t = rows.reduce((s, x) => s + Number(x.conducted || 0), 0); return [d.code, t ? pct(a, t) : 0, t && pct(a, t) < minAtt() ? "bar-w" : "bar-r", t]; }).filter(x => x[3]);
-  return `${pageHead("Administration", `${esc(S.settings.college_name)} · Academic year ${esc(S.settings.academic_year.replace("-", "–"))}`)}
+  const hr = new Date().getHours(), greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening", tdoA = dayOrderFor(new Date());
+  return `<section class="hero hero-admin"><div class="eyebrow" style="color:#7DD3FC">${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })} · ${tdoA ? `Day Order ${ROMAN[tdoA]}` : "Holiday"} · Academic year ${esc(S.settings.academic_year.replace("-", "–"))}</div>
+    <h1 style="margin-top:6px">${greet}, ${esc(S.me.full_name.split(" ")[0])}</h1><div class="meta"><span>Administrator</span><span>${esc(S.settings.college_name)}</span></div>
+    <div class="quick"><a href="#bulk">${icon("upload")}Excel upload</a><a href="#passwords">${icon("shield")}Passwords</a><a href="#staff">${icon("users")}Staff</a><a href="#students">${icon("cap")}Students</a></div></section>
   <div class="grid g4">${stat("Students", c.student || 0, "", "cap", "")}${stat("Faculty", c.faculty || 0, `${c.hod || 0} HOD${c.hod === 1 ? "" : "s"}`, "shield", "")}${stat("Departments", L.departments.length, `${L.courses.length} courses · ${L.sections.length} classes`, "building", "")}${stat("Overall attendance", T ? pct(A, T) + "%" : "–", T ? "All classes" : "No classes marked yet", "chart", T ? toneAtt(pct(A, T)) : "")}</div>
   <div class="grid g-main">
     ${card(`Getting started · ${doneN} of ${steps.length} done`, `${bar(pct(doneN, steps.length), "ok")}<div class="list" style="margin-top:12px">${steps.map(([r, l, ok], i) => `<a href="#${r}" class="row between" style="text-decoration:none;color:inherit"><span class="row" style="flex-wrap:nowrap"><span class="badge ${ok ? "ok" : "plain"}" style="min-width:26px;justify-content:center">${ok ? "✓" : i + 1}</span><b style="font-weight:${ok ? 500 : 700}">${l}</b></span>${icon("right", "sm")}</a>`).join("")}</div>`)}
     ${card("Attendance by department", byDept.length ? barChart(byDept, { threshold: minAtt() }) : empty("Charts appear once faculty start marking attendance."))}
   </div>
-  <div class="alert info">${icon("info")}<div><b>How people sign in</b><p>Add a person (staff or student) with their email. They open the app, choose <b>Activate account</b>, enter that same email and set a password. Nobody else can create an account.</p></div></div>`;
+  <div class="alert info">${icon("info")}<div><b>How people sign in</b><p>When you add a person (staff or student), type their email and a password. They sign in straight away with that email and password. You can change either one at any time from Staff, Students or <a class="link" href="#passwords">Passwords &amp; Logins</a>.</p></div></div>`;
 };
 
 /* ---------- Settings ---------- */
@@ -1338,16 +1364,17 @@ ACT["ev-csv"] = t => downloadText(`registrations-${safeName(t.dataset.name)}.csv
 const ROLE_LABEL = { faculty: "Faculty", hod: "HOD", admin: "Administrator", student: "Student" };
 VIEWS.admin.staff = () => {
   const qq = (S.ui.crudQ || "").toLowerCase(), list = L.staff.filter(p => !qq || (p.full_name + p.email + (byId(L.fprofiles, p.id)?.employee_id || "")).toLowerCase().includes(qq));
-  return `${pageHead("Staff", "HODs, faculty and administrators. Each person activates their own account with the email you enter here.", `<a class="btn btn-ghost" href="#bulk" data-act="ui-go" data-k="bulkTab" data-v="staff">${icon("upload", "sm")} Excel upload</a><a class="btn btn-ghost" href="#passwords">${icon("shield", "sm")} Passwords</a><button class="btn btn-primary" data-act="staff-edit">${icon("plus", "sm")} Add staff member</button>`)}
+  return `${pageHead("Staff", "HODs, faculty and administrators. Set each person's sign-in email and password here.", `<a class="btn btn-ghost" href="#bulk" data-act="ui-go" data-k="bulkTab" data-v="staff">${icon("upload", "sm")} Excel upload</a><a class="btn btn-ghost" href="#passwords">${icon("shield", "sm")} Passwords</a><button class="btn btn-primary" data-act="staff-edit">${icon("plus", "sm")} Add staff member</button>`)}
   ${!L.departments.length ? `<div class="alert info">${icon("info")}<div><p><b>No departments yet.</b> When you add a HOD or faculty member, choose <b>+ Add a new department…</b> in the Department box to create one on the spot, or <a class="link" href="#departments">add departments first</a>.</p></div></div>` : ""}
   <section class="card stack"><div class="row">${searchBox("Search name, email or employee ID")}</div>
-  ${table(["Name", "Role", "Department", "Employee ID", "Account", ""], list.map(p => { const fp = byId(L.fprofiles, p.id); return `<tr style="${p.is_active ? "" : "opacity:.55"}"><td><b>${esc(p.full_name)}</b><div class="faint" style="font-size:.74rem">${esc(p.email)}${fp ? " · " + esc(fp.designation) : ""}</div></td><td>${badge(ROLE_LABEL[p.role], p.role === "admin" ? "navy" : p.role === "hod" ? "warn" : "info")}</td><td>${esc(deptName(p.department_id))}</td><td class="mono">${esc(fp?.employee_id || "")}</td><td>${!p.is_active ? sbadge("Disabled") : p.auth_user_id ? badge("Activated", "ok") : badge("Not activated", "plain")}</td><td class="r">${p.id === S.me.id ? '<span class="faint">You</span>' : `<div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${p.is_active ? `<button class="btn btn-ghost btn-sm" data-act="pw-one" data-id="${p.id}" aria-label="Set password" title="Set password">${icon("shield", "sm")}</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="staff-edit" data-id="${p.id}" aria-label="Edit">${icon("pencil", "sm")}</button></div>`}</td></tr>`; }), "No staff yet.")}</section>`;
+  ${table(["Name", "Role", "Department", "Employee ID", "Account", ""], list.map(p => { const fp = byId(L.fprofiles, p.id); return `<tr style="${p.is_active ? "" : "opacity:.55"}"><td><b>${esc(p.full_name)}</b><div class="faint" style="font-size:.74rem">${esc(p.email)}${fp ? " · " + esc(fp.designation) : ""}</div></td><td>${badge(ROLE_LABEL[p.role], p.role === "admin" ? "navy" : p.role === "hod" ? "warn" : "info")}</td><td>${esc(deptName(p.department_id))}</td><td class="mono">${esc(fp?.employee_id || "")}</td><td>${!p.is_active ? sbadge("Disabled") : p.auth_user_id ? badge("Can sign in", "ok") : badge("No password yet", "warn")}</td><td class="r">${p.id === S.me.id ? '<span class="faint">You</span>' : `<div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${p.is_active ? `<button class="btn btn-ghost btn-sm" data-act="pw-one" data-id="${p.id}" aria-label="Set password" title="Set password">${icon("shield", "sm")}</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="staff-edit" data-id="${p.id}" aria-label="Edit">${icon("pencil", "sm")}</button></div>`}</td></tr>`; }), "No staff yet.")}</section>`;
 };
 ACT["staff-edit"] = t => {
   const p = t.dataset.id ? byId(L.staff, t.dataset.id) : {}, fp = p.id ? byId(L.fprofiles, p.id) || {} : {};
   openModal({ title: p.id ? "Edit staff member" : "Add staff member", wide: true, body: `<form id="staff-form" data-form="staff" novalidate class="form-grid"><input type="hidden" name="id" value="${p.id || ""}">
     ${fld({ n: "full_name", l: "Full name", req: true, val: p.full_name || "", ph: "e.g. Dr. R. Lakshmi", attrs: 'minlength="2"' })}
-    ${fld({ n: "email", l: "Email (used to sign in)", type: "email", req: true, val: p.email || "", attrs: p.auth_user_id ? "readonly" : "", hint: p.auth_user_id ? "Locked: this account is already activated." : "" })}
+    ${fld({ n: "email", l: "Email (used to sign in)", type: "email", req: true, val: p.email || "", hint: p.auth_user_id ? "Changing it also changes the email they sign in with." : "" })}
+    ${pwField(p)}
     ${fld({ n: "role", l: "Role", req: true, val: p.role || "faculty", opts: [["faculty", "Faculty"], ["hod", "Head of Department (HOD)"], ["admin", "Administrator"]] })}
     ${fld({ n: "department_id", l: "Department", val: p.department_id || (L.departments.length ? "" : "__new"), opts: [...deptOpts(), ["__new", "+ Add a new department…"]], hint: "Required for HOD and faculty.", attrs: 'data-newdept="1"' })}
     <div class="field full" id="newdept" ${p.department_id || L.departments.length ? "hidden" : ""}><div class="note-box"><b>New department</b><span class="hint">It is created when you click Save.</span><div class="form-grid" style="margin-top:8px">
@@ -1374,15 +1401,15 @@ FORM.staff = async (v, btn) => {
   if (teach && !v.employee_id) throw new Error("Enter the employee ID.");
   const row = { full_name: v.full_name, email: v.email.toLowerCase(), role: v.role, department_id: v.department_id || null, phone: v.phone || null };
   if (v.id) row.is_active = v.is_active !== "0";
-  const done = await busyBtn(btn);
+  const done = await busyBtn(btn); let id = v.id;
   try {
-    let id = v.id;
     if (id) await q(sb.from("people").update(row).eq("id", id)); else id = (await q(sb.from("people").insert(row).select("id").single())).id;
     if (v.employee_id) await q(sb.from("faculty_profiles").upsert({ person_id: id, employee_id: v.employee_id, designation: v.designation || (v.role === "hod" ? "Head of Department" : v.role === "admin" ? "Administrator" : "Faculty") }));
     if (v.role === "hod" && v.department_id) await q(sb.from("departments").update({ hod_id: id }).eq("id", v.department_id));
     await reloadLookups();
   } finally { done(); }
-  closeModal(); toast(v.id ? "Staff member updated" : "Staff member added. They can now activate their account."); rerender();
+  if (v.login_password) return afterPw(id, v, "staff");
+  closeModal(); toast(v.id ? "Staff member updated" : "Staff member added. Set a password so they can sign in."); rerender();
 };
 
 /* ---------- Students ---------- */
@@ -1394,14 +1421,15 @@ VIEWS.admin.students = () => {
   return `${pageHead("Students", `${all.length} students · ${act} activated`, `<a class="btn btn-ghost" href="#bulk" data-act="ui-go" data-k="bulkTab" data-v="students">${icon("upload", "sm")} Excel upload</a><a class="btn btn-ghost" href="#passwords" data-act="ui-go" data-k="pwGroup" data-v="students">${icon("shield", "sm")} Passwords</a><button class="btn btn-ghost" data-act="stu-import">${icon("upload", "sm")} Paste CSV</button><button class="btn btn-primary" data-act="stu-edit">${icon("plus", "sm")} Add student</button>`)}
   ${!L.sections.length ? `<div class="alert warn">${icon("alert")}<div><p>Create classes first (Academic setup → Classes) so students can be placed in a class.</p></div></div>` : ""}
   <section class="card stack"><div class="row between"><div class="field" style="min-width:200px"><select class="input" data-ui="aSec" aria-label="Class"><option value="all">All classes</option>${L.sections.map(s => `<option value="${s.id}" ${s.id === sec ? "selected" : ""}>${esc(sectionLabel(s))}</option>`).join("")}<option value="none" ${sec === "none" ? "selected" : ""}>No class assigned</option></select></div>${searchBox("Search name, email or register no.")}</div>
-  ${table(["Register No.", "Name", "Class", "Sem", "Status", "Account", ""], list.slice(0, 500).map(s => { const p = one(s.person); return `<tr style="${p?.is_active === false ? "opacity:.55" : ""}"><td class="mono"><b>${esc(s.register_no)}</b></td><td><b>${esc(p?.full_name || "")}</b><div class="faint" style="font-size:.74rem">${esc(p?.email || "")}</div></td><td>${esc(sectionLabel(s.section_id))}</td><td>${s.semester || ""}</td><td>${sbadge(s.status)}</td><td>${p?.is_active === false ? sbadge("Disabled") : p?.auth_user_id ? badge("Activated", "ok") : badge("Not activated", "plain")}</td><td class="r"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${p?.is_active !== false ? `<button class="btn btn-ghost btn-sm" data-act="pw-one" data-id="${s.person_id}" aria-label="Set password" title="Set password">${icon("shield", "sm")}</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="stu-edit" data-id="${s.person_id}" aria-label="Edit">${icon("pencil", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="stu-del" data-id="${s.person_id}" aria-label="Delete">${icon("trash", "sm")}</button></div></td></tr>`; }), all.length ? "No matches." : "No students yet. Add them one by one or import a CSV list.")}
+  ${table(["Register No.", "Name", "Class", "Sem", "Status", "Account", ""], list.slice(0, 500).map(s => { const p = one(s.person); return `<tr style="${p?.is_active === false ? "opacity:.55" : ""}"><td class="mono"><b>${esc(s.register_no)}</b></td><td><b>${esc(p?.full_name || "")}</b><div class="faint" style="font-size:.74rem">${esc(p?.email || "")}</div></td><td>${esc(sectionLabel(s.section_id))}</td><td>${s.semester || ""}</td><td>${sbadge(s.status)}</td><td>${p?.is_active === false ? sbadge("Disabled") : p?.auth_user_id ? badge("Can sign in", "ok") : badge("No password yet", "warn")}</td><td class="r"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${p?.is_active !== false ? `<button class="btn btn-ghost btn-sm" data-act="pw-one" data-id="${s.person_id}" aria-label="Set password" title="Set password">${icon("shield", "sm")}</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="stu-edit" data-id="${s.person_id}" aria-label="Edit">${icon("pencil", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="stu-del" data-id="${s.person_id}" aria-label="Delete">${icon("trash", "sm")}</button></div></td></tr>`; }), all.length ? "No matches." : "No students yet. Add them one by one or import a CSV list.")}
   ${list.length > 500 ? `<p class="muted">Showing the first 500. Use the class filter or search to narrow down.</p>` : ""}</section>`;
 };
 ACT["stu-edit"] = t => {
   const s = t.dataset.id ? (S.data.students || []).find(x => x.person_id === t.dataset.id) : {}, p = one(s.person) || {};
   openModal({ title: s.person_id ? "Edit student" : "Add student", wide: true, body: `<form id="stu-form" data-form="student" novalidate class="form-grid"><input type="hidden" name="id" value="${s.person_id || ""}">
     ${fld({ n: "full_name", l: "Full name", req: true, val: p.full_name || "", attrs: 'minlength="2"' })}
-    ${fld({ n: "email", l: "Email (used to sign in)", type: "email", req: true, val: p.email || "", attrs: p.auth_user_id ? "readonly" : "", hint: p.auth_user_id ? "Locked: account already activated." : "" })}
+    ${fld({ n: "email", l: "Email (used to sign in)", type: "email", req: true, val: p.email || "", hint: p.auth_user_id ? "Changing it also changes the email they sign in with." : "" })}
+    ${pwField(p)}
     ${fld({ n: "register_no", l: "Register number", req: true, val: s.register_no || "", attrs: 'data-pattern="^[A-Za-z0-9]{4,20}$" data-msg="4–20 letters or digits."' })}
     ${fld({ n: "roll_no", l: "Roll number", val: s.roll_no || "" })}
     ${fld({ n: "section_id", l: "Class", req: true, val: s.section_id || "", opts: secOpts() })}
@@ -1417,16 +1445,17 @@ ACT["stu-edit"] = t => {
     ${fld({ n: "address", l: "Address", type: "textarea", val: s.address || "", full: true })}
   </form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="stu-form" data-busy="Saving…">Save</button>` });
 };
-FORM.student = async (v, btn) => {
+FORM.student = async (v, btn) => { let newId = null;
   const person = { full_name: v.full_name, email: v.email.toLowerCase(), role: "student", phone: v.phone || null, department_id: deptOfSection(v.section_id) || null };
   if (v.id) person.is_active = v.is_active !== "0";
   const prof = { register_no: v.register_no.toUpperCase(), roll_no: v.roll_no || null, section_id: v.section_id, semester: v.semester ? Number(v.semester) : null, batch: v.batch || null, dob: v.dob || null, gender: v.gender || null, parent_name: v.parent_name || null, parent_phone: v.parent_phone || null, address: v.address || null, status: v.status };
   const done = await busyBtn(btn);
   try {
     if (v.id) { await q(sb.from("people").update(person).eq("id", v.id)); await q(sb.from("student_profiles").update(prof).eq("person_id", v.id)); }
-    else { const id = (await q(sb.from("people").insert(person).select("id").single())).id; try { await q(sb.from("student_profiles").insert({ ...prof, person_id: id })); } catch (e) { await sb.from("people").delete().eq("id", id); throw e; } }
+    else { newId = (await q(sb.from("people").insert(person).select("id").single())).id; const id = newId; try { await q(sb.from("student_profiles").insert({ ...prof, person_id: id })); } catch (e) { await sb.from("people").delete().eq("id", id); throw e; } }
   } finally { done(); }
-  closeModal(); toast(v.id ? "Student updated" : "Student added. They can now activate their account."); refresh();
+  if (v.login_password) return afterPw(v.id || newId, v, "student");
+  closeModal(); toast(v.id ? "Student updated" : "Student added. Set a password so they can sign in."); refresh();
 };
 ACT["stu-del"] = t => confirmBox("Delete this student?", "Their attendance, marks, leave and fee records are deleted too. To keep records, edit the student and set the status to Discontinued instead.", "Delete permanently", async () => { await q(sb.from("people").delete().eq("id", t.dataset.id)); toast("Student deleted", "info"); refresh(); });
 ACT["stu-import"] = () => {
@@ -1627,16 +1656,56 @@ const TEMPLATES = {
 const ROMAN_NUM = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6 };
 const toRomanYear = y => ROMAN[Number(y)] || String(y);
 const secKey = s => String(s || "").toUpperCase().replace(/\b([1-6])\b/g, (_, d) => ROMAN[Number(d)]).replace(/[^A-Z0-9]/g, "");
+const nkey = t => String(t || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const titleCase = t => String(t || "").toLowerCase().replace(/\b([a-z])/g, m => m.toUpperCase()).replace(/\bB\.sc\b/gi, "B.Sc").replace(/\bM\.sc\b/gi, "M.Sc").replace(/\bB\.com\b/gi, "B.Com").replace(/\bM\.com\b/gi, "M.Com").replace(/\bBca\b/g, "BCA").replace(/\bBba\b/g, "BBA").replace(/\bMca\b/g, "MCA");
+function parseClass(text) {
+  const t = String(text || "").trim().replace(/\s+/g, " ");
+  const m = t.match(/^(VI|IV|V|I{1,3}|[1-6])(?:\s*(?:ST|ND|RD|TH))?(?:\s*(?:YEAR|YR))?[\s.\-]+(.+?)(?:\s*[-–(]\s*(?:SEC(?:TION)?\s*)?([A-Za-z])\)?)?$/i);
+  if (!m) return null;
+  const year = ROMAN_NUM[m[1].toUpperCase()] || Number(m[1]);
+  return year ? { year, course: m[2].trim(), section: m[3] ? m[3].toUpperCase() : null } : null;
+}
+const subjKey = t => String(t || "").toUpperCase().replace(/\b(DEPARTMENT|DEPT|OF|IN|AND|THE|HONS|HONOURS)\b/g, " ").replace(/\b(B|M)\.?\s?(SC|COM|A|CA|BA|PHIL|ED)\b\.?/g, " ").replace(/[^A-Z0-9]/g, "");
+function findCourse(text) {
+  const k = nkey(text), sk = subjKey(text);
+  const exact = L.courses.find(c => nkey(c.name) === k || nkey(c.code) === k); if (exact) return exact;
+  if (!sk) return null;
+  const hits = L.courses.filter(c => subjKey(c.name) === sk || subjKey(c.code) === sk || subjKey(c.code.split("-").slice(1).join("")) === sk);
+  return hits.length === 1 ? hits[0] : null;
+}
 function findSection(row, fallback) {
-  if (row.class) { const k = secKey(row.class); const hit = L.sections.find(s => secKey(sectionLabel(s)) === k || secKey(sectionLabel(s).replace("–", "")) === k); if (hit) return hit.id; return { error: `Class "${row.class}" not found. Use the exact name from the Classes page, e.g. "${L.sections[0] ? sectionLabel(L.sections[0]) : "II BSC-CS – A"}".` }; }
+  if (row.class) {
+    const k = secKey(row.class);
+    const hit = L.sections.find(s => secKey(sectionLabel(s)) === k || secKey(sectionLabel(s).replace("–", "")) === k);
+    if (hit) return hit.id;
+    const pc = parseClass(row.class);
+    if (!pc) return { error: `Class "${row.class}" should start with the year, e.g. "I B.Sc. Microbiology" or "II BSC-CS – A".` };
+    const c = findCourse(pc.course);
+    if (c) {
+      const secs = L.sections.filter(s => s.course_id === c.id && s.year === pc.year);
+      const sec = pc.section ? secs.find(s => s.section === pc.section) : secs.length === 1 ? secs[0] : secs.find(s => s.section === "A");
+      if (sec) return sec.id;
+    }
+    return { missing: true, year: pc.year, section: pc.section || "A", courseText: pc.course, course_id: c?.id || null, key: `${pc.year}|${nkey(c ? c.code : pc.course)}|${pc.section || "A"}`, label: String(row.class).trim() };
+  }
   if (row.course_code || row.year || row.section) {
-    const c = L.courses.find(x => x.code.toUpperCase() === String(row.course_code || "").trim().toUpperCase() || x.name.toUpperCase() === String(row.course_code || "").trim().toUpperCase());
+    const c = findCourse(row.course_code);
     const yr = ROMAN_NUM[String(row.year || "").trim().toUpperCase()] || Number(row.year);
     const sec = String(row.section || "A").trim().toUpperCase();
     const hit = c && L.sections.find(s => s.course_id === c.id && s.year === yr && s.section === sec);
-    if (hit) return hit.id; return { error: `No class for course "${row.course_code || ""}", year "${row.year || ""}", section "${sec}".` };
+    if (hit) return hit.id;
+    if (!yr || !row.course_code) return { error: `No class for course "${row.course_code || ""}", year "${row.year || ""}", section "${sec}".` };
+    return { missing: true, year: yr, section: sec, courseText: row.course_code, course_id: c?.id || null, key: `${yr}|${nkey(c ? c.code : row.course_code)}|${sec}`, label: `${toRomanYear(yr)} ${row.course_code} – ${sec}` };
   }
   return fallback || null;
+}
+function guessCodes(courseText) {
+  const t = String(courseText || "").toUpperCase().replace(/\s+/g, " ").trim();
+  const m = t.match(/^((?:B|M)\.?\s?(?:SC|COM|A|CA|BA|PHIL|ED)\.?)\s*(.*)$/);
+  const degree = m ? nkey(m[1]) : "", subject = (m ? m[2] : t).replace(/[^A-Z ]/g, " ").trim();
+  const words = subject.split(/\s+/).filter(w => w && !["AND", "OF", "IN", "WITH", "THE"].includes(w));
+  const ab = words.length > 1 ? words.map(w => w[0]).join("").slice(0, 6) : (words[0] || "GEN").slice(0, 3);
+  return { courseCode: (degree ? degree + "-" : "") + ab, courseName: titleCase(courseText), deptCode: ab.replace(/[^A-Z]/g, "").padEnd(2, "X").slice(0, 8), deptName: titleCase(subject || courseText), years: /^M/.test(degree) ? 2 : 3 };
 }
 function cellStr(v) {
   if (v == null) return "";
@@ -1652,7 +1721,7 @@ function normDate(v) {
   if (/^\d{5}$/.test(s)) { const d = new Date(Date.UTC(1899, 11, 30) + Number(s) * 86400000); return d.toISOString().slice(0, 10); }
   return "INVALID";
 }
-function normPhone(v) { if (!v) return ""; let d = String(v).replace(/\D/g, ""); if (d.length === 12 && d.startsWith("91")) d = d.slice(2); if (d.length === 11 && d.startsWith("0")) d = d.slice(1); return d; }
+function normPhone(v) { if (!v) return ""; const first = String(v).split(/[\n,\/;&]|\s{2,}/).map(x => x.replace(/\D/g, "")).find(x => x.length >= 10); let d = first || String(v).replace(/\D/g, ""); if (d.length === 12 && d.startsWith("91")) d = d.slice(2); if (d.length === 11 && d.startsWith("0")) d = d.slice(1); return d; }
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 function parseCSV(text) {
   const out = []; let row = [], cur = "", q = false;
@@ -1739,6 +1808,50 @@ VIEWS.admin.bulk = () => {
   </section>
   ${B ? bulkPreview(B) : ""}`;
 };
+function missingCard(M) {
+  const deptSel = (k, m) => `<select class="input" id="mk-dept-${k}" data-mk="${k}" data-mkdept="1"><option value="__new">+ New department</option>${L.departments.map(d => `<option value="${d.id}" ${nkey(d.name) === nkey(m.deptName) || nkey(d.code) === nkey(m.deptCode) ? "selected" : ""}>${esc(d.name)} (${esc(d.code)})</option>`).join("")}</select>`;
+  return `<div class="newclass stack"><div class="row" style="gap:10px">${icon("plus")}<div><b>New classes will be created</b><p class="muted" style="margin:0">These classes are not in the app yet. Check the names below; they are created when you click Save.</p></div></div>
+  ${Object.entries(M).map(([key, m], i) => { const k = "c" + i; m._k = k; const deptFound = L.departments.some(d => nkey(d.name) === nkey(m.deptName) || nkey(d.code) === nkey(m.deptCode)); return `<div class="newclass-item"><div class="row between"><b>${esc(m.label)}</b><span class="muted">${m.rows} student${m.rows === 1 ? "" : "s"} · Year ${toRomanYear(m.year)} · Section ${esc(m.section)}</span></div>
+    ${m.course_id ? `<p class="muted" style="margin:6px 0 0">Course <b>${esc(byId(L.courses, m.course_id)?.name || "")}</b> exists; only the class is added.</p>` : `<div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:10px">
+      <div class="field full"><label for="mk-course-${k}">Course</label><select class="input" id="mk-course-${k}" data-mk="${k}" data-mkcourse="1"><option value="__new">+ Create a new course</option>${L.courses.map(c => `<option value="${c.id}">Use existing: ${esc(c.name)} (${esc(c.code)})</option>`).join("")}</select></div>
+      <div class="field mk-nc-${k}"><label for="mk-cc-${k}">Course code</label><input class="input" id="mk-cc-${k}" value="${esc(m.courseCode)}" maxlength="16" style="text-transform:uppercase"></div>
+      <div class="field mk-nc-${k}"><label for="mk-cn-${k}">Course name</label><input class="input" id="mk-cn-${k}" value="${esc(m.courseName)}"></div>
+      <div class="field mk-nc-${k}"><label for="mk-dept-${k}">Department</label>${deptSel(k, m)}</div>
+      <div class="field mk-nc-${k} mk-new-${k}" ${deptFound ? "hidden" : ""}><label for="mk-dc-${k}">New dept code</label><input class="input" id="mk-dc-${k}" value="${esc(m.deptCode)}" maxlength="8" style="text-transform:uppercase"></div>
+      <div class="field mk-nc-${k} mk-new-${k}" ${deptFound ? "hidden" : ""}><label for="mk-dn-${k}">New dept name</label><input class="input" id="mk-dn-${k}" value="${esc(m.deptName)}"></div></div>`}</div>`; }).join("")}</div>`;
+}
+document.addEventListener("change", e => {
+  const k = e.target.dataset?.mkcourse && e.target.dataset.mk; if (!k) return;
+  const isNew = e.target.value === "__new";
+  $$(".mk-nc-" + k).forEach(el => { el.hidden = !isNew || (el.classList.contains("mk-new-" + k) && $("#mk-dept-" + k)?.value !== "__new"); });
+});
+document.addEventListener("change", e => { const k = e.target.dataset?.mkdept && e.target.dataset.mk; if (!k) return; $$(".mk-new-" + k).forEach(el => (el.hidden = e.target.value !== "__new")); });
+async function createMissingClasses(M) {
+  const map = {};
+  for (const [key, m] of Object.entries(M)) {
+    const k = m._k; let courseId = m.course_id;
+    const pick = $("#mk-course-" + k)?.value; if (!courseId && pick && pick !== "__new") courseId = pick;
+    if (!courseId) {
+      const code = ($("#mk-cc-" + k)?.value || m.courseCode).trim().toUpperCase(), name = ($("#mk-cn-" + k)?.value || m.courseName).trim();
+      if (!code || name.length < 3) throw new Error(`Enter a course code and name for "${m.label}".`);
+      let deptId = $("#mk-dept-" + k)?.value || "__new";
+      if (deptId === "__new") {
+        const dc = ($("#mk-dc-" + k)?.value || m.deptCode).trim().toUpperCase(), dn = ($("#mk-dn-" + k)?.value || m.deptName).trim();
+        if (!/^[A-Z]{2,8}$/.test(dc)) throw new Error(`Department code for "${m.label}" must be 2–8 capital letters.`);
+        const ex = L.departments.find(d => d.code === dc);
+        deptId = ex ? ex.id : (await q(sb.from("departments").insert({ code: dc, name: dn || dc }).select("id").single())).id;
+        await loadLookups();
+      }
+      const exC = L.courses.find(c => c.code === code);
+      courseId = exC ? exC.id : (await q(sb.from("courses").insert({ code, name, department_id: deptId, duration_years: m.years || 3 }).select("id").single())).id;
+      await loadLookups();
+    }
+    const exS = L.sections.find(s => s.course_id === courseId && s.year === m.year && s.section === m.section);
+    map[key] = exS ? exS.id : (await q(sb.from("class_sections").insert({ course_id: courseId, year: m.year, section: m.section }).select("id").single())).id;
+  }
+  await loadLookups();
+  return map;
+}
 function bulkPreview(B) {
   const ok = B.rows.filter(r => r.status !== "error"), bad = B.rows.filter(r => r.status === "error");
   const nNew = ok.filter(r => r.status === "new").length, nUpd = ok.filter(r => r.status === "update").length;
@@ -1746,8 +1859,9 @@ function bulkPreview(B) {
   return `<section class="card stack"><div class="row between"><div><h3>${esc(B.file)}</h3><p class="muted">${B.rows.length} rows · <b style="color:var(--ok)">${nNew} new</b> · <b style="color:var(--sky-ink)">${nUpd} to update</b> · <b style="color:var(--bad)">${bad.length} with errors</b></p></div>
     <div class="row">${bad.length ? `<button class="btn btn-ghost btn-sm" data-act="xl-errors">${icon("download", "sm")} Error list</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="bulk-clear">Clear</button>${B.done ? "" : `<button class="btn btn-primary" data-act="bulk-run" ${ok.length ? "" : "disabled"}>${icon("upload", "sm")} Save ${ok.length} row${ok.length === 1 ? "" : "s"}</button>`}</div></div>
     ${bad.length && !B.done ? `<div class="alert warn">${icon("alert")}<div><p>Rows with errors are skipped. Fix them in Excel and upload again later, or save the good rows now.</p></div></div>` : ""}
+    ${!B.done && B.missing && Object.keys(B.missing).length ? missingCard(B.missing) : ""}
     ${B.done ? `<div class="alert ok">${icon("ok")}<div><b>Upload finished</b><p>${B.done}</p></div></div>` : ""}
-    ${table(["Row", isStu ? "Register No." : "Employee ID", "Name", "Email", isStu ? "Class" : "Role · Dept", "Result"], B.rows.slice(0, 1000).map(r => `<tr class="${r.status === "error" ? "row-bad" : ""}"><td class="num">${r._n}</td><td class="mono">${esc(isStu ? r.register_no || "" : r.employee_id || "")}</td><td><b>${esc(r.full_name || "")}</b></td><td>${esc(r.email || "")}</td><td>${isStu ? esc(r._sec ? sectionLabel(r._sec) : r._secKeep ? "(unchanged)" : "") : esc((r._role ? ROLE_LABEL[r._role] : "") + (r._dept ? " · " + (byId(L.departments, r._dept)?.code || "") : ""))}</td><td>${r.status === "error" ? `<span class="badge bad">Error</span> <span style="font-size:.8rem">${esc(r.msg)}</span>` : r.result ? (r.result.startsWith("Failed") ? `<span class="badge bad">Failed</span> <span style="font-size:.8rem">${esc(r.result)}</span>` : `<span class="badge ok">${esc(r.result)}</span>`) : r.status === "new" ? badge("New", "ok") : badge("Update", "info")}${r.password && !r.result ? ` ${badge("+ password", "navy")}` : ""}</td></tr>`), "No rows found in the file.")}
+    ${table(["Row", isStu ? "Register No." : "Employee ID", "Name", "Email", isStu ? "Class" : "Role · Dept", "Result"], B.rows.slice(0, 1000).map(r => `<tr class="${r.status === "error" ? "row-bad" : ""}"><td class="num">${r._n}</td><td class="mono">${esc(isStu ? r.register_no || "" : r.employee_id || "")}</td><td><b>${esc(r.full_name || "")}</b></td><td>${esc(r.email || "")}</td><td>${isStu ? esc(r._sec ? sectionLabel(r._sec) : r._missing ? r.class + " (new)" : r._secKeep ? "(unchanged)" : "") : esc((r._role ? ROLE_LABEL[r._role] : "") + (r._dept ? " · " + (byId(L.departments, r._dept)?.code || "") : ""))}</td><td>${r.status === "error" ? `<span class="badge bad">Error</span> <span style="font-size:.8rem">${esc(r.msg)}</span>` : r.result ? (r.result.startsWith("Failed") ? `<span class="badge bad">Failed</span> <span style="font-size:.8rem">${esc(r.result)}</span>` : `<span class="badge ok">${esc(r.result)}</span>`) : r.status === "new" ? badge("New", "ok") : badge("Update", "info")}${r.password && !r.result ? ` ${badge("+ password", "navy")}` : ""}</td></tr>`), "No rows found in the file.")}
   </section>`;
 }
 ACT["xl-template"] = t => { const T = TEMPLATES[t.dataset.kind]; saveXlsx(`campus-connect-${t.dataset.kind}-template.xlsx`, [T.cols, T.sample], t.dataset.kind); };
@@ -1777,7 +1891,7 @@ document.addEventListener("change", async e => {
     const byEmail = Object.fromEntries(people.map(p => [p.email.toLowerCase(), p]));
     const regOwner = Object.fromEntries(profs.map(p => [p.register_no.toUpperCase(), p.person_id]));
     const empOwner = Object.fromEntries(L.fprofiles.map(p => [String(p.employee_id).toUpperCase(), p.person_id]));
-    const seenE = new Set(), seenID = new Set();
+    const seenE = new Set(), seenID = new Set(), missing = {};
     rows.forEach(r => {
       const err = m => { r.status = "error"; r.msg = m; };
       r.email = (r.email || "").toLowerCase();
@@ -1793,10 +1907,12 @@ document.addEventListener("change", async e => {
         if (!ex) { if (!r.register_no) return err("Register number is required for a new student."); if (!r.full_name || r.full_name.length < 2) return err("Name is required."); }
         const sec = findSection(r, S.ui.bulkSec);
         if (sec && sec.error) return err(sec.error);
+        if (sec && sec.missing) { missing[sec.key] = missing[sec.key] || { ...sec, rows: 0 }; missing[sec.key].rows++; r._missing = sec.key; }
         if (!sec && !ex) return err("No class: add a class column or choose a class above.");
-        if (sec) r._sec = sec; else r._secKeep = true;
+        if (sec && !sec.missing) r._sec = sec; else if (!sec) r._secKeep = true;
         if (r.dob) { r.dob = normDate(r.dob); if (r.dob === "INVALID") return err("Date of birth must be like 2006-05-14 or 14/05/2006."); }
         if (r.parent_phone) { r.parent_phone = normPhone(r.parent_phone); if (!/^[6-9]\d{9}$/.test(r.parent_phone)) return err("Parent mobile must be a 10-digit number."); }
+        if (r.blood_group) { const bg = r.blood_group.toUpperCase().replace(/\s/g, "").replace(/(VE|IVE|POSITIVE)$/, "").replace(/NEGATIVE$/, "-").replace(/\+$/, "+"); const mm = bg.match(/^(AB|A|B|O)(\+|-|POS|NEG)?/); r.blood_group = mm ? mm[1] + (mm[2] === "-" || mm[2] === "NEG" ? "-" : "+") : r.blood_group; }
         if (r.gender) { const g = r.gender.toLowerCase(); r.gender = g.startsWith("f") ? "Female" : g.startsWith("m") ? "Male" : "Other"; }
         if (r.stu_status) { const v = r.stu_status.toLowerCase(); r.stu_status = v.startsWith("alum") ? "Alumni" : v.startsWith("dis") ? "Discontinued" : v.startsWith("act") ? "Active" : "BAD"; if (r.stu_status === "BAD") return err("Status must be Active, Discontinued or Alumni."); }
         if (r.semester && !(Number(r.semester) >= 1 && Number(r.semester) <= 12)) return err("Semester must be 1–12.");
@@ -1811,7 +1927,8 @@ document.addEventListener("change", async e => {
         if (ex && ex.id === S.me.id && r._role !== "admin") return err("You cannot change your own role.");
       }
     });
-    S.ui.bulk = { kind, file: f.name, rows, found }; rerender();
+    Object.values(missing).forEach(m => Object.assign(m, guessCodes(m.courseText)));
+    S.ui.bulk = { kind, file: f.name, rows, found, missing }; rerender();
     const bad = rows.filter(r => r.status === "error").length;
     toast(`${rows.length} rows read${bad ? `, ${bad} with errors` : ""}. Check the list, then click Save.`, bad ? "info" : "ok");
   } catch (err) { toast(errMsg(err), "bad"); }
@@ -1824,6 +1941,12 @@ ACT["bulk-run"] = async t => {
   const fail = (r, e) => { r.result = "Failed: " + errMsg(e); failed++; };
   try {
     if (B.kind === "students") {
+      if (B.missing && Object.keys(B.missing).length) {
+        progress(0, rows.length, "Creating new classes");
+        const map = await createMissingClasses(B.missing);
+        rows.forEach(r => { if (r._missing) r._sec = map[r._missing]; });
+        B.missing = {};
+      }
       const fresh = rows.filter(r => r.status === "new"), upd = rows.filter(r => r.status === "update");
       const prof = r => { const o = {}; ["roll_no", "batch", "dob", "gender", "blood_group", "parent_name", "parent_phone", "address"].forEach(k => { if (r[k]) o[k] = r[k]; }); if (r.semester) o.semester = Number(r.semester); if (r.stu_status) o.status = r.stu_status; if (r._sec) o.section_id = r._sec; if (r.register_no) o.register_no = r.register_no; return o; };
       const insertOne = async r => { const p = await q(sb.from("people").insert({ full_name: r.full_name, email: r.email, phone: r.phone || null, role: "student", department_id: deptOfSection(r._sec) || null }).select("id").single()); try { await q(sb.from("student_profiles").insert({ ...prof(r), person_id: p.id })); } catch (e) { await sb.from("people").delete().eq("id", p.id); throw e; } r._existing = p.id; r.result = "Added"; created++; };
@@ -1938,19 +2061,20 @@ ACT["pw-bulk"] = async t => {
 ACT["pw-sheet"] = () => { const R = S.data.pwResult; saveXlsx(`login-sheet-${TODAY}.xlsx`, [["Name", "Role", "Email (login)", "ID", "Password", "Status"], ...R.items.map(x => [x.name, ROLE_LABEL[x.role] || "", x.email, x.idno || "", x.ok ? x.password : "", x.ok ? "Ready" : "Failed: " + x.error])], "logins"); };
 ACT["pw-one"] = t => {
   const p = pwTargets("all").find(x => x.id === t.dataset.id) || { id: t.dataset.id, name: "", email: "" };
-  openModal({ title: `${p.account ? "Reset password" : "Create login"} · ${esc(p.name)}`, body: `<form id="pw-form" data-form="pwone" novalidate class="stack"><input type="hidden" name="id" value="${p.id}">
-    <p class="muted">Sign-in email: <b>${esc(p.email)}</b></p>
+  openModal({ title: `Sign-in details · ${esc(p.name)}`, body: `<form id="pw-form" data-form="pwone" novalidate class="stack"><input type="hidden" name="id" value="${p.id}"><input type="hidden" name="old_email" value="${esc(p.email)}">
+    ${fld({ n: "email", l: "Sign-in email", type: "email", req: true, val: p.email, hint: "Change it here if the person should use a different email." })}
     <div class="field" data-f="password"><label for="f-password">New password <span class="req">*</span></label><div class="row" style="flex-wrap:nowrap"><input class="input" id="f-password" name="password" type="text" required minlength="8" autocomplete="off" value="${strongPw()}"><button type="button" class="btn btn-ghost" data-act="pw-gen">Generate</button></div><span class="hint">At least 8 characters. Share it with the person privately.</span><span class="msg"></span></div></form>`,
-    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="pw-form" data-busy="Saving…">Save password</button>` });
+    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="pw-form" data-busy="Saving…">Save</button>` });
 };
 ACT["pw-gen"] = () => { const i = $("#f-password"); if (i) { i.value = strongPw(); i.select(); } };
 FORM.pwone = async (v, btn) => {
-  const done = await busyBtn(btn); let res;
-  try { res = await q(sb.rpc("admin_set_password", { p_person: v.id, p_password: v.password })); } finally { done(); }
+  const done = await busyBtn(btn); let res; const email = v.email.trim().toLowerCase();
+  try {
+    if (email !== String(v.old_email || "").toLowerCase()) await q(sb.from("people").update({ email }).eq("id", v.id));
+    res = await q(sb.rpc("admin_set_password", { p_person: v.id, p_password: v.password }));
+  } finally { done(); }
   const p = pwTargets("all").find(x => x.id === v.id) || {};
-  openModal({ title: "Login ready", body: `<div class="alert ok">${icon("ok")}<div><b>${res === "created" ? "Account created" : "Password updated"}</b><p>${esc(p.name || "")} can sign in now.</p></div></div>
-    <div class="cred"><div><span class="eyebrow">Email</span><b>${esc(p.email || "")}</b></div><div><span class="eyebrow">Password</span><b class="mono">${esc(v.password)}</b></div></div>`,
-    foot: `<button class="btn btn-ghost" data-act="copy-cred" data-t="${esc(`Campus Connect login\nEmail: ${p.email}\nPassword: ${v.password}\n${location.origin + location.pathname}`)}">${icon("clip", "sm")} Copy</button><button class="btn btn-primary" data-act="close-modal">Done</button>` });
+  showCreds(p.name, email, v.password, res);
   S.data.students = null; await loadLookups(); refresh();
 };
 ACT["copy-cred"] = t => copyText(t.dataset.t);
@@ -1989,6 +2113,7 @@ render = function () {
   content.classList.remove("page-enter"); void content.offsetWidth; content.classList.add("page-enter");
   setTimeout(() => content.classList.remove("page-enter"), 1400);
   fxCount(content);
+  $$("tbody tr", content).slice(0, 14).forEach((tr, i) => { tr.style.animationDelay = (0.18 + i * 0.035) + "s"; });
 };
 function fxCount(root) {
   $$(".stat b", root).forEach(b => {
@@ -2020,5 +2145,52 @@ document.addEventListener("pointermove", e => {
   const c = e.target.closest?.(".card.stat, .step-card"); if (!c) return;
   const r = c.getBoundingClientRect(); c.style.setProperty("--mx", `${e.clientX - r.left}px`); c.style.setProperty("--my", `${e.clientY - r.top}px`);
 }, { passive: true });
+
+/* ---------- Moving cursor (desktop only) ---------- */
+(function cursorFx() {
+  if (FX_OFF() || !matchMedia("(pointer: fine)").matches) return;
+  const dot = document.createElement("div"), ring = document.createElement("div");
+  dot.className = "cur-dot"; ring.className = "cur-ring"; dot.setAttribute("aria-hidden", "true"); ring.setAttribute("aria-hidden", "true");
+  document.body.append(ring, dot);
+  let x = innerWidth / 2, y = innerHeight / 2, rx = x, ry = y, shown = false;
+  addEventListener("pointermove", e => { x = e.clientX; y = e.clientY; if (!shown) { shown = true; document.body.classList.add("cur-on"); rx = x; ry = y; } }, { passive: true });
+  document.addEventListener("pointerleave", () => { shown = false; document.body.classList.remove("cur-on"); });
+  addEventListener("pointerdown", () => ring.classList.add("press")); addEventListener("pointerup", () => ring.classList.remove("press"));
+  document.addEventListener("pointerover", e => {
+    const t = e.target.closest?.("a, button, select, label, [data-act], .card.stat, .dropzone");
+    ring.classList.toggle("hover", !!t); ring.classList.toggle("text", !t && !!e.target.closest?.("input, textarea"));
+  });
+  (function loop() { rx += (x - rx) * 0.18; ry += (y - ry) * 0.18; dot.style.transform = `translate(${x}px,${y}px)`; ring.style.transform = `translate(${rx}px,${ry}px)`; requestAnimationFrame(loop); })();
+})();
+
+/* ---------- 3D tilt on cards and banners ---------- */
+document.addEventListener("pointermove", e => {
+  if (FX_OFF() || e.pointerType !== "mouse") return;
+  const c = e.target.closest?.(".card.stat, .hero, .idcard, .step-card"); if (!c) return;
+  const r = c.getBoundingClientRect(), px = (e.clientX - r.left) / r.width - .5, py = (e.clientY - r.top) / r.height - .5;
+  const k = c.classList.contains("hero") ? 3 : 7;
+  c.style.transform = `perspective(900px) rotateX(${(-py * k).toFixed(2)}deg) rotateY(${(px * k).toFixed(2)}deg) translateY(-3px)`;
+  c.style.setProperty("--gx", `${(px + .5) * 100}%`); c.style.setProperty("--gy", `${(py + .5) * 100}%`);
+  c.classList.add("tilting");
+}, { passive: true });
+document.addEventListener("pointerout", e => {
+  const c = e.target.closest?.(".card.stat, .hero, .idcard, .step-card"); if (!c || c.contains(e.relatedTarget)) return;
+  c.style.transform = ""; c.classList.remove("tilting");
+});
+
+/* ---------- Magnetic primary buttons ---------- */
+document.addEventListener("pointermove", e => {
+  if (FX_OFF() || e.pointerType !== "mouse") return;
+  const b = e.target.closest?.(".btn-primary, .quick a"); if (!b || b.disabled) return;
+  const r = b.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  b.style.transform = `translate(${dx * 0.12}px, ${dy * 0.18}px)`;
+}, { passive: true });
+document.addEventListener("pointerout", e => { const b = e.target.closest?.(".btn-primary, .quick a"); if (b && !b.contains(e.relatedTarget)) b.style.transform = ""; });
+
+/* ---------- Background aurora ---------- */
+(function aurora() {
+  const a = document.createElement("div"); a.className = "aurora"; a.setAttribute("aria-hidden", "true");
+  a.innerHTML = "<i></i><i></i><i></i>"; document.body.prepend(a);
+})();
 
 boot();
