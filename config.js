@@ -1,4 +1,4 @@
-/* Campus Connect configuration.
+/* Tagore Connect configuration.
    Fill in your Supabase Project URL and the "anon public" key
    (Supabase dashboard → Project Settings → API).
    The anon key is designed to be public; Row Level Security protects the data.
