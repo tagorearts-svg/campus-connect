@@ -3046,7 +3046,10 @@ const SA_COLS = {
   punch: ["datetime", "punchtime", "logtime", "punch", "timestamp", "punchdatetime", "logdatetime", "time"],
   status: ["status", "attendancestatus", "result", "attstatus"],
 };
-const SA_LABEL = { present: "Present", half: "Half day", absent: "Absent", leave: "Leave" }, SA_TONE = { present: "ok", half: "warn", absent: "bad", leave: "info" };
+const SA_LABEL = { present: "Present", half: "Half day", absent: "Absent", od: "On duty", cl: "Casual leave", pl: "Paid leave", leave: "Leave" },
+  SA_TONE = { present: "ok", half: "warn", absent: "bad", od: "info", cl: "info", pl: "info", leave: "info" },
+  SA_CODE = { present: "P", half: "H", absent: "A", od: "OD", cl: "CL", pl: "PL", leave: "L" },
+  SA_W = { present: 1, half: .5, absent: 0, od: 1, cl: 1, pl: 1, leave: 1 }, SA_ORDER = ["present", "half", "absent", "od", "cl", "pl", "leave"];
 const fmtT = t => { if (!t) return "–"; const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${pad(m)} ${h < 12 ? "AM" : "PM"}`; };
 const hhmm = min => `${pad(Math.floor(min / 60) % 24)}:${pad(Math.round(min % 60))}`;
 function saTime(v, isOut) { // -> "HH:MM" or ""
@@ -3066,7 +3069,7 @@ function saStatus(v) {
   const s = String(v || "").trim().toLowerCase().replace(/[^a-z0-9/]/g, ""); if (!s) return "";
   if (["wo", "h", "holiday", "weekoff", "weeklyoff", "off", "ph"].includes(s)) return "skip";
   if (["p", "present", "pr", "wop"].includes(s)) return "present"; if (["a", "absent", "ab"].includes(s)) return "absent";
-  if (["l", "leave", "cl", "ml", "el", "od", "onduty", "lv"].includes(s)) return "leave"; if (/^(hd|half|1\/2|ph|halfday|hdp)/.test(s)) return "half"; return "";
+  if (["od", "onduty"].includes(s)) return "od"; if (s === "cl" || s === "casualleave") return "cl"; if (["pl", "paidleave"].includes(s)) return "pl"; if (["l", "leave", "ml", "el", "lv"].includes(s)) return "leave"; if (/^(hd|half|1\/2|ph|halfday|hdp)/.test(s)) return "half"; return "";
 }
 async function saReadFile(file) {
   let aoa;
@@ -3111,24 +3114,59 @@ document.addEventListener("change", async e => {
 ACT["satt-clear"] = () => { S.ui.satt = null; rerender(); };
 ACT["satt-save"] = async t => {
   const B = S.ui.satt; if (!B?.rows.length) return; const done = await busyBtn(t);
-  try { for (let i = 0; i < B.rows.length; i += 500) await q(sb.from("staff_attendance").upsert(B.rows.slice(i, i + 500), { onConflict: "person_id,on_date" }));
-    const mo = B.rows[0].on_date.slice(0, 7); S.ui.saMonth = mo; S.ui.saDate = B.rows[B.rows.length - 1].on_date; S.ui.satt = null; S.ui.saTab = "daily"; toast("Staff attendance saved", "ok"); await refresh(); } catch (er) { toast(errMsg(er), "bad"); } finally { done(); } };
+  try { const lo = B.rows[0].on_date, hi = B.rows[B.rows.length - 1].on_date; const man = await fetchAll(() => sb.from("staff_attendance").select("person_id,on_date").eq("source", "manual").gte("on_date", lo).lte("on_date", hi)); const lock = new Set(man.map(m => m.person_id + "|" + m.on_date)); const rows = B.rows.filter(r => !lock.has(r.person_id + "|" + r.on_date)); const kept = B.rows.length - rows.length;
+    for (let i = 0; i < rows.length; i += 500) await q(sb.from("staff_attendance").upsert(rows.slice(i, i + 500), { onConflict: "person_id,on_date" }));
+    const mo = B.rows[0].on_date.slice(0, 7); S.ui.saMonth = mo; S.ui.saDate = B.rows[B.rows.length - 1].on_date; S.ui.satt = null; S.ui.saTab = "daily"; toast(kept ? `Saved. ${kept} record${kept > 1 ? "s" : ""} edited by hand were kept as they are.` : "Staff attendance saved", "ok"); await refresh(); } catch (er) { toast(errMsg(er), "bad"); } finally { done(); } };
 ACT["satt-template"] = () => saveXlsx("staff-attendance-template.xlsx", [["Employee Code", "Name", "Date", "In Time", "Out Time", "Status"], ["TCAS-001", "Example Staff", TODAY, "09:02", "16:45", "Present"], ["TCAS-002", "Example Staff 2", TODAY, "", "", "Absent"]], "Attendance");
 
 /* ---------- data ---------- */
 const monthOf = () => S.ui.saMonth || TODAY.slice(0, 7);
 const monthRange = m => { const [y, mo] = m.split("-").map(Number); return [`${m}-01`, `${m}-${pad(new Date(y, mo, 0).getDate())}`]; };
-FETCH.satt = () => { const [a, b] = monthRange(monthOf()); return fetchAll(() => sb.from("staff_attendance").select("person_id,on_date,in_time,out_time,status").gte("on_date", a).lte("on_date", b).order("on_date")); };
+FETCH.satt = () => { const [a, b] = monthRange(monthOf()); return fetchAll(() => sb.from("staff_attendance").select("person_id,on_date,in_time,out_time,status,source").gte("on_date", a).lte("on_date", b).order("on_date")); };
 const lateMin = () => (PERIOD_MIN[0]?.[0] ?? 540) + 15;
-const isLate = r => r.status !== "absent" && r.status !== "leave" && r.in_time && toMin(r.in_time) > lateMin();
+const isLate = r => (r.status === "present" || r.status === "half") && r.in_time && toMin(r.in_time) > lateMin();
 const hoursOf = r => r.in_time && r.out_time ? ((toMin(r.out_time) - toMin(r.in_time)) / 60).toFixed(1) + " h" : "–";
 const staffScope = () => L.staff.filter(s => (s.role === "faculty" || s.role === "hod") && (S.me.role !== "hod" || s.department_id === S.me.department_id) && (!S.ui.dept_satt || s.department_id === S.ui.dept_satt)).sort((a, b) => a.full_name.localeCompare(b.full_name));
+const ecode = id => L.fprofiles.find(p => p.person_id === id)?.employee_id || "";
+const weekStart = d => addDays(d, -((new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7));
+const saDays = (a, b) => { const o = []; for (let d = a; d <= b; d = addDays(d, 1)) o.push(d); return o; };
+const dowOf = d => new Date(d + "T00:00:00Z").getUTCDay(), DOW1 = ["S", "M", "T", "W", "T", "F", "S"], DOW3 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const idxRecs = rs => { const m = {}; rs.forEach(r => { m[r.person_id + "|" + r.on_date] = r; }); return m; };
+const tally = rs => { const c = {}; SA_ORDER.forEach(k => { c[k] = rs.filter(r => r.status === k).length; }); c.late = rs.filter(isLate).length; c.tot = rs.length; c.pct = rs.length ? Math.round(rs.reduce((a, r) => a + SA_W[r.status], 0) / rs.length * 100) : null; return c; };
+const saLegend = () => `<div class="sa-legend">${SA_ORDER.map(k => `<span><i class="sa-c sa-${k}">${SA_CODE[k]}</i>${SA_LABEL[k]}</span>`).join("")}<span><i class="sa-c sa-none">·</i>No data</span><span><i class="sa-c sa-present late">P</i>Late</span></div>`;
 
+/* ---------- admin: change a day's status ---------- */
+ACT["sa-edit"] = t => saEdit(t.dataset.pid, t.dataset.date);
+function saEdit(pid, date) {
+  if (S.me.role !== "admin") return; if (date > TODAY) return toast("You cannot change a future date.", "info");
+  const r = (S.data.satt || []).find(x => x.person_id === pid && x.on_date === date), st = r?.status || "present";
+  openModal({ title: "Change attendance", body: `<form id="sae-form" data-form="saedit" novalidate class="stack"><input type="hidden" name="pid" value="${pid}"><input type="hidden" name="date" value="${date}">
+    <p style="margin:0"><b>${esc(staffName(pid))}</b><br><span class="muted">${fmtDate(date)} · ${r ? `now ${esc(SA_LABEL[r.status])}, ${r.source === "manual" ? "changed by hand" : "from biometric"}` : "no record yet"}</span></p>
+    <div class="field"><label for="sae-s">Status</label><select class="input" id="sae-s" name="status">${SA_ORDER.map(k => `<option value="${k}" ${k === st ? "selected" : ""}>${SA_LABEL[k]}</option>`).join("")}${r ? `<option value="none">Remove this record (no data)</option>` : ""}</select></div>
+    <div class="grid g2"><div class="field"><label for="sae-i">In time</label><input class="input" type="time" id="sae-i" name="tin" value="${r?.in_time?.slice(0, 5) || ""}"></div><div class="field"><label for="sae-o">Out time</label><input class="input" type="time" id="sae-o" name="tout" value="${r?.out_time?.slice(0, 5) || ""}"></div></div>
+    <span class="hint">Times are kept for Present, Half day and On duty. A change made here is not overwritten when the biometric report is uploaded again.</span></form>`,
+    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="sae-form" data-busy="Saving…">Save</button>` });
+}
+FORM.saedit = async (v, btn) => {
+  const done = await busyBtn(btn);
+  try {
+    if (v.status === "none") await q(sb.from("staff_attendance").delete().eq("person_id", v.pid).eq("on_date", v.date));
+    else {
+      if (!SA_ORDER.includes(v.status)) throw new Error("Choose a status.");
+      if (v.tin && v.tout && toMin(v.tout) <= toMin(v.tin)) throw new Error("Out time must be after In time.");
+      const timed = ["present", "half", "od"].includes(v.status);
+      await q(sb.from("staff_attendance").upsert({ person_id: v.pid, on_date: v.date, status: v.status, in_time: timed && v.tin ? v.tin : null, out_time: timed && v.tout ? v.tout : null, source: "manual" }, { onConflict: "person_id,on_date" }));
+    }
+    closeModal(); toast("Attendance updated", "ok"); await refresh();
+  } finally { done(); }
+};
+
+/* ---------- views ---------- */
 function saUpload() {
   const B = S.ui.satt, N = 40;
   return `<section class="card stack"><div class="row between"><div><h2 style="margin:0">${icon("upload")} Upload biometric report</h2><span class="muted" style="font-size:.82rem">Export the attendance report from your biometric software as Excel or CSV and upload it here. Works with daily summaries (in/out times) or raw punch logs.</span></div><button class="btn btn-ghost btn-sm" data-act="satt-template">${icon("download", "sm")} Sample sheet</button></div>
   <label class="dropzone" for="sa-file">${icon("upload", "lg")}<b>Choose Excel or CSV file</b><span class="muted">.xlsx, .xls or .csv</span><input type="file" id="sa-file" accept=".xlsx,.xls,.csv" hidden data-change="satt-file"></label>
-  <div class="alert info">${icon("info")}<div><p>Staff are matched by <b>Employee Code</b> = the Employee ID in this app (TCAS-001, or just 1). Columns understood: Employee Code, Date, In Time, Out Time, Punch Time, Status. Uploading the same day again simply updates it.</p></div></div></section>
+  <div class="alert info">${icon("info")}<div><p>Staff are matched by <b>Employee Code</b> = the Employee ID in this app. Columns understood: Employee Code, Date, In Time, Out Time, Punch Time, Status. Uploading the same day again simply updates it, except days you changed by hand.</p></div></div></section>
   ${B ? `<section class="card stack"><div class="row between"><div><h2 style="margin:0">${esc(B.file)}</h2><span class="muted">${B.rows.length} records · ${new Set(B.rows.map(r => r.person_id)).size} staff · ${B.rows.length ? fmtShort(B.rows[0].on_date) + " – " + fmtShort(B.rows[B.rows.length - 1].on_date) : ""}${B.skipped ? ` · ${B.skipped} holiday/week-off rows skipped` : ""}</span></div>
     <div class="row"><button class="btn btn-ghost" data-act="satt-clear">Cancel</button><button class="btn btn-primary" data-act="satt-save" data-busy="Saving…" ${B.rows.length ? "" : "disabled"}>Save ${B.rows.length} records</button></div></div>
     ${B.bad.length ? `<div class="alert warn">${icon("alert")}<div><p><b>${B.bad.length} row${B.bad.length > 1 ? "s" : ""} will be skipped:</b> ${[...new Set(B.bad.map(b => `${esc(b.code)} (${esc(b.why)})`))].slice(0, 8).join(", ")}${new Set(B.bad.map(b => b.code + b.why)).size > 8 ? "…" : ""}</p></div></div>` : ""}
@@ -3136,41 +3174,106 @@ function saUpload() {
     ${B.rows.length > N ? `<p class="muted">Showing the first ${N} of ${B.rows.length} records.</p>` : ""}</section>` : ""}`;
 }
 function saDaily() {
-  const d = S.ui.saDate || TODAY, recs = Object.fromEntries((S.data.satt || []).filter(r => r.on_date === d).map(r => [r.person_id, r])), list = staffScope();
-  const code = id => byId(L.fprofiles, id) ? "" : "", ecode = id => (L.fprofiles.find(p => p.person_id === id)?.employee_id || "");
-  const cnt = k => list.filter(s => recs[s.id]?.status === k).length, none = list.filter(s => !recs[s.id]).length, late = list.filter(s => recs[s.id] && isLate(recs[s.id])).length;
-  return `<div class="grid g4">${stat("Present", cnt("present"), late ? `${late} came late` : "", "check", "ok")}${stat("Half day", cnt("half"), "", "clock", "warn")}${stat("Absent", cnt("absent"), "", "x", "bad")}${stat("On leave", cnt("leave"), "", "calendar")}${stat("No data", none, "not in the report", "info")}</div>
-  ${table(["Code", "Staff", "Department", "In", "Out", "Hours", "Status"], list.map(s => { const r = recs[s.id]; return `<tr><td>${esc(ecode(s.id))}</td><td><b>${esc(s.full_name)}</b></td><td>${esc(deptName(s.department_id))}</td><td>${r ? fmtT(r.in_time) + (isLate(r) ? ` ${badge("Late", "warn")}` : "") : "–"}</td><td>${r ? fmtT(r.out_time) : "–"}</td><td>${r ? hoursOf(r) : "–"}</td><td>${r ? badge(SA_LABEL[r.status], SA_TONE[r.status]) : `<span class="muted">No data</span>`}</td></tr>`; }), "No staff found.")}`;
+  const d = S.ui.saDate || TODAY, adm = S.me.role === "admin", recs = idxRecs((S.data.satt || []).filter(r => r.on_date === d)), list = staffScope(), R = s => recs[s.id + "|" + d];
+  const cnt = k => list.filter(s => R(s)?.status === k).length, none = list.filter(s => !R(s)).length, late = list.filter(s => R(s) && isLate(R(s))).length, away = list.filter(s => ["od", "cl", "pl", "leave"].includes(R(s)?.status)).length;
+  return `<div class="row between" style="flex-wrap:wrap;gap:8px"><span class="muted">${fmtDate(d)}</span><div class="row" style="gap:8px"><button class="btn btn-ghost btn-sm" data-act="sa-report" data-kind="daily" data-d="${d}" data-busy="Preparing…">${icon("download", "sm")} Daily report</button>${adm ? `<button class="btn btn-primary btn-sm" data-act="sa-notify">${icon("send", "sm")} Send messages</button>` : ""}</div></div>
+  <div class="grid g4">${stat("Present", cnt("present"), late ? `${late} came late` : "", "check", "ok")}${stat("Half day", cnt("half"), "", "clock", "warn")}${stat("Absent", cnt("absent"), "", "x", "bad")}${stat("On duty / leave", away, "OD, CL, paid leave", "calendar")}${stat("No data", none, "not in the report", "info")}</div>
+  ${table(["Code", "Staff", "Department", "In", "Out", "Hours", "Status", ...(adm ? [""] : [])], list.map(s => { const r = R(s); return `<tr><td>${esc(ecode(s.id))}</td><td><b>${esc(s.full_name)}</b></td><td>${esc(deptName(s.department_id))}</td><td>${r ? fmtT(r.in_time) + (isLate(r) ? ` ${badge("Late", "warn")}` : "") : "–"}</td><td>${r ? fmtT(r.out_time) : "–"}</td><td>${r ? hoursOf(r) : "–"}</td><td>${r ? badge(SA_LABEL[r.status], SA_TONE[r.status]) : `<span class="muted">No data</span>`}</td>${adm ? `<td class="r"><button class="btn btn-ghost btn-sm" data-act="sa-edit" data-pid="${s.id}" data-date="${d}" aria-label="Change attendance of ${esc(s.full_name)}">${icon("pencil", "sm")} Change</button></td>` : ""}</tr>`; }), "No staff found.")}`;
 }
-function saSummary(list) {
-  const by = {}; (S.data.satt || []).forEach(r => { (by[r.person_id] ||= []).push(r); });
-  return list.map(s => { const rs = by[s.id] || [], c = k => rs.filter(r => r.status === k).length, p = c("present"), h = c("half"), a = c("absent"), l = c("leave"), tot = p + h + a + l, pct = tot ? Math.round(((p + h * .5 + l) / tot) * 100) : null; return { s, p, h, a, l, late: rs.filter(isLate).length, tot, pct }; });
+function saRegister() {
+  const [a, b] = monthRange(monthOf()), days = saDays(a, b), list = staffScope(), m = idxRecs(S.data.satt || []), adm = S.me.role === "admin";
+  const head = `<tr><th class="sa-first">Staff</th>${days.map(d => `<th class="sa-d${dowOf(d) === 0 ? " sun" : ""}"><b>${+d.slice(8)}</b><small>${DOW1[dowOf(d)]}</small></th>`).join("")}${["P", "H", "A", "OD", "CL", "PL", "L", "Late", "%"].map(h => `<th class="sa-t">${h}</th>`).join("")}</tr>`;
+  const rows = list.map(s => { const rs = days.map(d => m[s.id + "|" + d]).filter(Boolean), c = tally(rs);
+    return `<tr><td class="sa-first"><b>${esc(s.full_name)}</b><small>${esc(ecode(s.id))} · ${esc(deptName(s.department_id))}</small></td>${days.map(d => { const r = m[s.id + "|" + d], sun = dowOf(d) === 0 ? " sun" : "", edit = adm && d <= TODAY;
+      const cls = `sa-c ${r ? "sa-" + r.status : "sa-none"}${r && isLate(r) ? " late" : ""}${sun}${edit ? " edit" : ""}`, ttl = `${s.full_name} · ${fmtShort(d)} · ${r ? SA_LABEL[r.status] + (r.in_time ? ", in " + fmtT(r.in_time) : "") : "No data"}`;
+      return `<td class="${cls}" title="${esc(ttl)}"${edit ? ` data-act="sa-edit" data-pid="${s.id}" data-date="${d}" tabindex="0" role="button"` : ""}>${r ? SA_CODE[r.status] : "·"}</td>`; }).join("")}<td class="sa-t">${c.present}</td><td class="sa-t">${c.half}</td><td class="sa-t">${c.absent}</td><td class="sa-t">${c.od}</td><td class="sa-t">${c.cl}</td><td class="sa-t">${c.pl}</td><td class="sa-t">${c.leave}</td><td class="sa-t">${c.late}</td><td class="sa-t"><b>${c.pct == null ? "–" : c.pct + "%"}</b></td></tr>`; });
+  return `<div class="row between" style="flex-wrap:wrap;gap:8px">${saLegend()}<button class="btn btn-ghost btn-sm" data-act="sa-report" data-kind="monthly" data-m="${monthOf()}" data-busy="Preparing…">${icon("download", "sm")} Monthly report</button></div>
+  ${adm ? `<span class="hint">Tap any day to change it to Present, Absent, On duty, CL, Paid leave and so on.</span>` : ""}
+  ${list.length ? `<div class="sa-wrap"><table class="sa-reg"><thead>${head}</thead><tbody>${rows.join("")}</tbody></table></div>` : empty("No staff found.", "search")}`;
 }
-function saMonthly() {
-  const rows = saSummary(staffScope());
-  return `<div class="row" style="justify-content:flex-end"><button class="btn btn-ghost btn-sm" data-act="satt-export">${icon("download", "sm")} Download Excel</button></div>
-  ${table(["Code", "Staff", "Department", ">Present", ">Half", ">Absent", ">Leave", ">Late", "Attendance"], rows.map(x => `<tr><td>${esc(L.fprofiles.find(p => p.person_id === x.s.id)?.employee_id || "")}</td><td><b>${esc(x.s.full_name)}</b></td><td>${esc(deptName(x.s.department_id))}</td><td class="r">${x.p}</td><td class="r">${x.h}</td><td class="r">${x.a}</td><td class="r">${x.l}</td><td class="r">${x.late}</td><td style="min-width:120px">${x.pct == null ? `<span class="muted">No data</span>` : `${bar(x.pct)}<small>${x.pct}%</small>`}</td></tr>`), "No staff found.")}`;
+
+/* ---------- reports (Excel) ---------- */
+const saRange = (a, b) => fetchAll(() => sb.from("staff_attendance").select("person_id,on_date,in_time,out_time,status").gte("on_date", a).lte("on_date", b).order("on_date"));
+function saReports() {
+  const d = S.ui.saRepDate || TODAY, w = S.ui.saRepWeek || TODAY, mo = S.ui.saRepMonth || TODAY.slice(0, 7), ws = weekStart(w), we = addDays(ws, 6);
+  return `<div class="row filter-row" style="align-items:flex-end;flex-wrap:wrap">${S.me.role === "admin" ? deptSelect("dept_satt") : `<span class="muted">${esc(deptName(S.me.department_id))} staff</span>`}</div>
+  <div class="grid g3">
+    <div class="card stack sa-rep"><h3>${icon("calendar")} Daily report</h3><p class="muted">One day: in and out time, hours, late and status of every staff.</p><div class="field"><label for="sr-d">Date</label><input class="input" type="date" id="sr-d" value="${d}" max="${TODAY}" data-ui="saRepDate"></div><button class="btn btn-primary" data-act="sa-report" data-kind="daily" data-d="${d}" data-busy="Preparing…">${icon("download", "sm")} Generate daily report</button></div>
+    <div class="card stack sa-rep"><h3>${icon("calendar")} Weekly report</h3><p class="muted">Monday to Sunday, day by day: <b>${fmtShort(ws)} – ${fmtShort(we)}</b>.</p><div class="field"><label for="sr-w">Any date in the week</label><input class="input" type="date" id="sr-w" value="${w}" max="${TODAY}" data-ui="saRepWeek"></div><button class="btn btn-primary" data-act="sa-report" data-kind="weekly" data-d="${w}" data-busy="Preparing…">${icon("download", "sm")} Generate weekly report</button></div>
+    <div class="card stack sa-rep"><h3>${icon("calendar")} Monthly report</h3><p class="muted">Whole month, day by day, with totals and attendance %.</p><div class="field"><label for="sr-m">Month</label><input class="input" type="month" id="sr-m" value="${mo}" max="${TODAY.slice(0, 7)}" data-ui="saRepMonth"></div><button class="btn btn-primary" data-act="sa-report" data-kind="monthly" data-m="${mo}" data-busy="Preparing…">${icon("download", "sm")} Generate monthly report</button></div>
+  </div>
+  <p class="hint">Reports open in Excel. Codes: P present, H half day, A absent, OD on duty, CL casual leave, PL paid leave, L leave, * came late.</p>`;
 }
-ACT["satt-export"] = () => saveXlsx(`staff-attendance-${monthOf()}.xlsx`, [["Staff", "Department", "Present", "Half day", "Absent", "Leave", "Late", "Attendance %"], ...saSummary(staffScope()).map(x => [x.s.full_name, deptName(x.s.department_id), x.p, x.h, x.a, x.l, x.late, x.pct ?? ""])], "Attendance");
-const saFilters = (daily) => `<div class="row filter-row" style="align-items:flex-end;flex-wrap:wrap">
+ACT["sa-report"] = async t => {
+  const kind = t.dataset.kind, done = await busyBtn(t);
+  try {
+    const list = staffScope(); let a, b;
+    if (kind === "daily") a = b = t.dataset.d || S.ui.saRepDate || TODAY; else if (kind === "weekly") { a = weekStart(t.dataset.d || TODAY); b = addDays(a, 6); } else [a, b] = monthRange(t.dataset.m || monthOf());
+    const recs = await saRange(a, b); if (!recs.length) return toast("No attendance has been recorded for that period.", "info");
+    const m = idxRecs(recs), nm = d => dowOf(d), aoa = [];
+    if (kind === "daily") {
+      aoa.push(["Code", "Staff", "Department", "In", "Out", "Hours", "Status", "Late"]);
+      list.forEach(s => { const r = m[s.id + "|" + a]; aoa.push([ecode(s.id), s.full_name, deptName(s.department_id), r ? fmtT(r.in_time) : "", r ? fmtT(r.out_time) : "", r && r.in_time && r.out_time ? hoursOf(r) : "", r ? SA_LABEL[r.status] : "No data", r && isLate(r) ? "Late" : ""]); });
+    } else {
+      const days = saDays(a, b);
+      aoa.push(["Code", "Staff", "Department", ...days.map(d => `${+d.slice(8)} ${DOW3[nm(d)]}`), "Present", "Half day", "Absent", "On duty", "Casual leave", "Paid leave", "Leave", "Late", "Attendance %"]);
+      list.forEach(s => { const rs = days.map(d => m[s.id + "|" + d]).filter(Boolean), c = tally(rs);
+        aoa.push([ecode(s.id), s.full_name, deptName(s.department_id), ...days.map(d => { const r = m[s.id + "|" + d]; return r ? SA_CODE[r.status] + (isLate(r) ? "*" : "") : ""; }), c.present, c.half, c.absent, c.od, c.cl, c.pl, c.leave, c.late, c.pct ?? ""]); });
+    }
+    saveXlsx(`staff-attendance-${kind}-${a}${kind === "daily" ? "" : "_to_" + b}.xlsx`, aoa, kind[0].toUpperCase() + kind.slice(1));
+    toast(`${kind[0].toUpperCase() + kind.slice(1)} report downloaded`, "ok");
+  } catch (er) { toast(errMsg(er), "bad"); } finally { done(); }
+};
+
+/* ---------- admin: message staff (push / WhatsApp / SMS) ---------- */
+ACT["sa-notify"] = () => {
+  const d = S.ui.saDate || TODAY, rs = (S.data.satt || []).filter(r => r.on_date === d); if (!rs.length) return toast("There is no attendance for this date yet.", "info");
+  const n = { absent: rs.filter(r => r.status === "absent").length, late: rs.filter(isLate).length, present: rs.filter(r => r.status === "present" && !isLate(r)).length };
+  const ck = (name, on, title, sub) => `<label class="san-o"><input type="checkbox" name="${name}" ${on ? "checked" : ""}><span><b>${title}</b><small>${sub}</small></span></label>`;
+  openModal({ title: "Message staff about attendance", body: `<form id="san-form" data-form="sanotify" novalidate class="stack"><input type="hidden" name="date" value="${d}">
+    <p style="margin:0" class="muted">Every person gets their own message for <b>${fmtDate(d)}</b>.</p>
+    <div class="stack san-grp"><b>Who</b>${ck("k_absent", true, "Absent", n.absent + " staff")}${ck("k_late", true, "Late", n.late + " staff · came after " + fmtT(hhmm(lateMin())))}${ck("k_present", false, "Present", n.present + " staff · on time")}</div>
+    <div class="stack san-grp"><b>How</b>${ck("c_push", true, "App notification", "to staff who turned notifications on")}${ck("c_whatsapp", true, "WhatsApp", "needs the staff phone number")}${ck("c_sms", false, "SMS", "needs the staff phone number")}</div>
+    <div class="alert info">${icon("info")}<div><p>WhatsApp and SMS go only to staff with a phone number saved, and start working once the college's WhatsApp / SMS account is connected.</p></div></div></form>`,
+    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="san-form" data-busy="Sending…">${icon("send", "sm")} Send now</button>` });
+};
+FORM.sanotify = async (v, btn) => {
+  const kinds = ["absent", "late", "present"].filter(k => v["k_" + k]), channels = ["push", "whatsapp", "sms"].filter(c => v["c_" + c]);
+  if (!kinds.length) throw new Error("Tick at least one of Absent, Late or Present."); if (!channels.length) throw new Error("Choose how to send: app notification, WhatsApp or SMS.");
+  const done = await busyBtn(btn);
+  try {
+    const { data, error } = await sb.functions.invoke("send-alert", { body: { action: "attendance", date: v.date, kinds, channels, late_after: hhmm(lateMin()) } });
+    let msg = data?.error; if (error && !msg) { try { msg = (await error.context.json()).error; } catch {} msg = msg || error.message; } if (msg) throw new Error(msg);
+    const lab = { push: "App notification", whatsapp: "WhatsApp", sms: "SMS" };
+    openModal({ title: "Messages sent", body: `<div class="stack"><p style="margin:0"><b>${data.recipients}</b> staff were messaged for ${fmtDate(data.date)} (${data.absent} absent, ${data.late} late, ${data.present} present).</p>${channels.map(c => `<p style="margin:0">${lab[c]}: ${esc(RES_TXT(c, data[c]))}</p>`).join("")}</div>`, foot: `<button class="btn btn-primary" data-act="close-modal">Done</button>` });
+    toast("Messages sent", "ok");
+  } finally { done(); }
+};
+
+/* ---------- page ---------- */
+const saFilters = daily => `<div class="row filter-row" style="align-items:flex-end;flex-wrap:wrap">
   ${daily ? `<div class="field" style="max-width:190px"><label for="sa-d">Date</label><input class="input" type="date" id="sa-d" value="${S.ui.saDate || TODAY}" max="${TODAY}" data-ui="saDate" data-sadate="1"></div>` : `<div class="field" style="max-width:190px"><label for="sa-m">Month</label><input class="input" type="month" id="sa-m" value="${monthOf()}" max="${TODAY.slice(0, 7)}" data-ui="saMonth" data-reload="1"></div>`}
   ${S.me.role === "admin" ? deptSelect("dept_satt") : ""}</div>`;
 document.addEventListener("change", e => { if (e.target.dataset?.sadate) { const m = (e.target.value || "").slice(0, 7); if (m && m !== monthOf()) { S.ui.saMonth = m; refresh(); } } });
 LOAD.admin.staffatt = () => { S.ui.saMonth = S.ui.saMonth || TODAY.slice(0, 7); return need(["satt"]); };
 LOAD.hod.staffatt = LOAD.admin.staffatt;
-const saView = () => { const tab = S.ui.saTab || "daily", adm = S.me.role === "admin", items = [["daily", "Daily"], ["monthly", "Monthly summary"], ...(adm ? [["upload", "Upload from biometric"]] : [])];
-  return `${pageHead("Staff Attendance", adm ? "Daily and monthly attendance of staff, taken from the biometric machine." : `Attendance of ${esc(deptName(S.me.department_id))} staff, taken from the biometric machine.`)}
-  <section class="card stack">${tabs("saTab", items, tab)}${tab === "upload" && adm ? saUpload() : `${saFilters(tab === "daily")}${tab === "daily" ? saDaily() : saMonthly()}`}</section>`; };
+const saView = () => { const adm = S.me.role === "admin", tab = S.ui.saTab || "daily", items = [["daily", "Daily"], ["monthly", "Monthly register"], ["reports", "Reports"], ...(adm ? [["upload", "Upload from biometric"]] : [])];
+  return `${pageHead("Staff Attendance", adm ? "Day-wise attendance of staff from the biometric machine. You can change any day by hand." : `Attendance of ${esc(deptName(S.me.department_id))} staff, taken from the biometric machine.`)}
+  <section class="card stack">${tabs("saTab", items, tab)}${tab === "upload" && adm ? saUpload() : tab === "reports" ? saReports() : `${saFilters(tab === "daily")}${tab === "daily" ? saDaily() : saRegister()}`}</section>`; };
 VIEWS.admin.staffatt = saView; VIEWS.hod.staffatt = saView;
 
-/* ---------- Staff: my own attendance ---------- */
-FETCH.myatt = () => { const [a, b] = monthRange(monthOf()); return q(sb.from("staff_attendance").select("on_date,in_time,out_time,status").eq("person_id", S.me.id).gte("on_date", a).lte("on_date", b).order("on_date", { ascending: false })); };
+/* ---------- Staff: my own attendance (calendar) ---------- */
+FETCH.myatt = () => { const [a, b] = monthRange(monthOf()); return q(sb.from("staff_attendance").select("on_date,in_time,out_time,status").eq("person_id", S.me.id).gte("on_date", a).lte("on_date", b).order("on_date")); };
 LOAD.faculty.myatt = () => { S.ui.saMonth = S.ui.saMonth || TODAY.slice(0, 7); return need(["myatt"]); }; LOAD.hod.myatt = LOAD.faculty.myatt;
-const myAtt = () => { const rs = S.data.myatt || [], c = k => rs.filter(r => r.status === k).length, tot = rs.length, pct = tot ? Math.round(((c("present") + c("half") * .5 + c("leave")) / tot) * 100) : null;
-  return `${pageHead("My Attendance", "Your attendance from the biometric machine.")}
+const myAtt = () => {
+  const rs = S.data.myatt || [], c = tally(rs), m = Object.fromEntries(rs.map(r => [r.on_date, r])), [a, b] = monthRange(monthOf()), lead = (dowOf(a) + 6) % 7, days = saDays(a, b);
+  const cells = [...Array(lead).fill(`<div class="sacal-x"></div>`), ...days.map(d => { const r = m[d]; return `<div class="sacal-d ${r ? "sa-" + r.status : "sa-none"}${r && isLate(r) ? " late" : ""}${d === TODAY ? " today" : ""}${dowOf(d) === 0 ? " sun" : ""}"><b>${+d.slice(8)}</b>${r ? `<span>${SA_CODE[r.status]}</span><small>${r.in_time ? fmtT(r.in_time) : SA_LABEL[r.status]}</small>` : `<small>${d > TODAY ? "" : "–"}</small>`}</div>`; })];
+  return `${pageHead("My Attendance", "Your attendance, day by day, from the biometric machine.")}
   <section class="card stack"><div class="row filter-row" style="align-items:flex-end"><div class="field" style="max-width:190px"><label for="sa-m">Month</label><input class="input" type="month" id="sa-m" value="${monthOf()}" max="${TODAY.slice(0, 7)}" data-ui="saMonth" data-reload="1"></div></div>
-  <div class="grid g4">${stat("Present", c("present"), "", "check", "ok")}${stat("Half day", c("half"), "", "clock", "warn")}${stat("Absent", c("absent"), "", "x", "bad")}${stat("Late", rs.filter(isLate).length, `after ${fmtT(hhmm(lateMin()))}`, "alert")}${stat("Attendance", pct == null ? "–" : pct + "%", "", "chart")}</div>
-  ${table(["Date", "In", "Out", "Hours", "Status"], rs.map(r => `<tr><td>${fmtDate(r.on_date)}</td><td>${fmtT(r.in_time)}${isLate(r) ? ` ${badge("Late", "warn")}` : ""}</td><td>${fmtT(r.out_time)}</td><td>${hoursOf(r)}</td><td>${badge(SA_LABEL[r.status], SA_TONE[r.status])}</td></tr>`), "No attendance has been recorded for this month yet.")}</section>`; };
+  <div class="grid g4">${stat("Present", c.present, c.od ? `${c.od} on duty` : "", "check", "ok")}${stat("Half day", c.half, "", "clock", "warn")}${stat("Absent", c.absent, "", "x", "bad")}${stat("Leave", c.cl + c.pl + c.leave, `CL ${c.cl} · PL ${c.pl}${c.leave ? " · other " + c.leave : ""}`, "calendar")}${stat("Late", c.late, `after ${fmtT(hhmm(lateMin()))}`, "alert")}${stat("Attendance", c.pct == null ? "–" : c.pct + "%", "", "chart")}</div>
+  ${saLegend()}
+  <div class="sacal"><div class="sacal-h">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(x => `<span>${x}</span>`).join("")}</div><div class="sacal-g">${cells.join("")}</div></div></section>`;
+};
 VIEWS.faculty.myatt = myAtt; VIEWS.hod.myatt = myAtt;
 const grpPush = (role, names, item) => { const g = NAV[role].find(x => names.test(x[0])) || NAV[role][0]; g[1].push(item); };
 grpPush("admin", /people/i, ["staffatt", "Staff Attendance", "clock"]); grpPush("hod", /department/i, ["staffatt", "Staff Attendance", "clock"]);
