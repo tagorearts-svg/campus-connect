@@ -1261,7 +1261,8 @@ function showCreds(name, email, pw, res) {
 const deptOpts = () => L.departments.map(d => [d.id, `${d.name} (${d.code})`]);
 const courseOpts = () => L.courses.map(c => [c.id, `${c.name} (${c.code})`]);
 const secOpts = () => L.sections.map(s => [s.id, sectionLabel(s)]);
-const teacherOpts = () => L.staff.filter(p => ["faculty", "hod"].includes(p.role) && p.is_active).map(p => [p.id, `${p.full_name}${p.department_id ? " · " + (byId(L.departments, p.department_id)?.code || "") : ""}`]);
+const NON_TEACH = ["HK", "SEC", "ELEC", "ATT", "ACC", "ASST", "MGR"]; // non-teaching departments: never offered as a teacher
+const teacherOpts = () => L.staff.filter(p => ["faculty", "hod"].includes(p.role) && p.is_active && !NON_TEACH.includes(byId(L.departments, p.department_id)?.code)).map(p => [p.id, `${p.full_name}${p.department_id ? " · " + (byId(L.departments, p.department_id)?.code || "") : ""}`]);
 const searchBox = ph => `<div class="field" style="flex:1;max-width:300px;min-width:180px"><input class="input" id="crud-search" placeholder="${esc(ph)}" value="${esc(S.ui.crudQ || "")}" aria-label="${esc(ph)}"></div>`;
 const actBtns = (kind, id) => `<div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn btn-ghost btn-sm" data-act="crud-edit" data-kind="${kind}" data-id="${id}" aria-label="Edit">${icon("pencil", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="crud-del" data-kind="${kind}" data-id="${id}" aria-label="Delete">${icon("trash", "sm")}</button></div>`;
 
@@ -1787,7 +1788,7 @@ async function setPasswords(items, onProgress) {
 }
 function confetti() {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const box = document.createElement("div"); box.className = "confetti"; const colors = ["#38BDF8", "#0B2545", "#22C55E", "#FACC15", "#F472B6", "#A78BFA"];
+  const box = document.createElement("div"); box.className = "confetti"; const colors = ["#8ED3F0", "#0B2545", "#F7E24B", "#FACC15", "#F472B6", "#A78BFA"];
   for (let i = 0; i < 70; i++) { const p = document.createElement("i"); p.style.left = Math.random() * 100 + "%"; p.style.background = colors[i % colors.length]; p.style.animationDelay = Math.random() * 0.35 + "s"; p.style.animationDuration = 1.6 + Math.random() * 1.4 + "s"; p.style.setProperty("--dx", (Math.random() * 200 - 100) + "px"); p.style.transform = `rotate(${Math.random() * 360}deg)`; box.appendChild(p); }
   document.body.appendChild(box); setTimeout(() => box.remove(), 3500);
 }
@@ -2746,7 +2747,7 @@ const DEPT_OF = {
 const deptSelect = (key, label = "All departments") => `<div class="field f-dept"><select class="input" data-ui="${key}" aria-label="Filter by department"><option value="">${label}</option>${[...L.departments].sort((a, b) => a.name.localeCompare(b.name)).map(d => `<option value="${d.id}" ${S.ui[key] === d.id ? "selected" : ""}>${esc(d.name.replace(/^Department of /, ""))} (${esc(d.code)})</option>`).join("")}</select></div>`;
 const inDept = (d, dv) => !dv || (Array.isArray(d) ? d.includes(dv) : d === dv);
 crudPage = function (kind, title, sub, heads, rowFn, searchText, emptyMsg, extra = "") {
-  const df = DEPT_OF[kind], key = "dept_" + kind, dv = S.ui[key] || "";
+  const df = S.me.role === "admin" ? DEPT_OF[kind] : null, key = "dept_" + kind, dv = S.ui[key] || "";
   const qq = (S.ui.crudQ || "").toLowerCase(), all = CRUD[kind].rows();
   const list = all.filter(r => !qq || searchText(r).toLowerCase().includes(qq)).filter(r => !df || inDept(df(r), dv));
   const ph = kind === "allocations" ? "Search faculty name, class or subject" : kind === "subjects" ? "Search subject code or name" : kind === "sections" ? "Search class" : "Search";
@@ -2771,8 +2772,8 @@ crudPage = function (kind, title, sub, heads, rowFn, searchText, emptyMsg, extra
 
 /* Allocation form: pick a department first to narrow classes and subjects */
 { const c = CRUD.allocations, f0 = c.fields;
-  c.fields = r => { const d0 = r.section_id ? deptOfSection(r.section_id) : (S.ui.dept_allocations || "");
-    return `<div class="field full" data-f="_dept"><label for="f-_dept">Department</label><select class="input" id="f-_dept" data-alloc-dept="1"><option value="">All departments</option>${L.departments.map(d => `<option value="${d.id}" ${d.id === d0 ? "selected" : ""}>${esc(d.name)} (${esc(d.code)})</option>`).join("")}</select><span class="hint">Shows only that department's classes and subjects. Faculty from the department are listed first.</span></div>` + f0(r); };
+  c.fields = r => { const hodLock = S.me.role === "hod", d0 = hodLock ? S.me.department_id : r.section_id ? deptOfSection(r.section_id) : (S.ui.dept_allocations || "");
+    return `<div class="field full" data-f="_dept"><label for="f-_dept">Department</label><select class="input" id="f-_dept" data-alloc-dept="1" ${hodLock ? "disabled" : ""}><option value="">All departments</option>${L.departments.map(d => `<option value="${d.id}" ${d.id === d0 ? "selected" : ""}>${esc(d.name)} (${esc(d.code)})</option>`).join("")}</select><span class="hint">Shows only that department's classes and subjects. Faculty from the department are listed first.</span></div>` + f0(r); };
   const fill = (sel, opts, groups) => { if (!sel) return; const cur = sel.value; sel.innerHTML = `<option value="">Select…</option>` + (groups ? groups.filter(g => g[1].length).map(([lab, os]) => `<optgroup label="${esc(lab)}">${os.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("")}</optgroup>`).join("") : opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("")); if ([...sel.options].some(o => o.value === cur)) sel.value = cur; };
   const apply = () => { const ds = document.getElementById("f-_dept"); if (!ds) return; const dv = ds.value;
     fill(document.getElementById("f-section_id"), L.sections.filter(s => !dv || deptOfSection(s) === dv).map(s => [s.id, sectionLabel(s)]));
@@ -2917,6 +2918,332 @@ for (const role of ["hod", "admin"]) {
     if (!w.length) return h; const bar = `<a class="alert warn sl-alert" href="#staffleave">${icon("file")}<div><p><b>${w.length} staff leave request${w.length > 1 ? "s" : ""}</b> waiting for your ${role === "hod" ? "approval" : "final approval"}.</p></div><span class="btn btn-sm btn-primary">Review</span></a>`;
     const i = h.indexOf("</section>"); return i < 0 ? bar + h : h.slice(0, i + 10) + bar + h.slice(i + 10); };
 }
+
+/* ================= Period timings, HOD subjects/allocation, staff timetable editing, app links ================= */
+
+/* ---------- Period timings (admin sets them; everyone sees them) ---------- */
+const to12 = t => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")}`; };
+const toMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+const DEFAULT_TIMES = [["09:00", "09:50"], ["09:50", "10:40"], ["10:55", "11:45"], ["11:45", "12:35"], ["13:30", "14:20"], ["14:20", "15:10"]];
+const periodTimes = () => Array.isArray(S.settings?.period_times) && S.settings.period_times.length === 6 ? S.settings.period_times : DEFAULT_TIMES;
+function applyPeriods() { periodTimes().forEach(([a, b], i) => { PERIODS[i] = [ROMAN[i + 1], to12(a), to12(b)]; PERIOD_MIN[i] = [toMin(a), toMin(b)]; }); }
+{ const _ll = loadLookups; loadLookups = async () => { await _ll(); applyPeriods(); }; }
+const periodCard = () => `<section class="card pt-card"><div class="row between"><div><h2 style="margin:0">${icon("clock")} Period timings</h2><span class="muted" style="font-size:.82rem">Shown on every timetable and used to highlight the current period.</span></div>${S.me.role === "admin" ? `<button class="btn btn-primary btn-sm" data-act="pt-edit">${icon("pencil", "sm")} Edit timings</button>` : ""}</div>
+  <div class="pt-row">${PERIODS.map(([r, a, b], i) => `<div class="pt-chip" style="--i:${i}"><b>Period ${r}</b><span>${a} – ${b}</span></div>`).join("")}</div></section>`;
+ACT["pt-edit"] = () => {
+  const t = periodTimes();
+  openModal({ title: "Edit period timings", wide: true, body: `<form id="pt-form" data-form="periods" novalidate class="stack"><div class="pt-grid"><span></span><b>Starts</b><b>Ends</b>
+    ${t.map(([a, b], i) => `<b>Period ${ROMAN[i + 1]}</b><input class="input" type="time" name="s${i}" value="${a}" required><input class="input" type="time" name="e${i}" value="${b}" required>`).join("")}</div>
+    <span class="hint">Leave a gap between periods for the break and lunch. Times are in 24-hour format here and shown as 9:00, 1:30 etc. in the app.</span></form>`,
+    foot: `<button class="btn btn-ghost" data-act="pt-reset" style="margin-right:auto">Use default timings</button><button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="pt-form" data-busy="Saving…">Save timings</button>` });
+};
+ACT["pt-reset"] = () => DEFAULT_TIMES.forEach(([a, b], i) => { const f = document.getElementById("pt-form"); f[`s${i}`].value = a; f[`e${i}`].value = b; });
+FORM.periods = async (v, btn) => {
+  const t = [0, 1, 2, 3, 4, 5].map(i => [v["s" + i], v["e" + i]]);
+  t.forEach(([a, b], i) => { if (!a || !b) throw new Error(`Enter both times for Period ${ROMAN[i + 1]}.`); if (toMin(b) <= toMin(a)) throw new Error(`Period ${ROMAN[i + 1]} must end after it starts.`); if (i && toMin(a) < toMin(t[i - 1][1])) throw new Error(`Period ${ROMAN[i + 1]} starts before Period ${ROMAN[i]} ends.`); });
+  const done = await busyBtn(btn);
+  try { S.settings = await q(sb.from("settings").update({ period_times: t }).eq("id", S.settings.id).select().single()); } finally { done(); }
+  applyPeriods(); closeModal(); toast("Period timings saved"); rerender();
+};
+
+/* ---------- HOD: subjects and teaching allocation for their department ---------- */
+const myDeptCourse = id => byId(L.courses, id)?.department_id === S.me.department_id;
+{ const cs = CRUD.subjects, r0 = cs.rows, f0 = cs.fields, k0 = cs.check;
+  cs.rows = () => S.me.role === "hod" ? r0().filter(s => myDeptCourse(s.course_id)) : r0();
+  cs.fields = r => { let h = f0(r); if (S.me.role === "hod") L.courses.filter(c => c.department_id !== S.me.department_id).forEach(c => { h = h.replace(new RegExp(`<option value="${c.id}"[^>]*>[^<]*</option>`), ""); }); return h; };
+  cs.check = v => { if (k0) k0(v); if (S.me.role === "hod" && !myDeptCourse(v.course_id)) throw new Error("You can add subjects only for your department's courses."); }; }
+{ const ca = CRUD.allocations, r0 = ca.rows, k0 = ca.check;
+  ca.rows = () => S.me.role === "hod" ? r0().filter(a => deptOfSection(a.section_id) === S.me.department_id) : r0();
+  ca.check = v => { if (k0) k0(v); if (S.me.role === "hod" && deptOfSection(v.section_id) !== S.me.department_id) throw new Error("You can allocate subjects only for your department's classes."); }; }
+const hodNote = what => `<div class="alert info">${icon("info")}<div><p>${what} for <b>${esc(deptName(S.me.department_id))}</b>. ${S.me.department_id ? "" : "You are not linked to a department yet — ask the administrator."}</p></div></div>`;
+LOAD.hod.subjects = async () => {}; LOAD.hod.allocations = async () => {};
+VIEWS.hod.subjects = () => S.me.department_id ? VIEWS.admin.subjects().replace(/<section class="card stack">/, m => hodNote("Subjects of your department's courses") + m) : hodNote("Subjects");
+VIEWS.hod.allocations = () => S.me.department_id ? VIEWS.admin.allocations().replace(/<section class="card stack">/, m => hodNote("Teaching allocation for your department's classes") + m) : hodNote("Teaching allocation");
+
+/* ---------- Timetable editing: admin (all), HOD (department), faculty (classes they advise / their own periods) ---------- */
+const ttSections = () => S.me.role === "admin" ? L.sections : S.me.role === "hod" ? L.sections.filter(s => deptOfSection(s) === S.me.department_id)
+  : L.sections.filter(s => s.advisor_id === S.me.id || L.allocations.some(a => a.section_id === s.id && a.faculty_id === S.me.id));
+const ttAdvisorOrUp = sec => S.me.role === "admin" || (S.me.role === "hod" && deptOfSection(sec) === S.me.department_id) || byId(L.sections, sec)?.advisor_id === S.me.id;
+const ttCanCell = (sec, r) => ttAdvisorOrUp(sec) || !r || byId(L.allocations, r.class_subject_id)?.faculty_id === S.me.id;
+function ttEditor() {
+  const secs = ttSections(), head = S.me.role === "admin" ? "Day Order I–VI × Periods I–VI. Click a cell to set the subject." : S.me.role === "hod" ? `Timetables of ${esc(deptName(S.me.department_id))}. Click a cell to change it.` : "Classes you advise (all periods) and classes where you teach (your own periods). Click a cell to change it.";
+  if (!secs.length) return `${pageHead("Edit timetable", "")}${periodCard()}<section class="card">${empty(S.me.role === "faculty" ? "You are not a class advisor and have no subjects allocated yet." : "Create classes and teaching allocations first.", "grid")}</section>`;
+  const dv = S.me.role === "admin" ? (S.ui.dept_tt || "") : "", list = secs.filter(s => !dv || deptOfSection(s) === dv);
+  const sec = list.some(s => s.id === S.ui.tSec) ? S.ui.tSec : (list[0] || secs[0]).id, rows = (S.data.allTT || []).filter(r => r.section_id === sec), allocs = L.allocations.filter(a => a.section_id === sec);
+  const mineOnly = !ttAdvisorOrUp(sec);
+  return `${pageHead(S.me.role === "admin" ? "Timetables" : "Edit timetable", head)}${periodCard()}
+  <section class="card stack"><div class="row filter-row">${S.me.role === "admin" ? deptSelect("dept_tt") : ""}<div class="field" style="max-width:360px;flex:1 1 240px"><select class="input" id="t-sec" data-ui="tSec" aria-label="Class">${list.map(s => `<option value="${s.id}" ${s.id === sec ? "selected" : ""}>${esc(sectionLabel(s))}${s.advisor_id === S.me.id ? " · you advise" : ""}</option>`).join("")}</select></div></div>
+  ${mineOnly ? `<div class="alert info">${icon("info")}<div><p>You can fill free periods and change your own periods in this class. The class advisor or HOD manages the rest.</p></div></div>` : ""}
+  ${!allocs.length ? `<div class="alert warn">${icon("alert")}<div><p>No subjects are allocated to this class yet. Add them under Teaching Allocation.</p></div></div>` : ""}
+  ${ttGrid(rows, (n, p) => { const r = rows.find(x => x.day_order === n && x.period === p + 1), cs = r && byId(L.allocations, r.class_subject_id), can = allocs.length && ttCanCell(sec, r);
+    return `<button class="tt-cell ${cs ? "" : "free"} ${can ? "" : "locked"}" style="width:100%;text-align:left;cursor:${can ? "pointer" : "default"}" data-act="tt-cell" data-sec="${sec}" data-d="${n}" data-p="${p + 1}" ${can ? "" : "disabled"}>${cs ? `<b>${esc(subjectOf(cs)?.name || "")}</b><span>${esc(staffName(cs.faculty_id))}</span>${r.room ? `<span>${esc(r.room)}</span>` : ""}` : can ? "+ Add" : "Free"}</button>`; })}</section>`;
+}
+VIEWS.admin.timetables = ttEditor;
+LOAD.hod.timetables = () => need(["allTT"]); VIEWS.hod.timetables = ttEditor;
+LOAD.faculty.timetables = () => need(["allTT"]); VIEWS.faculty.timetables = ttEditor;
+{ const o = ACT["tt-cell"]; ACT["tt-cell"] = t => { o(t); if (S.me.role !== "faculty" || ttAdvisorOrUp(t.dataset.sec)) return;
+    const sel = document.querySelector('#tt-form select[name="cs"]'); if (!sel) return; [...sel.options].forEach(op => { if (op.value && byId(L.allocations, op.value)?.faculty_id !== S.me.id) op.remove(); }); }; }
+
+NAV.hod[0][1].push(["subjects", "Subjects", "book"], ["allocations", "Teaching Allocation", "pencil"], ["timetables", "Edit Timetable", "grid"]);
+NAV.faculty[0][1].push(["timetables", "Edit Timetable", "grid"]);
+{ const v0 = VIEWS.faculty.timetable, v1 = VIEWS.hod.timetable;
+  const add = h => h.replace(/(<section class="card)/, m => periodCard() + m);
+  if (v0) VIEWS.faculty.timetable = () => add(v0()); if (v1) VIEWS.hod.timetable = () => add(v1());
+  const v2 = VIEWS.student.timetable; if (v2) VIEWS.student.timetable = () => add(v2()); }
+
+/* ---------- Square app links: Webmail, UMIS, College Website, cPanel (admin) ---------- */
+Object.assign(LINKS, {
+  umis: { url: "https://umis.tn.gov.in/", title: "UMIS", sub: "TN Govt. student portal", cls: "ql-umis",
+    svg: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 9 4 18l20 9 20-9z" fill="#fff"/><path d="M12 22v8c0 3 5.4 6 12 6s12-3 12-6v-8l-12 5.4z" fill="#fff" opacity=".9"/><path d="M40 19v10" stroke="#FDE68A" stroke-width="2.6" stroke-linecap="round"/><circle cx="40" cy="31" r="2.6" fill="#FDE68A"/></svg>` },
+  web: { url: "https://tcas.net.in/", title: "College Website", sub: "tcas.net.in", cls: "ql-web", img: true },
+});
+LINKS.webmail.title = "Webmail"; LINKS.cpanel.title = "cPanel";
+quickLinks = function () {
+  const keys = ["webmail", "umis", "web", ...(S.me.role === "admin" ? ["cpanel"] : [])];
+  return `<section class="ql-apps" aria-label="Quick links">${keys.map((k, i) => { const l = LINKS[k];
+    return `<a class="qa ${l.cls}" href="${l.url}" target="_blank" rel="noopener noreferrer" style="--i:${i}" title="${esc(l.sub)}">
+      <span class="qa-ic">${l.img ? `<img src="${LOGO}" alt="">` : l.svg}</span><b>${esc(l.title)}</b>${k === "cpanel" ? `<span class="qa-tag">Admin</span>` : ""}</a>`; }).join("")}</section>`;
+};
+
+/* ================= One sign-in per account: a new sign-in signs the older device out ================= */
+const SESS = { fresh: false, ch: null, timer: null, kicking: false };
+const jwtSid = () => { try { return JSON.parse(atob((S.session?.access_token || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).session_id || null; } catch { return null; } };
+{ const o = FORM.signin; FORM.signin = async (v, btn) => { SESS.fresh = true; try { await o(v, btn); } finally { setTimeout(() => { SESS.fresh = false; }, 15000); } }; }
+function sessUnwatch() { if (SESS.timer) clearInterval(SESS.timer); SESS.timer = null; if (SESS.ch) { try { sb.removeChannel(SESS.ch); } catch {} } SESS.ch = null; }
+async function sessKicked() {
+  if (SESS.kicking || !S.me) return; SESS.kicking = true; sessUnwatch();
+  try { await signOutNow(); } finally { SESS.kicking = false; }
+  S.ui = { loginError: "You were signed out because your account was just signed in on another device. Only one sign-in is allowed at a time." }; render();
+}
+async function sessCheck() {
+  if (!S.me || SESS.kicking) return; const sid = jwtSid(); if (!sid) return;
+  try { const row = await q(sb.from("active_sessions").select("session_id").eq("person_id", S.me.id).maybeSingle()); if (row && row.session_id !== sid) sessKicked(); } catch (e) { console.warn("session check", e); }
+}
+function sessWatch() {
+  sessUnwatch(); const me = S.me.id;
+  if (sb.channel) { try { SESS.ch = sb.channel("sess-" + me).on("postgres_changes", { event: "*", schema: "public", table: "active_sessions", filter: `person_id=eq.${me}` }, p => { const n = p.new?.session_id; if (n && n !== jwtSid()) sessKicked(); }).subscribe(); } catch (e) { console.warn(e); } }
+  SESS.timer = setInterval(sessCheck, 30000);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) sessCheck(); });
+async function sessionGate() {
+  const sid = jwtSid(); if (!sid) return;
+  if (SESS.fresh) { SESS.fresh = false; try { await q(sb.rpc("claim_session", { p_device: deviceName() })); } catch (e) { console.warn("claim", e); } try { await sb.auth.signOut({ scope: "others" }); } catch {} }
+  else { let row = null; try { row = await q(sb.from("active_sessions").select("session_id").eq("person_id", S.me.id).maybeSingle()); } catch {}
+    if (!row) { try { await q(sb.rpc("claim_session", { p_device: deviceName() })); } catch {} }
+    else if (row.session_id !== sid) { await sessKicked(); return; } }
+  if (S.me) sessWatch();
+}
+{ const _lm = loadMe; loadMe = async () => { await _lm(); if (S.me) await sessionGate(); }; }
+{ const _so = signOutNow; signOutNow = async () => { sessUnwatch(); await _so(); }; }
+
+/* ================= Staff attendance from the biometric software (Excel / CSV upload) ================= */
+const SA_COLS = {
+  emp: ["employeeid", "empid", "empcode", "employeecode", "employeeno", "userid", "enrollno", "enrollmentno", "staffid", "staffcode", "badgenumber", "personnelid", "code", "id"],
+  name: ["name", "employeename", "empname", "staffname"],
+  date: ["date", "attendancedate", "logdate", "punchdate", "day", "attdate"],
+  tin: ["arrtime", "arrivaltime", "arr", "intime", "in", "firstin", "checkin", "timein", "punchin", "firstpunch", "in1", "intime1"],
+  tout: ["deptime", "departuretime", "dep", "outtime", "out", "lastout", "checkout", "timeout", "punchout", "lastpunch", "out1", "outtime1"],
+  punch: ["datetime", "punchtime", "logtime", "punch", "timestamp", "punchdatetime", "logdatetime", "time"],
+  status: ["status", "attendancestatus", "result", "attstatus"],
+};
+const SA_LABEL = { present: "Present", half: "Half day", absent: "Absent", leave: "Leave" }, SA_TONE = { present: "ok", half: "warn", absent: "bad", leave: "info" };
+const fmtT = t => { if (!t) return "–"; const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${pad(m)} ${h < 12 ? "AM" : "PM"}`; };
+const hhmm = min => `${pad(Math.floor(min / 60) % 24)}:${pad(Math.round(min % 60))}`;
+function saTime(v, isOut) { // -> "HH:MM" or ""
+  if (v === "" || v == null) return "";
+  let h, mi;
+  if (typeof v === "number") { if (v === 0) return ""; if (v >= 1) { h = Math.floor(v); mi = Math.round((v - h) * 100); } else { const m = Math.round(v * 1440); if (m >= 1440) return ""; h = Math.floor(m / 60); mi = m % 60; } }
+  else { const s = String(v).trim(); const m = s.match(/(\d{1,2})[:.](\d{1,2})(?::\d{2})?\s*([ap]m)?/i); if (!m) return ""; h = +m[1]; mi = m[2].length === 1 ? +m[2] * 10 : +m[2]; const ap = (m[3] || "").toLowerCase(); if (ap === "pm" && h < 12) h += 12; if (ap === "am" && h === 12) h = 0; else if (!ap && isOut && h >= 1 && h <= 6) h += 12; if (h === 0 && mi === 0 && !ap) return ""; }
+  if (isOut && typeof v === "number" && v >= 1 && h >= 1 && h <= 6) h += 12;
+  if (h > 23 || mi > 59) return ""; return `${pad(h)}:${pad(mi)}`;
+}
+function saDate(v) { // -> "YYYY-MM-DD" | "" | "INVALID"
+  if (v === "" || v == null) return ""; if (typeof v === "number") return v >= 1 ? new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000).toISOString().slice(0, 10) : "";
+  const s = String(v).trim().split(/[ T]/)[0]; const m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/); if (m) return `${m[3].length === 2 ? "20" + m[3] : m[3]}-${pad(+m[2])}-${pad(+m[1])}`;
+  const r = normDate(s); return r || "INVALID";
+}
+function saStatus(v) {
+  const s = String(v || "").trim().toLowerCase().replace(/[^a-z0-9/]/g, ""); if (!s) return "";
+  if (["wo", "h", "holiday", "weekoff", "weeklyoff", "off", "ph"].includes(s)) return "skip";
+  if (["p", "present", "pr", "wop"].includes(s)) return "present"; if (["a", "absent", "ab"].includes(s)) return "absent";
+  if (["l", "leave", "cl", "ml", "el", "od", "onduty", "lv"].includes(s)) return "leave"; if (/^(hd|half|1\/2|ph|halfday|hdp)/.test(s)) return "half"; return "";
+}
+async function saReadFile(file) {
+  let aoa;
+  if (window.XLSX) { const wb = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: false }); aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: "" }); }
+  else if (/\.csv$/i.test(file.name)) aoa = parseCSV(await file.text()); else throw new Error("The Excel reader did not load. Reload the page, or save the file as .csv.");
+  const hits = r => r.filter(c => Object.values(SA_COLS).some(a => a.includes(normKey(c)))).length;
+  let hi = -1, best = 0; aoa.slice(0, 40).forEach((r, i) => { const n = hits(r); if (n > best) { best = n; hi = i; } });
+  if (hi < 0 || best < 2) throw new Error("Could not find the column names. The sheet needs at least Employee Code, Date and In/Out times (or Punch Time).");
+  const head = aoa[hi].map(normKey), idx = {}; Object.entries(SA_COLS).forEach(([f, al]) => { const i = head.findIndex(h => al.includes(h)); if (i >= 0) idx[f] = i; });
+  if (idx.emp == null) throw new Error("No Employee Code column found. Add a column named Employee Code (it must match the Employee ID in the app, e.g. 004 or TCAS-001).");
+  let repDate = ""; for (const r of aoa.slice(0, 8)) for (const c of r) { const m = String(c).match(/(\d{1,2})-([A-Za-z]{3})-(\d{4})/); if (m && !repDate) { const mo = "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(m[2].toLowerCase()) / 3 + 1; if (mo % 1 === 0) repDate = `${m[3]}-${pad(mo)}-${pad(+m[1])}`; } }
+  const rows = []; for (let r = hi + 1; r < aoa.length; r++) { const l = aoa[r]; if (!l || l.every(c => String(c).trim() === "")) continue; if (l.some(c => ["deptid", "srno", "empcode"].includes(normKey(c)))) continue; const o = { _n: r + 1 }; Object.entries(idx).forEach(([f, i]) => (o[f] = l[i])); rows.push(o); }
+  if (idx.date == null && repDate) rows.forEach(o => { o.date = repDate; });
+  return { rows, idx, repDate };
+}
+function saBuild({ rows, idx }) {
+  const exact = {}, num = {}, dup = new Set();
+  L.fprofiles.forEach(p => { if (!p.employee_id) return; const k = nkey(p.employee_id); exact[k] = p.person_id; const d = (String(p.employee_id).match(/(\d+)\s*$/) || [])[1]; if (d) { const n = String(+d); if (num[n] && num[n] !== p.person_id) dup.add(n); num[n] = p.person_id; } });
+  const find = c => { const k = nkey(c); if (!k) return null; if (exact[k]) return exact[k]; const d = String(c).match(/^\D*(\d+)$/); if (d) { const n = String(+d[1]); if (!dup.has(n) && num[n]) return num[n]; } return null; };
+  const map = new Map(), bad = []; let skipped = 0;
+  rows.forEach(r => {
+    const code = String(r.emp ?? "").trim(); if (!code) return; const pid = find(code);
+    if (!pid) { bad.push({ n: r._n, code, why: "No staff with this Employee ID" }); return; }
+    let date = saDate(r.date), tin = saTime(r.tin), tout = saTime(r.tout, true), single = "";
+    if (r.punch !== "" && r.punch != null && !tin && !tout) { single = saTime(r.punch); const pd = typeof r.punch === "number" && r.punch >= 1 ? saDate(r.punch) : (typeof r.punch === "string" ? saDate(r.punch) : ""); if (!date || date === "INVALID") date = pd && pd !== "INVALID" ? pd : date; }
+    if (!date || date === "INVALID") { bad.push({ n: r._n, code, why: "Date missing or not understood" }); return; }
+    const st = saStatus(r.status); if (st === "skip") { skipped++; return; }
+    const key = pid + "|" + date; let e = map.get(key); if (!e) { e = { person_id: pid, on_date: date, times: [], status: "" }; map.set(key, e); }
+    [tin, tout, single].filter(Boolean).forEach(t => e.times.push(t)); if (st) e.status = st;
+  });
+  const out = [...map.values()].map(e => { e.times.sort(); const a = e.times[0] || null, b = e.times.length > 1 ? e.times[e.times.length - 1] : null; let st = e.status;
+    if (!st) { if (!a) st = "absent"; else if (b && toMin(b) - toMin(a) < 270) st = "half"; else st = "present"; }
+    return { person_id: e.person_id, on_date: e.on_date, in_time: st === "absent" ? null : a, out_time: st === "absent" ? null : b, status: st, source: "biometric" }; });
+  return { rows: out.sort((x, y) => x.on_date.localeCompare(y.on_date)), bad, skipped };
+}
+document.addEventListener("change", async e => {
+  if (e.target.dataset.change !== "satt-file") return; const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  if (f.size > 15 * 1048576) return toast("File is larger than 15 MB.", "bad");
+  try { toast("Reading " + f.name + "…", "info"); const raw = await saReadFile(f); if (!raw.rows.length) throw new Error("The sheet has no data rows."); const b = saBuild(raw);
+    S.ui.satt = { ...b, file: f.name, found: Object.keys(raw.idx) }; rerender(); toast(`${b.rows.length} attendance records ready to save`, "ok"); } catch (er) { toast(errMsg(er), "bad"); }
+});
+ACT["satt-clear"] = () => { S.ui.satt = null; rerender(); };
+ACT["satt-save"] = async t => {
+  const B = S.ui.satt; if (!B?.rows.length) return; const done = await busyBtn(t);
+  try { for (let i = 0; i < B.rows.length; i += 500) await q(sb.from("staff_attendance").upsert(B.rows.slice(i, i + 500), { onConflict: "person_id,on_date" }));
+    const mo = B.rows[0].on_date.slice(0, 7); S.ui.saMonth = mo; S.ui.saDate = B.rows[B.rows.length - 1].on_date; S.ui.satt = null; S.ui.saTab = "daily"; toast("Staff attendance saved", "ok"); await refresh(); } catch (er) { toast(errMsg(er), "bad"); } finally { done(); } };
+ACT["satt-template"] = () => saveXlsx("staff-attendance-template.xlsx", [["Employee Code", "Name", "Date", "In Time", "Out Time", "Status"], ["TCAS-001", "Example Staff", TODAY, "09:02", "16:45", "Present"], ["TCAS-002", "Example Staff 2", TODAY, "", "", "Absent"]], "Attendance");
+
+/* ---------- data ---------- */
+const monthOf = () => S.ui.saMonth || TODAY.slice(0, 7);
+const monthRange = m => { const [y, mo] = m.split("-").map(Number); return [`${m}-01`, `${m}-${pad(new Date(y, mo, 0).getDate())}`]; };
+FETCH.satt = () => { const [a, b] = monthRange(monthOf()); return fetchAll(() => sb.from("staff_attendance").select("person_id,on_date,in_time,out_time,status").gte("on_date", a).lte("on_date", b).order("on_date")); };
+const lateMin = () => (PERIOD_MIN[0]?.[0] ?? 540) + 15;
+const isLate = r => r.status !== "absent" && r.status !== "leave" && r.in_time && toMin(r.in_time) > lateMin();
+const hoursOf = r => r.in_time && r.out_time ? ((toMin(r.out_time) - toMin(r.in_time)) / 60).toFixed(1) + " h" : "–";
+const staffScope = () => L.staff.filter(s => (s.role === "faculty" || s.role === "hod") && (S.me.role !== "hod" || s.department_id === S.me.department_id) && (!S.ui.dept_satt || s.department_id === S.ui.dept_satt)).sort((a, b) => a.full_name.localeCompare(b.full_name));
+
+function saUpload() {
+  const B = S.ui.satt, N = 40;
+  return `<section class="card stack"><div class="row between"><div><h2 style="margin:0">${icon("upload")} Upload biometric report</h2><span class="muted" style="font-size:.82rem">Export the attendance report from your biometric software as Excel or CSV and upload it here. Works with daily summaries (in/out times) or raw punch logs.</span></div><button class="btn btn-ghost btn-sm" data-act="satt-template">${icon("download", "sm")} Sample sheet</button></div>
+  <label class="dropzone" for="sa-file">${icon("upload", "lg")}<b>Choose Excel or CSV file</b><span class="muted">.xlsx, .xls or .csv</span><input type="file" id="sa-file" accept=".xlsx,.xls,.csv" hidden data-change="satt-file"></label>
+  <div class="alert info">${icon("info")}<div><p>Staff are matched by <b>Employee Code</b> = the Employee ID in this app (TCAS-001, or just 1). Columns understood: Employee Code, Date, In Time, Out Time, Punch Time, Status. Uploading the same day again simply updates it.</p></div></div></section>
+  ${B ? `<section class="card stack"><div class="row between"><div><h2 style="margin:0">${esc(B.file)}</h2><span class="muted">${B.rows.length} records · ${new Set(B.rows.map(r => r.person_id)).size} staff · ${B.rows.length ? fmtShort(B.rows[0].on_date) + " – " + fmtShort(B.rows[B.rows.length - 1].on_date) : ""}${B.skipped ? ` · ${B.skipped} holiday/week-off rows skipped` : ""}</span></div>
+    <div class="row"><button class="btn btn-ghost" data-act="satt-clear">Cancel</button><button class="btn btn-primary" data-act="satt-save" data-busy="Saving…" ${B.rows.length ? "" : "disabled"}>Save ${B.rows.length} records</button></div></div>
+    ${B.bad.length ? `<div class="alert warn">${icon("alert")}<div><p><b>${B.bad.length} row${B.bad.length > 1 ? "s" : ""} will be skipped:</b> ${[...new Set(B.bad.map(b => `${esc(b.code)} (${esc(b.why)})`))].slice(0, 8).join(", ")}${new Set(B.bad.map(b => b.code + b.why)).size > 8 ? "…" : ""}</p></div></div>` : ""}
+    ${table(["Staff", "Date", "In", "Out", "Hours", "Status"], B.rows.slice(0, N).map(r => `<tr><td>${esc(staffName(r.person_id))}</td><td>${fmtShort(r.on_date)}</td><td>${fmtT(r.in_time)}</td><td>${fmtT(r.out_time)}</td><td>${hoursOf(r)}</td><td>${badge(SA_LABEL[r.status], SA_TONE[r.status])}</td></tr>`), "Nothing to import.")}
+    ${B.rows.length > N ? `<p class="muted">Showing the first ${N} of ${B.rows.length} records.</p>` : ""}</section>` : ""}`;
+}
+function saDaily() {
+  const d = S.ui.saDate || TODAY, recs = Object.fromEntries((S.data.satt || []).filter(r => r.on_date === d).map(r => [r.person_id, r])), list = staffScope();
+  const code = id => byId(L.fprofiles, id) ? "" : "", ecode = id => (L.fprofiles.find(p => p.person_id === id)?.employee_id || "");
+  const cnt = k => list.filter(s => recs[s.id]?.status === k).length, none = list.filter(s => !recs[s.id]).length, late = list.filter(s => recs[s.id] && isLate(recs[s.id])).length;
+  return `<div class="grid g4">${stat("Present", cnt("present"), late ? `${late} came late` : "", "check", "ok")}${stat("Half day", cnt("half"), "", "clock", "warn")}${stat("Absent", cnt("absent"), "", "x", "bad")}${stat("On leave", cnt("leave"), "", "calendar")}${stat("No data", none, "not in the report", "info")}</div>
+  ${table(["Code", "Staff", "Department", "In", "Out", "Hours", "Status"], list.map(s => { const r = recs[s.id]; return `<tr><td>${esc(ecode(s.id))}</td><td><b>${esc(s.full_name)}</b></td><td>${esc(deptName(s.department_id))}</td><td>${r ? fmtT(r.in_time) + (isLate(r) ? ` ${badge("Late", "warn")}` : "") : "–"}</td><td>${r ? fmtT(r.out_time) : "–"}</td><td>${r ? hoursOf(r) : "–"}</td><td>${r ? badge(SA_LABEL[r.status], SA_TONE[r.status]) : `<span class="muted">No data</span>`}</td></tr>`; }), "No staff found.")}`;
+}
+function saSummary(list) {
+  const by = {}; (S.data.satt || []).forEach(r => { (by[r.person_id] ||= []).push(r); });
+  return list.map(s => { const rs = by[s.id] || [], c = k => rs.filter(r => r.status === k).length, p = c("present"), h = c("half"), a = c("absent"), l = c("leave"), tot = p + h + a + l, pct = tot ? Math.round(((p + h * .5 + l) / tot) * 100) : null; return { s, p, h, a, l, late: rs.filter(isLate).length, tot, pct }; });
+}
+function saMonthly() {
+  const rows = saSummary(staffScope());
+  return `<div class="row" style="justify-content:flex-end"><button class="btn btn-ghost btn-sm" data-act="satt-export">${icon("download", "sm")} Download Excel</button></div>
+  ${table(["Code", "Staff", "Department", ">Present", ">Half", ">Absent", ">Leave", ">Late", "Attendance"], rows.map(x => `<tr><td>${esc(L.fprofiles.find(p => p.person_id === x.s.id)?.employee_id || "")}</td><td><b>${esc(x.s.full_name)}</b></td><td>${esc(deptName(x.s.department_id))}</td><td class="r">${x.p}</td><td class="r">${x.h}</td><td class="r">${x.a}</td><td class="r">${x.l}</td><td class="r">${x.late}</td><td style="min-width:120px">${x.pct == null ? `<span class="muted">No data</span>` : `${bar(x.pct)}<small>${x.pct}%</small>`}</td></tr>`), "No staff found.")}`;
+}
+ACT["satt-export"] = () => saveXlsx(`staff-attendance-${monthOf()}.xlsx`, [["Staff", "Department", "Present", "Half day", "Absent", "Leave", "Late", "Attendance %"], ...saSummary(staffScope()).map(x => [x.s.full_name, deptName(x.s.department_id), x.p, x.h, x.a, x.l, x.late, x.pct ?? ""])], "Attendance");
+const saFilters = (daily) => `<div class="row filter-row" style="align-items:flex-end;flex-wrap:wrap">
+  ${daily ? `<div class="field" style="max-width:190px"><label for="sa-d">Date</label><input class="input" type="date" id="sa-d" value="${S.ui.saDate || TODAY}" max="${TODAY}" data-ui="saDate" data-sadate="1"></div>` : `<div class="field" style="max-width:190px"><label for="sa-m">Month</label><input class="input" type="month" id="sa-m" value="${monthOf()}" max="${TODAY.slice(0, 7)}" data-ui="saMonth" data-reload="1"></div>`}
+  ${S.me.role === "admin" ? deptSelect("dept_satt") : ""}</div>`;
+document.addEventListener("change", e => { if (e.target.dataset?.sadate) { const m = (e.target.value || "").slice(0, 7); if (m && m !== monthOf()) { S.ui.saMonth = m; refresh(); } } });
+LOAD.admin.staffatt = () => { S.ui.saMonth = S.ui.saMonth || TODAY.slice(0, 7); return need(["satt"]); };
+LOAD.hod.staffatt = LOAD.admin.staffatt;
+const saView = () => { const tab = S.ui.saTab || "daily", adm = S.me.role === "admin", items = [["daily", "Daily"], ["monthly", "Monthly summary"], ...(adm ? [["upload", "Upload from biometric"]] : [])];
+  return `${pageHead("Staff Attendance", adm ? "Daily and monthly attendance of staff, taken from the biometric machine." : `Attendance of ${esc(deptName(S.me.department_id))} staff, taken from the biometric machine.`)}
+  <section class="card stack">${tabs("saTab", items, tab)}${tab === "upload" && adm ? saUpload() : `${saFilters(tab === "daily")}${tab === "daily" ? saDaily() : saMonthly()}`}</section>`; };
+VIEWS.admin.staffatt = saView; VIEWS.hod.staffatt = saView;
+
+/* ---------- Staff: my own attendance ---------- */
+FETCH.myatt = () => { const [a, b] = monthRange(monthOf()); return q(sb.from("staff_attendance").select("on_date,in_time,out_time,status").eq("person_id", S.me.id).gte("on_date", a).lte("on_date", b).order("on_date", { ascending: false })); };
+LOAD.faculty.myatt = () => { S.ui.saMonth = S.ui.saMonth || TODAY.slice(0, 7); return need(["myatt"]); }; LOAD.hod.myatt = LOAD.faculty.myatt;
+const myAtt = () => { const rs = S.data.myatt || [], c = k => rs.filter(r => r.status === k).length, tot = rs.length, pct = tot ? Math.round(((c("present") + c("half") * .5 + c("leave")) / tot) * 100) : null;
+  return `${pageHead("My Attendance", "Your attendance from the biometric machine.")}
+  <section class="card stack"><div class="row filter-row" style="align-items:flex-end"><div class="field" style="max-width:190px"><label for="sa-m">Month</label><input class="input" type="month" id="sa-m" value="${monthOf()}" max="${TODAY.slice(0, 7)}" data-ui="saMonth" data-reload="1"></div></div>
+  <div class="grid g4">${stat("Present", c("present"), "", "check", "ok")}${stat("Half day", c("half"), "", "clock", "warn")}${stat("Absent", c("absent"), "", "x", "bad")}${stat("Late", rs.filter(isLate).length, `after ${fmtT(hhmm(lateMin()))}`, "alert")}${stat("Attendance", pct == null ? "–" : pct + "%", "", "chart")}</div>
+  ${table(["Date", "In", "Out", "Hours", "Status"], rs.map(r => `<tr><td>${fmtDate(r.on_date)}</td><td>${fmtT(r.in_time)}${isLate(r) ? ` ${badge("Late", "warn")}` : ""}</td><td>${fmtT(r.out_time)}</td><td>${hoursOf(r)}</td><td>${badge(SA_LABEL[r.status], SA_TONE[r.status])}</td></tr>`), "No attendance has been recorded for this month yet.")}</section>`; };
+VIEWS.faculty.myatt = myAtt; VIEWS.hod.myatt = myAtt;
+const grpPush = (role, names, item) => { const g = NAV[role].find(x => names.test(x[0])) || NAV[role][0]; g[1].push(item); };
+grpPush("admin", /people/i, ["staffatt", "Staff Attendance", "clock"]); grpPush("hod", /department/i, ["staffatt", "Staff Attendance", "clock"]);
+NAV.hod[0][1].push(["myatt", "My Attendance", "check"]); NAV.faculty[0][1].push(["myatt", "My Attendance", "check"]);
+
+/* ================= Alerts: Push notification · SMS · WhatsApp (Admin and HOD) ================= */
+const PUSH_OK = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && location.protocol === "https:";
+const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const b64ToBytes = s => Uint8Array.from(atob((s + "=".repeat((4 - s.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+async function pushKey() { const { data, error } = await sb.functions.invoke("send-alert", { body: { action: "vapid" } }); if (error || !data?.publicKey) throw new Error("Notifications are not ready on the server yet."); return data.publicKey; }
+async function pushSave(sub) { const j = sub.toJSON(); await q(sb.from("push_subscriptions").upsert({ person_id: S.me.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, ua: navigator.userAgent.slice(0, 120) }, { onConflict: "endpoint" })); }
+async function pushEnable() {
+  if (!PUSH_OK()) throw new Error("This browser cannot show notifications. On iPhone, add the app to the Home Screen first.");
+  const perm = await Notification.requestPermission(); if (perm !== "granted") throw new Error("Notifications were blocked. Allow them in the browser's site settings.");
+  const reg = await navigator.serviceWorker.ready; let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(await pushKey()) });
+  await pushSave(sub);
+}
+async function pushQuiet() { try { if (!PUSH_OK() || Notification.permission !== "granted" || !S.me) return; const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) await pushSave(sub); } catch (e) { console.warn("push", e); } }
+{ const _lm = loadMe; loadMe = async () => { await _lm(); if (S.me) pushQuiet(); }; }
+{ const _so = signOutNow; signOutNow = async () => { try { if (PUSH_OK() && S.me) { const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (sub) await sb.from("push_subscriptions").delete().eq("endpoint", sub.endpoint); } } catch {} await _so(); }; }
+ACT["push-on"] = async t => { const done = await busyBtn(t); try { await pushEnable(); lsSet("tc-push-dismiss", "1"); toast("Notifications are on for this device", "ok"); rerender(); } catch (e) { toast(errMsg(e), "bad"); } finally { done(); } };
+ACT["push-later"] = () => { lsSet("tc-push-dismiss", "1"); rerender(); };
+const pushBanner = () => !PUSH_OK() || Notification.permission !== "default" || lsGet("tc-push-dismiss") ? "" :
+  `<section class="card push-banner"><span class="pb-ic">${icon("bell")}</span><div><b>Get college alerts on this phone</b><p class="muted" style="margin:0">Circulars, leave decisions and urgent notices will pop up even when the app is closed.</p></div><div class="row"><button class="btn btn-ghost btn-sm" data-act="push-later">Later</button><button class="btn btn-primary btn-sm" data-act="push-on" data-busy="Turning on…">Turn on</button></div></section>`;
+{ const _ql = quickLinks; quickLinks = function () { return pushBanner() + _ql(); }; }
+
+/* ---------- Send alert page ---------- */
+const AL_CH = {
+  push: { label: "Push notification", sub: "Free · pops up on the phone", svg: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>' },
+  sms: { label: "SMS", sub: "Text message to the phone number", svg: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>' },
+  whatsapp: { label: "WhatsApp", sub: "Message to WhatsApp number", svg: '<path d="M3 21l1.7-5A9 9 0 1 1 8 19.4z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.3-2-1-.8.8a4 4 0 0 1-2-2l.8-.8-1-2z"/>' },
+};
+const AL_AUD = [["staff", "Staff"], ["hod", "HOD"], ["student", "Students"]];
+const AL = () => (S.ui.al ||= { title: "", body: "", aud: [], dept: [], ch: ["push"] });
+FETCH.alerts = () => q(sb.from("alerts").select("*").order("created_at", { ascending: false }).limit(25));
+LOAD.admin.alerts = () => need(["alerts"]); LOAD.hod.alerts = LOAD.admin.alerts;
+document.addEventListener("input", e => { const k = e.target.dataset?.al; if (k) { AL()[k] = e.target.value; const c = document.getElementById("al-count"); if (c && k === "body") c.textContent = e.target.value.length; } });
+const toggle = (arr, v) => { const i = arr.indexOf(v); i < 0 ? arr.push(v) : arr.splice(i, 1); };
+ACT["al-ch"] = t => { toggle(AL().ch, t.dataset.v); rerender(); };
+ACT["al-aud"] = t => { toggle(AL().aud, t.dataset.v); rerender(); };
+ACT["al-dept"] = t => { const a = AL(); if (t.dataset.v === "all") a.dept = []; else toggle(a.dept, t.dataset.v); rerender(); };
+const RES_TXT = (c, r) => { if (!r) return ""; if (r.status === "not_set_up") return "not set up yet"; if (c === "push") return `${r.sent} delivered${r.failed ? `, ${r.failed} failed` : ""}${r.people_without_app ? `, ${r.people_without_app} people have not turned notifications on` : ""}`; return `${r.sent} sent${r.failed ? `, ${r.failed} failed` : ""}${r.no_phone ? `, ${r.no_phone} without a phone number` : ""}`; };
+ACT["al-send"] = t => {
+  const a = AL(), adm = S.me.role === "admin";
+  if (!a.title.trim() || !a.body.trim()) return toast("Write a title and a message first.", "bad");
+  if (!a.aud.length) return toast("Choose who should get it: Staff, HOD or Students.", "bad");
+  if (!a.ch.length) return toast("Choose at least one way to send.", "bad");
+  const who = a.aud.map(v => AL_AUD.find(x => x[0] === v)[1]).join(", "), where = adm ? (a.dept.length ? a.dept.map(d => deptName(d)).join(", ") : "all departments") : deptName(S.me.department_id);
+  confirmBox("Send this alert?", `To <b>${esc(who)}</b> in <b>${esc(where)}</b> by <b>${a.ch.map(c => AL_CH[c].label).join(", ")}</b>. It cannot be recalled once sent.`, "Send now", async () => {
+    const { data, error } = await sb.functions.invoke("send-alert", { body: { title: a.title, body: a.body, audience: a.aud, department_ids: adm ? a.dept : [], channels: a.ch } });
+    let msg = data?.error; if (error && !msg) { try { msg = (await error.context.json()).error; } catch {} msg = msg || error.message; }
+    if (msg) throw new Error(msg);
+    S.ui.alRes = { ...data, at: Date.now(), ch: [...a.ch] }; S.ui.al = null; await refresh(); toast("Alert sent", "ok");
+  }, false);
+};
+const alResult = () => { const r = S.ui.alRes; if (!r) return ""; return `<div class="alert ok">${icon("ok")}<div><p><b>Alert sent to ${r.recipients} people.</b></p>${r.ch.map(c => `<p>${AL_CH[c].label}: ${esc(RES_TXT(c, r[c]))}</p>`).join("")}${r.ch.some(c => r[c]?.status === "not_set_up") ? `<p class="muted">SMS and WhatsApp start working once the college's SMS / WhatsApp account is connected.</p>` : ""}</div></div>`; };
+const alHist = () => table(["When", "Title", "To", "By", "Sent through"], (S.data.alerts || []).map(r => `<tr><td>${new Date(r.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}</td><td><b>${esc(r.title)}</b><br><span class="muted">${esc(r.body.slice(0, 70))}${r.body.length > 70 ? "…" : ""}</span></td><td>${r.recipients} · ${esc(r.audience.map(x => AL_AUD.find(a => a[0] === x)?.[1] || x).join(", "))}</td><td>${esc(staffName(r.sender_id))}</td><td>${r.channels.map(c => badge(AL_CH[c]?.label || c)).join(" ")}</td></tr>`), "No alerts have been sent yet.");
+VIEWS.admin.alerts = VIEWS.hod.alerts = () => {
+  const a = AL(), adm = S.me.role === "admin", auds = adm ? AL_AUD : AL_AUD.filter(x => x[0] !== "hod");
+  return `${pageHead("Send Alert", "Send a notification, SMS or WhatsApp message to staff, HODs or students.")}
+  ${alResult()}
+  <section class="card stack">
+    <div class="field"><label>1. Send through</label><div class="al-channels">${Object.entries(AL_CH).map(([k, c]) => `<button type="button" class="al-ch ${k} ${a.ch.includes(k) ? "on" : ""}" aria-pressed="${a.ch.includes(k)}" data-act="al-ch" data-v="${k}"><span class="al-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${c.svg}</svg></span><b>${c.label}</b><small>${c.sub}</small></button>`).join("")}</div></div>
+    <div class="field"><label>2. Who should get it</label><div class="chips">${auds.map(([v, l]) => `<button class="chip" aria-pressed="${a.aud.includes(v)}" data-act="al-aud" data-v="${v}">${l}</button>`).join("")}</div></div>
+    <div class="field"><label>3. Department</label>${adm ? `<div class="chips"><button class="chip" aria-pressed="${!a.dept.length}" data-act="al-dept" data-v="all">All departments</button>${[...L.departments].filter(d => d.code !== "OFFICE").sort((x, y) => x.name.localeCompare(y.name)).map(d => `<button class="chip" aria-pressed="${a.dept.includes(d.id)}" data-act="al-dept" data-v="${d.id}">${esc(d.name.replace(/^Department of /, ""))}</button>`).join("")}</div>` : `<div class="chips"><span class="chip" aria-pressed="true">${esc(deptName(S.me.department_id))}</span></div>`}</div>
+    <div class="field"><label for="al-title">4. Message</label><input class="input" id="al-title" data-al="title" maxlength="100" placeholder="Title, e.g. Holiday tomorrow" value="${esc(a.title)}"></div>
+    <div class="field"><textarea class="input" id="al-body" data-al="body" rows="4" maxlength="600" placeholder="Write the message…" aria-label="Message">${esc(a.body)}</textarea><small class="muted"><span id="al-count">${a.body.length}</span>/600 · students' SMS and WhatsApp go to the parent's phone number</small></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn btn-primary" data-act="al-send">${icon("send", "sm")} Send alert</button></div>
+  </section>
+  <section class="card stack"><h2 style="margin:0">${icon("bell")} Sent alerts</h2>${alHist()}</section>`;
+};
+grpPush("admin", /office|people/i, ["alerts", "Send Alert", "send"]); grpPush("hod", /department/i, ["alerts", "Send Alert", "send"]);
 
 /* =====================================================================
    Effects: page entrance, count-up numbers, growing bars, ripples
