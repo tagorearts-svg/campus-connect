@@ -358,7 +358,7 @@ function render() {
   const initials = S.me.full_name.split(/\s+/).filter(w => /^[A-Za-z]/.test(w) && !/^(Dr|Mr|Mrs|Ms|Prof)\.?$/i.test(w)).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "U";
   const roleLabel = { student: "Student", faculty: "Faculty", hod: "Head of Department", admin: "Administrator" }[role];
   const avatar = S.ui.photoUrl ? `<img src="${esc(S.ui.photoUrl)}" alt="">` : esc(initials);
-  root.innerHTML = `<div class="app">
+  root.innerHTML = `<div class="app${role === "admin" ? " glass" : ""}">
     <aside class="side" aria-label="Main navigation">
       <div class="crest">${CREST()}<div style="min-width:0"><div class="crest-name">Tagore Connect</div><div class="crest-sub">${esc(S.settings.college_name)}</div></div></div>
       <nav class="nav">${NAV[role].map(([g, its]) => `<div class="nav-label">${g}</div>` + its.map(([r, l, ic]) => `<a href="#${r}" ${r === S.route ? 'aria-current="page"' : ""}>${icon(ic)}<span>${l}</span></a>`).join("")).join("")}</nav>
@@ -3234,8 +3234,8 @@ ACT["sa-notify"] = () => {
     <p style="margin:0" class="muted">Every person gets their own message for <b>${fmtDate(d)}</b>.</p>
     <div class="stack san-grp"><b>Who</b>${ck("k_absent", true, "Absent", n.absent + " staff")}${ck("k_late", true, "Late", n.late + " staff · came after " + fmtT(hhmm(lateMin())))}${ck("k_present", false, "Present", n.present + " staff · on time")}</div>
     <div class="stack san-grp"><b>How</b>${ck("c_push", true, "App notification", "to staff who turned notifications on")}${ck("c_whatsapp", true, "WhatsApp", "needs the staff phone number")}${ck("c_sms", false, "SMS", "needs the staff phone number")}</div>
-    <div class="alert info">${icon("info")}<div><p>WhatsApp and SMS go only to staff with a phone number saved, and start working once the college's WhatsApp / SMS account is connected.</p></div></div></form>`,
-    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="san-form" data-busy="Sending…">${icon("send", "sm")} Send now</button>` });
+    <div class="alert info">${icon("info")}<div><p>Automatic WhatsApp and SMS need the college's provider account. Until then use <b>Send from my phone</b>: your own WhatsApp opens for each person with the message ready. Only staff with a phone number saved can be reached.</p></div></div></form>`,
+    foot: `<button class="btn btn-ghost" data-act="close-modal" style="margin-right:auto">Cancel</button><button class="btn btn-ghost" type="button" data-act="sa-manual" data-busy="Preparing…">${icon("phone", "sm")} Send from my phone</button><button class="btn btn-primary" type="submit" form="san-form" data-busy="Sending…">${icon("send", "sm")} Send now</button>` });
 };
 FORM.sanotify = async (v, btn) => {
   const kinds = ["absent", "late", "present"].filter(k => v["k_" + k]), channels = ["push", "whatsapp", "sms"].filter(c => v["c_" + c]);
@@ -3342,11 +3342,109 @@ VIEWS.admin.alerts = VIEWS.hod.alerts = () => {
     <div class="field"><label>3. Department</label>${adm ? `<div class="chips"><button class="chip" aria-pressed="${!a.dept.length}" data-act="al-dept" data-v="all">All departments</button>${[...L.departments].filter(d => d.code !== "OFFICE").sort((x, y) => x.name.localeCompare(y.name)).map(d => `<button class="chip" aria-pressed="${a.dept.includes(d.id)}" data-act="al-dept" data-v="${d.id}">${esc(d.name.replace(/^Department of /, ""))}</button>`).join("")}</div>` : `<div class="chips"><span class="chip" aria-pressed="true">${esc(deptName(S.me.department_id))}</span></div>`}</div>
     <div class="field"><label for="al-title">4. Message</label><input class="input" id="al-title" data-al="title" maxlength="100" placeholder="Title, e.g. Holiday tomorrow" value="${esc(a.title)}"></div>
     <div class="field"><textarea class="input" id="al-body" data-al="body" rows="4" maxlength="600" placeholder="Write the message…" aria-label="Message">${esc(a.body)}</textarea><small class="muted"><span id="al-count">${a.body.length}</span>/600 · students' SMS and WhatsApp go to the parent's phone number</small></div>
-    <div class="row" style="justify-content:flex-end"><button class="btn btn-primary" data-act="al-send">${icon("send", "sm")} Send alert</button></div>
+    <div class="row" style="justify-content:flex-end;flex-wrap:wrap;gap:8px"><button class="btn btn-ghost" data-act="al-manual" data-busy="Preparing…" title="Opens WhatsApp or SMS on your phone for each person">${icon("phone","sm")} Send from my phone</button><button class="btn btn-primary" data-act="al-send">${icon("send", "sm")} Send alert</button></div>
   </section>
   <section class="card stack"><h2 style="margin:0">${icon("bell")} Sent alerts</h2>${alHist()}</section>`;
 };
 grpPush("admin", /office|people/i, ["alerts", "Send Alert", "send"]); grpPush("hod", /department/i, ["alerts", "Send Alert", "send"]);
+
+/* ---------- send from my own phone: WhatsApp / SMS links, no provider account needed ---------- */
+function manualSend(heading, items) {
+  const has = items.filter(i => i.phone), none = items.filter(i => !i.phone);
+  const row = i => `<div class="mk-row"><div><b>${esc(i.name || "Unnamed")}</b><small>+${esc(i.phone.slice(0, 2))} ${esc(i.phone.slice(2))}</small></div>
+    <a class="btn btn-sm mk-go mk-wa" target="_blank" rel="noopener" href="https://wa.me/${i.phone}?text=${encodeURIComponent(i.text)}">WhatsApp</a>
+    <a class="btn btn-ghost btn-sm mk-go" href="sms:+${i.phone}?&body=${encodeURIComponent(i.text)}">SMS</a></div>`;
+  openModal({ title: heading, wide: true, body: `<div class="stack"><p class="muted" style="margin:0">Tap <b>WhatsApp</b> or <b>SMS</b> next to a name. Your own WhatsApp or messaging app opens with the message already written. Just press Send there, then come back here for the next one.</p>
+    ${has.length ? `<div class="mk-list">${has.map(row).join("")}</div>` : `<div class="alert warn">${icon("alert")}<div><p>None of these people has a phone number saved yet.</p></div></div>`}
+    ${none.length ? `<div class="alert warn">${icon("alert")}<div><p><b>${none.length} without a phone number:</b> ${esc(none.slice(0, 12).map(i => i.name).join(", "))}${none.length > 12 ? "…" : ""}. Add numbers on the Staff / Students page to reach them.</p></div></div>` : ""}</div>`,
+    foot: `<button class="btn btn-primary" data-act="close-modal">Done</button>` });
+}
+document.addEventListener("click", e => { const a = e.target.closest?.(".mk-go"); if (a) { const r = a.closest(".mk-row"); r.classList.add("done"); a.textContent = a.textContent.replace(/ ✓$/, "") + " ✓"; } });
+async function manualInvoke(body) {
+  const { data, error } = await sb.functions.invoke("send-alert", { body: { ...body, manual: true } });
+  let msg = data?.error; if (error && !msg) { try { msg = (await error.context.json()).error; } catch {} msg = msg || error.message; } if (msg) throw new Error(msg); return data;
+}
+ACT["al-manual"] = async t => {
+  const a = AL(), adm = S.me.role === "admin";
+  if (!a.title.trim() || !a.body.trim()) return toast("Write a title and a message first.", "bad");
+  if (!a.aud.length) return toast("Choose who should get it: Staff, HOD or Students.", "bad");
+  const done = await busyBtn(t);
+  try { const d = await manualInvoke({ title: a.title, body: a.body, audience: a.aud, department_ids: adm ? a.dept : [] }); manualSend(`Send from my phone · ${d.items.length} people`, d.items.map(i => ({ ...i, text: `${d.title}\n${d.text}` }))); await refresh(); }
+  catch (er) { toast(errMsg(er), "bad"); } finally { done(); }
+};
+ACT["sa-manual"] = async t => {
+  const f = document.getElementById("san-form"), kinds = ["absent", "late", "present"].filter(k => f?.elements["k_" + k]?.checked), date = f?.elements.date.value;
+  if (!kinds.length) return toast("Tick at least one of Absent, Late or Present.", "bad");
+  const done = await busyBtn(t);
+  try { const d = await manualInvoke({ action: "attendance", date, kinds, channels: [], late_after: hhmm(lateMin()) }); manualSend(`Send from my phone · ${d.items.length} staff`, d.items); }
+  catch (er) { toast(errMsg(er), "bad"); } finally { done(); }
+};
+
+/* ================= Admin dashboard: glass overview, gauges and attention card ================= */
+FETCH.satToday = () => { const from = addDays(TODAY, -9); return fetchAll(() => sb.from("staff_attendance").select("person_id,on_date,in_time,status").gte("on_date", from).lte("on_date", TODAY)); };
+const adSpark = (vals, w = 96, h = 30) => { const v = vals.map(x => x ?? 0), mx = Math.max(...v, 1), mn = Math.min(...v), rg = Math.max(mx - mn, 1); if (v.length < 2) return "";
+  const pts = v.map((y, i) => `${(i * (w - 4) / (v.length - 1) + 2).toFixed(1)},${(h - 4 - ((y - mn) / rg) * (h - 8)).toFixed(1)}`).join(" ");
+  return `<svg class="ad-spark" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`; };
+const adGauge = p => { const R = 70, C = Math.PI * R, v = Math.max(0, Math.min(100, p)); return `<svg class="ad-gauge" viewBox="0 0 160 96" role="img" aria-label="${v}%"><defs><linearGradient id="adg" x1="0" x2="1"><stop offset="0" stop-color="#2fb5d6"/><stop offset="1" stop-color="#1b4f9c"/></linearGradient></defs>
+  <path d="M10 84 A70 70 0 0 1 150 84" fill="none" stroke="var(--ad-track,#dbe7f2)" stroke-width="14" stroke-linecap="round"/><path d="M10 84 A70 70 0 0 1 150 84" fill="none" stroke="url(#adg)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${(v / 100 * C).toFixed(1)} ${C.toFixed(1)}"/></svg>`; };
+{ const l0 = LOAD.admin.dashboard, v0 = VIEWS.admin.dashboard;
+  LOAD.admin.dashboard = async () => { await Promise.all([l0(), need(["satToday"]).catch(e => { console.warn(e); S.data.satToday = S.data.satToday || []; })]); };
+  VIEWS.admin.dashboard = () => {
+    let h = v0();
+    const a = h.indexOf('<section class="hero hero-admin">'); if (a >= 0) { const b = h.indexOf("</section>", a); h = h.slice(0, a) + h.slice(b + 10); }
+    h = h.replace(/<div class="rep-tiles">[\s\S]*?<\/div>(?=\s*<div class="grid g-main">)/, "");
+    const g = h.indexOf('<div class="grid g4">'); if (g >= 0) { const m = h.indexOf('<div class="grid g-main">', g); if (m > g) h = h.slice(0, g) + h.slice(m); }
+    const c = S.data.counts || {}, R = S.data.report || {}, lg = S.data.logins || [], uniq = new Set(lg.map(r => r.person_id)).size, staffN = (c.faculty || 0) + (c.hod || 0);
+    const ca = S.data.classAtt || [], A = ca.reduce((s, x) => s + Number(x.attended || 0), 0), T = ca.reduce((s, x) => s + Number(x.conducted || 0), 0), stuPct = T ? pct(A, T) : null;
+    const sr = S.data.satToday || [], today = sr.filter(r => r.on_date === TODAY), cnt = (rs, ks) => rs.filter(r => ks.includes(r.status)).length;
+    const presentN = cnt(today, ["present", "half", "od"]), leaveN = cnt(today, ["cl", "pl", "leave"]), absentN = cnt(today, ["absent"]), lateN = today.filter(isLate).length, unmarked = Math.max(0, staffN - today.length);
+    const days = saDays(addDays(TODAY, -6), TODAY), series = days.map(d => { const rs = sr.filter(r => r.on_date === d); return rs.length ? Math.round(cnt(rs, ["present", "half", "od"]) * 100 / rs.length) : null; });
+    const hr = new Date().getHours(), greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening", tdo = dayOrderFor(new Date()), minA = minAtt();
+    const kp = [["Students", c.student || 0, "enrolled", "cap", null], ["Staff present", today.length ? presentN : "–", today.length ? `of ${staffN} today` : "no biometric data yet", "users", series], ["Student attendance", stuPct == null ? "–" : stuPct + "%", T ? "all classes" : "not marked yet", "chart", null], ["Signed in today", uniq, `${lg.length} visit${lg.length === 1 ? "" : "s"}`, "lock", null]];
+    const hero = `<section class="ad-hero"><div class="ad-top"><div><span class="ad-live"><i></i>Live · ${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" })} · ${tdo ? `Day Order ${ROMAN[tdo]}` : "Holiday"}</span>
+      <h1>${greet}, ${esc(S.me.full_name.split(" ")[0])}</h1><p>${esc(S.settings.college_name)} · Academic year ${esc(S.settings.academic_year.replace("-", "–"))}</p></div>
+      <div class="ad-cta"><a class="ad-btn ghost" href="#alerts">${icon("send", "sm")} Send alert</a><a class="ad-btn" href="#staffatt">${icon("clock", "sm")} Staff attendance</a></div></div>
+      <div class="ad-kpis">${kp.map(([l, v, s, ic, ser], i) => `<div class="ad-kpi" style="--i:${i}"><div class="ad-kh"><span class="ad-ki">${icon(ic)}</span><small>${l}</small></div><div class="ad-kv"><b>${v}</b>${ser && ser.some(x => x != null) ? adSpark(ser) : ""}</div><span class="ad-ks">${s}</span></div>`).join("")}</div></section>`;
+    const bars = days.map((d, i) => { const v = series[i]; return `<div class="ad-bar" title="${fmtShort(d)}: ${v == null ? "no data" : v + "% present"}"><i style="height:${v == null ? 4 : Math.max(6, v)}%;${v == null ? "opacity:.25" : ""}"></i><small>${DOW1[dowOf(d)]}</small></div>`; }).join("");
+    const rows3 = `<div class="ad-row">
+      <section class="card ad-card"><div class="ad-ch"><div><h3>${icon("users")} Staff attendance</h3><span class="muted">Today, from the biometric machine</span></div><a class="ad-more" href="#staffatt">Open ${icon("right", "sm")}</a></div>
+        <div class="ad-big"><b>${today.length ? presentN : "–"}</b><span>present${today.length ? ` of ${staffN}` : ""}</span></div>
+        <div class="ad-chips"><span class="ad-chip bad">${absentN} absent</span><span class="ad-chip warn">${lateN} late</span><span class="ad-chip info">${leaveN} on leave</span><span class="ad-chip">${unmarked} no data</span></div>
+        <div class="ad-bars" aria-label="Staff present, last 7 days">${bars}</div></section>
+      <section class="card ad-card"><div class="ad-ch"><div><h3>${icon("cap")} Student attendance</h3><span class="muted">All classes marked so far</span></div><a class="ad-more" href="#attendance">Open ${icon("right", "sm")}</a></div>
+        <div class="ad-gwrap">${adGauge(stuPct || 0)}<div class="ad-gv"><b>${stuPct == null ? "–" : stuPct + "%"}</b><small>attended</small></div></div>
+        <div class="ad-legend"><span><b>${A}</b> attended</span><span><b>${Math.max(0, T - A)}</b> missed</span><span><b>${minA}%</b> minimum</span></div></section>
+      <section class="ad-dark"><div class="ad-ch"><h3>${icon("alert")} Needs attention</h3><span class="ad-chip live">Live</span></div>
+        ${[["Leave waiting for approval", R.lv, "#attendance", 30], ["Help desk open", R.hd, "#helpdesk", 30], ["Fee records due", R.due, "#fees", 100], ["Staff absent today", today.length ? absentN : null, "#staffatt", Math.max(5, staffN * .1)]].map(([l, v, h, mx]) => `<a class="ad-att" href="${h}"><div><span>${l}</span><b>${v ?? "–"}</b></div><i><u style="width:${v ? Math.min(100, Math.round(v * 100 / mx)) : 0}%"></u></i></a>`).join("")}
+        <a class="ad-go" href="#alerts">${icon("send", "sm")} Send an alert</a></section></div>`;
+    return `${hero}${rows3}${h}`;
+  }; }
+
+/* ================= Scroll mask reveal: blocks are unveiled from the top as they scroll into view ================= */
+let _mrKey = null, _mrOff = null;
+{ const base = render;
+  render = function () {
+    base();
+    const content = $("#content"); if (!content || !S.me || !S.session) return;
+    const key = `${S.me.role}/${S.route}`;
+    if (S.loading || key === _mrKey) return;           // only when the page changes, never on simple refreshes
+    _mrKey = key;
+    if (FX_OFF()) return;
+    const list = []; [...content.children].forEach(c => { if (c.matches(".grid,.ad-row")) list.push(...c.children); else list.push(c); });
+    const els = list.filter(el => el.nodeType === 1 && !el.matches("script,style")); if (!els.length) return;
+    els.forEach(el => el.classList.add("mr"));
+    const reveal = el => { el.classList.add("in"); const done = () => el.classList.remove("mr", "in"); el.addEventListener("transitionend", e => { if (e.propertyName === "clip-path") done(); }, { once: true }); setTimeout(done, 1700); };
+    const check = () => { // Chrome's IntersectionObserver ignores clipped targets, so measure the box ourselves
+      const lim = innerHeight * 0.94; let n = 0;
+      els.filter(el => el.isConnected && el.classList.contains("mr") && !el.classList.contains("in") && el.getBoundingClientRect().top < lim).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).forEach(el => { el.style.transitionDelay = (n++ * 90) + "ms"; reveal(el); });
+      if (!els.some(el => el.isConnected && el.classList.contains("mr"))) { removeEventListener("scroll", onS); removeEventListener("resize", onS); }
+    };
+    let tick = 0; const onS = () => { if (!tick) tick = requestAnimationFrame(() => { tick = 0; check(); }); };
+    if (_mrOff) _mrOff(); addEventListener("scroll", onS, { passive: true }); addEventListener("resize", onS); _mrOff = () => { removeEventListener("scroll", onS); removeEventListener("resize", onS); };
+    requestAnimationFrame(check);
+    setTimeout(() => els.forEach(el => { if (el.isConnected && el.classList.contains("mr") && !el.classList.contains("in")) { el.style.transitionDelay = "0ms"; reveal(el); } }), 6000); // safety net
+  };
+}
 
 /* =====================================================================
    Effects: page entrance, count-up numbers, growing bars, ripples
