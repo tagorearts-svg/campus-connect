@@ -358,7 +358,7 @@ function render() {
   const initials = S.me.full_name.split(/\s+/).filter(w => /^[A-Za-z]/.test(w) && !/^(Dr|Mr|Mrs|Ms|Prof)\.?$/i.test(w)).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "U";
   const roleLabel = { student: "Student", faculty: "Faculty", hod: "Head of Department", admin: "Administrator" }[role];
   const avatar = S.ui.photoUrl ? `<img src="${esc(S.ui.photoUrl)}" alt="">` : esc(initials);
-  root.innerHTML = `<div class="app${role === "admin" ? " glass" : ""}">
+  root.innerHTML = `<div class="app glass">
     <aside class="side" aria-label="Main navigation">
       <div class="crest">${CREST()}<div style="min-width:0"><div class="crest-name">Tagore Connect</div><div class="crest-sub">${esc(S.settings.college_name)}</div></div></div>
       <nav class="nav">${NAV[role].map(([g, its]) => `<div class="nav-label">${g}</div>` + its.map(([r, l, ic]) => `<a href="#${r}" ${r === S.route ? 'aria-current="page"' : ""}>${icon(ic)}<span>${l}</span></a>`).join("")).join("")}</nav>
