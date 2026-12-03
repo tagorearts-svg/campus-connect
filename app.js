@@ -3380,6 +3380,9 @@ ACT["sa-manual"] = async t => {
   catch (er) { toast(errMsg(er), "bad"); } finally { done(); }
 };
 
+/* Sign-out hardening: stop token refresh first so an in-flight refresh cannot write the session back */
+{ const _so2 = signOutNow; signOutNow = async () => { try { sb.auth.stopAutoRefresh?.(); } catch {} await _so2(); }; }
+
 /* ================= Admin dashboard: glass overview, gauges and attention card ================= */
 FETCH.satToday = () => { const from = addDays(TODAY, -9); return fetchAll(() => sb.from("staff_attendance").select("person_id,on_date,in_time,status").gte("on_date", from).lte("on_date", TODAY)); };
 const adSpark = (vals, w = 96, h = 30) => { const v = vals.map(x => x ?? 0), mx = Math.max(...v, 1), mn = Math.min(...v), rg = Math.max(mx - mn, 1); if (v.length < 2) return "";
