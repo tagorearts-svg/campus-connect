@@ -433,7 +433,7 @@ ACT["ui-go"] = t => { S.ui[t.dataset.k] = t.dataset.v; const r = t.getAttribute(
 async function signOutNow() {
   S.me = null; S.sp = null; S.session = null; S.data = {}; S.ui = { loginInfo: "You have signed out." }; S.loading = false;
   closeModal(); history.replaceState(null, "", location.pathname); render();
-  try { await sb.auth.signOut({ scope: "local" }); } catch (e) { console.warn(e); }
+  try { await Promise.race([sb.auth.signOut({ scope: "local" }), new Promise(r => setTimeout(r, 3000))]); } catch (e) { console.warn(e); }
   try { Object.keys(localStorage).filter(k => k.startsWith("sb-")).forEach(k => localStorage.removeItem(k)); } catch {}
 }
 ACT.logout = () => confirmBox("Sign out?", "You will return to the sign-in page.", "Sign out", signOutNow, false);
@@ -3294,7 +3294,7 @@ async function pushEnable() {
 }
 async function pushQuiet() { try { if (!PUSH_OK() || Notification.permission !== "granted" || !S.me) return; const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) await pushSave(sub); } catch (e) { console.warn("push", e); } }
 { const _lm = loadMe; loadMe = async () => { await _lm(); if (S.me) pushQuiet(); }; }
-{ const _so = signOutNow; signOutNow = async () => { try { if (PUSH_OK() && S.me) { const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (sub) await sb.from("push_subscriptions").delete().eq("endpoint", sub.endpoint); } } catch {} await _so(); }; }
+{ const _so = signOutNow; signOutNow = async () => { /* push clean-up must never block signing out: serviceWorker.ready can wait forever */ const cleanup = (async () => { try { if (PUSH_OK() && S.me) { const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if (sub) await sb.from("push_subscriptions").delete().eq("endpoint", sub.endpoint); } } catch {} })(); await Promise.race([cleanup, sleep(1500)]); await _so(); }; }
 ACT["push-on"] = async t => { const done = await busyBtn(t); try { await pushEnable(); lsSet("tc-push-dismiss", "1"); toast("Notifications are on for this device", "ok"); rerender(); } catch (e) { toast(errMsg(e), "bad"); } finally { done(); } };
 ACT["push-later"] = () => { lsSet("tc-push-dismiss", "1"); rerender(); };
 const pushBanner = () => !PUSH_OK() || Notification.permission !== "default" || lsGet("tc-push-dismiss") ? "" :
