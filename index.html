@@ -1070,6 +1070,19 @@ tbody tr:hover{background:var(--sky-soft)}
 .glass .do-strip{background:rgba(255,255,255,.52);backdrop-filter:blur(16px) saturate(1.55);-webkit-backdrop-filter:blur(16px) saturate(1.55);border:1px solid rgba(255,255,255,.7);border-radius:20px;box-shadow:0 14px 34px -22px rgba(10,47,82,.5),inset 0 1px 0 rgba(255,255,255,.75)}
 @media (max-width:900px){.glass .bnav,.glass .tabbar,.glass nav.mob{background:rgba(255,255,255,.55);backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5)}}
 
+/* ===== office permissions + attendance requests ===== */
+.perm-row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--line,#d9e2ee);border-radius:10px;background:rgba(255,255,255,.5)}
+.perm-row small{display:block;opacity:.7;font-weight:400;max-width:38ch}.perm-row select{max-width:150px}
+.ar-days{display:flex;flex-wrap:wrap;gap:8px}
+@media (max-width:640px){.perm-row{flex-direction:column;align-items:stretch}.perm-row select{max-width:none}}
+
+.sa-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.sa-tile{all:unset;box-sizing:border-box;display:block;cursor:pointer;border-radius:var(--r,16px);transition:transform .15s,box-shadow .15s}
+.sa-tile:hover{transform:translateY(-2px)}
+.sa-tile:focus-visible{outline:2px solid var(--accent,#2b7fd4);outline-offset:2px}
+.sa-tile[aria-pressed="true"] .card{box-shadow:0 0 0 2px var(--accent,#2b7fd4),0 10px 24px rgba(30,90,160,.18)}
+.sa-tile .card{height:100%}
+
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style>
 </head>
 <body>

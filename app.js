@@ -306,7 +306,7 @@ const FETCH = {
   events: () => q(sb.from("events").select("*").order("event_date")),
   regs: () => q(sb.from("event_registrations").select("*")),
   seats: async () => { const r = await q(sb.rpc("event_seat_counts")); const m = {}; (r || []).forEach(x => (m[x.event_id] = Number(x.taken))); return m; },
-  fees: () => fetchAll(() => sb.from("fee_records").select("*, student:people!fee_records_student_id_fkey(full_name,student_profiles(register_no))").order("due_date", { ascending: false })),
+  fees: () => fetchAll(() => sb.from("fee_records").select("*, student:people!fee_records_student_id_fkey(full_name,department_id,student_profiles(register_no,section_id))").order("due_date", { ascending: false })),
   facTT: () => { const ids = myAllocations().map(a => a.id); return ids.length ? q(sb.from("timetables").select("*").in("class_subject_id", ids)) : []; },
   allTT: () => fetchAll(() => sb.from("timetables").select("*")),
   classAtt: () => fetchAll(() => sb.from("class_attendance_summary").select("*")),
@@ -337,11 +337,12 @@ const NAV = {
     ["People", [["staff", "Staff (HOD, Faculty)", "shield"], ["students", "Students", "cap"]]],
     ["Office", [["circulars", "Circulars", "mega"], ["exams", "Examinations", "file"], ["events", "Events", "star"], ["fees", "Fees", "wallet"], ["helpdesk", "Help Desk", "buoy"], ["attendance", "Attendance", "check"]]]],
 };
-const BOTTOM = { student: ["dashboard", "attendance", "timetable", "notices"], faculty: ["dashboard", "mark", "approvals", "timetable"], hod: ["dashboard", "students", "mark", "approvals"], admin: ["dashboard", "students", "staff", "circulars"] };
+NAV.office = [["Overview", [["dashboard", "Dashboard", "home"]]]];
+const BOTTOM = { office: ["dashboard"], student: ["dashboard", "attendance", "timetable", "notices"], faculty: ["dashboard", "mark", "approvals", "timetable"], hod: ["dashboard", "students", "mark", "approvals"], admin: ["dashboard", "students", "staff", "circulars"] };
 const navItems = role => NAV[role].flatMap(g => g[1]);
 const navLabel = (role, r) => (navItems(role).find(x => x[0] === r) || [r, "Page"])[1];
-const VIEWS = { student: {}, faculty: {}, hod: {}, admin: {} };
-const LOAD = { student: {}, faculty: {}, hod: {}, admin: {} };
+const VIEWS = { student: {}, faculty: {}, hod: {}, admin: {}, office: {} };
+const LOAD = { student: {}, faculty: {}, hod: {}, admin: {}, office: {} };
 const AFTER = [];
 
 /* ---------- Render ---------- */
@@ -356,13 +357,13 @@ function render() {
   if (!items.some(i => i[0] === S.route)) S.route = "dashboard";
   const view = VIEWS[role][S.route];
   const initials = S.me.full_name.split(/\s+/).filter(w => /^[A-Za-z]/.test(w) && !/^(Dr|Mr|Mrs|Ms|Prof)\.?$/i.test(w)).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "U";
-  const roleLabel = { student: "Student", faculty: "Faculty", hod: "Head of Department", admin: "Administrator" }[role];
+  const roleLabel = { student: "Student", faculty: "Faculty", hod: "Head of Department", admin: "Administrator", office: "Office" }[role]; const roleTitle = role === "office" && S.me.permissions?._title ? S.me.permissions._title : roleLabel;
   const avatar = S.ui.photoUrl ? `<img src="${esc(S.ui.photoUrl)}" alt="">` : esc(initials);
   root.innerHTML = `<div class="app glass">
     <aside class="side" aria-label="Main navigation">
       <div class="crest">${CREST()}<div style="min-width:0"><div class="crest-name">Tagore Connect</div><div class="crest-sub">${esc(S.settings.college_name)}</div></div></div>
       <nav class="nav">${NAV[role].map(([g, its]) => `<div class="nav-label">${g}</div>` + its.map(([r, l, ic]) => `<a href="#${r}" ${r === S.route ? 'aria-current="page"' : ""}>${icon(ic)}<span>${l}</span></a>`).join("")).join("")}</nav>
-      <div class="side-user"><div class="avatar">${avatar}</div><div style="min-width:0"><b>${esc(S.me.full_name)}</b><span>${roleLabel}</span></div><button data-act="logout" aria-label="Sign out" title="Sign out">${icon("logout")}</button></div>
+      <div class="side-user"><div class="avatar">${avatar}</div><div style="min-width:0"><b>${esc(S.me.full_name)}</b><span>${esc(roleTitle)}</span></div><button data-act="logout" aria-label="Sign out" title="Sign out">${icon("logout")}</button></div>
     </aside>
     <div class="main">
       <header class="topbar">${CREST("mob-crest")}
@@ -566,6 +567,8 @@ function settingsForm(st = {}) {
     ${fld({ n: "academic_year", l: "Academic year", req: true, val: st.academic_year || "", ph: "2026-27", attrs: 'data-pattern="^\\d{4}-\\d{2}$" data-msg="Use the format 2026-27."' })}
     ${fld({ n: "min_attendance", l: "Minimum attendance %", type: "number", req: true, val: st.min_attendance ?? 75, attrs: 'min="0" max="100"' })}
     ${fld({ n: "day_order_start", l: "A date that is Day Order I", type: "date", req: true, val: st.day_order_start || "", hint: "Day orders then rotate I–VI over working days, skipping Sundays and the holidays below." })}
+    ${fld({ n: "cia_max", l: "CIA-I and CIA-II are out of", type: "number", req: true, val: st.cia_max || 50, attrs: 'min="1" max="1000"', hint: "Used for internal marks. CIA-I, CIA-II and Model Exam together make 10 marks." })}
+    ${fld({ n: "model_max", l: "Model Exam is out of", type: "number", req: true, val: st.model_max || 100, attrs: 'min="1" max="1000"' })}
     ${fld({ n: "holidays", l: "Holidays (one date per line, YYYY-MM-DD)", type: "textarea", val: (st.holidays || []).join("\n"), full: true, ph: "2026-12-25\n2027-01-14" })}
   </form>`;
 }
@@ -582,7 +585,7 @@ FORM.settings = async (v, btn) => {
   const holidays = parseHolidays(v.holidays);
   if (!isWorking(parseISO(v.day_order_start)) || parseISO(v.day_order_start).getDay() === 0 || holidays.includes(v.day_order_start)) throw new Error("The Day Order I date must be a working day (not a Sunday or holiday).");
   const done = await busyBtn(btn);
-  const row = { id: 1, college_name: v.college_name, college_place: v.college_place, affiliation: v.affiliation, academic_year: v.academic_year, min_attendance: Number(v.min_attendance), day_order_start: v.day_order_start, holidays };
+  const row = { id: 1, college_name: v.college_name, college_place: v.college_place, affiliation: v.affiliation, academic_year: v.academic_year, min_attendance: Number(v.min_attendance), day_order_start: v.day_order_start, holidays, cia_max: Math.max(1, Number(v.cia_max) || 50), model_max: Math.max(1, Number(v.model_max) || 100) };
   try { S.settings = await q(sb.from("settings").upsert(row).select().single()); } finally { done(); }
   toast("College settings saved");
   if (S.route === "settings-page") rerender(); else go("dashboard");
@@ -601,7 +604,10 @@ function attStats() {
   return { rows, A, T, p: T ? pct(A, T) : null, low: rows.filter(r => r.p != null && r.p < minAtt()) };
 }
 const attMarks = p => (p == null ? 0 : p >= 90 ? 5 : p >= 85 ? 4 : p >= 80 ? 3 : p >= 75 ? 2 : 0);
-const internal25 = (m, p) => Math.round((((Number(m.test1) || 0) + (Number(m.test2) || 0)) / 100 * 15 + ((Number(m.assignment) || 0) / 10) * 5 + attMarks(p)) * 10) / 10;
+const MAXES = () => ({ cia: S.settings?.cia_max || 50, model: S.settings?.model_max || 100 });
+const r1 = x => Math.round(x * 10) / 10, nz = x => Number(x) || 0;
+const exams10 = m => { const mx = MAXES(); return r1((nz(m.test1) / mx.cia + nz(m.test2) / mx.cia + nz(m.model) / mx.model) / 3 * 10); };
+const internal25 = (m, p) => r1(exams10(m) + nz(m.seminar) + nz(m.assignment) + attMarks(p));
 function ttEntry(rows, d, p) { const r = (rows || []).find(x => x.day_order === d && x.period === p + 1); if (!r || !r.class_subject_id) return null; const cs = byId(L.allocations, r.class_subject_id); if (!cs) return null; return { cs, sub: subjectOf(cs), fac: staffName(cs.faculty_id), room: r.room || byId(L.sections, cs.section_id)?.room || "" }; }
 const subjLine = e => e ? `<b>${esc(e.sub?.name || "?")}</b><div class="muted" style="font-size:.78rem">${esc(e.fac)}${e.room ? " · " + esc(e.room) : ""}</div>` : `<span class="faint">Free period</span>`;
 const readKey = () => "cc-read-" + (S.me?.id || "");
@@ -823,8 +829,8 @@ VIEWS.student.academics = () => {
   let body;
   if (tab === "marks") {
     const rows = st.rows.map(r => ({ ...r, m: (S.data.marks || []).find(m => m.class_subject_id === r.cs.id && m.student_id === S.me.id) }));
-    body = `<p class="muted">Continuous Internal Assessment. Internal marks are out of 25: two tests (15) + assignment (5) + attendance (5).</p>
-    ${table(["Subject", ">Test I /50", ">Test II /50", ">Assignment /10", ">Attendance /5", ">Internal /25"], rows.map(r => `<tr><td><b>${esc(r.sub?.name || "")}</b><div class="faint mono" style="font-size:.74rem">${esc(r.sub?.code || "")}</div></td><td class="r num">${r.m?.test1 ?? "–"}</td><td class="r num">${r.m?.test2 ?? "–"}</td><td class="r num">${r.m?.assignment ?? "–"}</td><td class="r num">${attMarks(r.p)}</td><td class="r"><b class="num">${r.m ? internal25(r.m, r.p) : "–"}</b></td></tr>`), "No subjects allocated yet.")}`;
+    body = `<p class="muted">Continuous Internal Assessment. Internal marks are out of 25: CIA-I, CIA-II and Model Exam together (10) + seminar (5) + assignment (5) + attendance (5).</p>
+    ${table(["Subject", `>CIA-I /${MAXES().cia}`, `>CIA-II /${MAXES().cia}`, `>Model /${MAXES().model}`, ">Exams /10", ">Seminar /5", ">Assignment /5", ">Attendance /5", ">Internal /25"], rows.map(r => `<tr><td><b>${esc(r.sub?.name || "")}</b><div class="faint mono" style="font-size:.74rem">${esc(r.sub?.code || "")}</div></td><td class="r num">${r.m?.test1 ?? "–"}</td><td class="r num">${r.m?.test2 ?? "–"}</td><td class="r num">${r.m?.model ?? "–"}</td><td class="r num">${r.m ? exams10(r.m) : "–"}</td><td class="r num">${r.m?.seminar ?? "–"}</td><td class="r num">${r.m?.assignment ?? "–"}</td><td class="r num">${attMarks(r.p)}</td><td class="r"><b class="num">${r.m ? internal25(r.m, r.p) : "–"}</b></td></tr>`), "No subjects allocated yet.")}`;
   } else if (tab === "assign") {
     const subs = S.data.submissions || [];
     const list = S.data.assignments || [];
@@ -1107,24 +1113,36 @@ LOAD.faculty.marks = async () => {
   const mine = myAllocations(); if (!mine.length) return;
   if (!mine.some(a => a.id === S.ui.kCs)) S.ui.kCs = mine[0].id;
   const cs = byId(L.allocations, S.ui.kCs);
-  const [r, m] = await Promise.all([roster(cs.section_id), q(sb.from("internal_marks").select("*").eq("class_subject_id", cs.id))]);
-  S.data.kRoster = r; S.data.kMarks = m;
+  const [r, m, at] = await Promise.all([roster(cs.section_id), q(sb.from("internal_marks").select("*").eq("class_subject_id", cs.id)), fetchAll(() => sb.from("attendance").select("student_id,status").eq("class_subject_id", cs.id))]);
+  const pc = {}; at.forEach(a => { const o = (pc[a.student_id] ||= { n: 0, p: 0 }); o.n++; if (a.status === "present" || a.status === "on_duty") o.p++; });
+  S.data.kRoster = r; S.data.kMarks = m; S.data.kAtt = Object.fromEntries(Object.entries(pc).map(([k, v]) => [k, v.n ? v.p / v.n * 100 : null]));
 };
+const marksRow = (s, x, p, mx) => { const inp = (n, val, max) => `<div class="field" style="max-width:78px;margin-left:auto"><input class="input" type="number" name="${n}" min="0" max="${max}" step="0.5" value="${val ?? ""}" aria-label="${n}"><span class="msg"></span></div>`;
+  return `<tr data-att="${p == null ? "" : p}"><td class="mono">${esc(s.reg)}</td><td><b>${esc(s.name)}</b></td><td class="r">${inp("t1_" + s.id, x.test1, mx.cia)}</td><td class="r">${inp("t2_" + s.id, x.test2, mx.cia)}</td><td class="r">${inp("md_" + s.id, x.model, mx.model)}</td><td class="r num mk-ex">${exams10(x)}</td><td class="r">${inp("sm_" + s.id, x.seminar, 5)}</td><td class="r">${inp("as_" + s.id, x.assignment, 5)}</td><td class="r num">${p == null ? "–" : Math.round(p) + "%"} → ${attMarks(p)}</td><td class="r"><b class="num mk-tot">${internal25(x, p)}</b></td></tr>`; };
 VIEWS.faculty.marks = () => {
   const mine = myAllocations(); if (!mine.length) return `${pageHead("Internal marks", "")}${noAlloc()}`;
-  const r = S.data.kRoster || [], m = S.data.kMarks || [];
-  const inp = (n, val, max) => `<div class="field" style="max-width:86px;margin-left:auto"><input class="input" type="number" name="${n}" min="0" max="${max}" step="0.5" value="${val ?? ""}" aria-label="${n}"><span class="msg"></span></div>`;
-  return `${pageHead("Internal marks", "Enter CIA marks. Test I and II are out of 50, assignment out of 10. Leave a box empty if not yet assessed.")}
+  const r = S.data.kRoster || [], m = S.data.kMarks || [], at = S.data.kAtt || {}, mx = MAXES();
+  return `${pageHead("Internal marks", `CIA-I and CIA-II are out of ${mx.cia} and the Model Exam out of ${mx.model}; together they make 10 marks. Seminar 5, assignment 5 and attendance 5 (worked out from attendance). Total 25. Leave a box empty if not yet assessed.`, r.length ? `<button class="btn btn-ghost" data-act="marks-xlsx">${icon("download", "sm")} Excel</button>` : "")}
   <section class="card stack"><div class="field" style="max-width:420px"><label for="k-cs">Class and subject</label><select class="input" id="k-cs" data-ui="kCs" data-reload="1">${allocOpts(mine).map(([v, l]) => `<option value="${v}" ${v === S.ui.kCs ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
-  ${r.length ? `<form id="marks-form" data-form="imarks" novalidate>${table(["Register No.", "Name", ">Test I /50", ">Test II /50", ">Assignment /10"], r.map(s => { const x = m.find(y => y.student_id === s.id) || {}; return `<tr><td class="mono">${esc(s.reg)}</td><td><b>${esc(s.name)}</b></td><td class="r">${inp("t1_" + s.id, x.test1, 50)}</td><td class="r">${inp("t2_" + s.id, x.test2, 50)}</td><td class="r">${inp("as_" + s.id, x.assignment, 10)}</td></tr>`; }))}
+  ${r.length ? `<form id="marks-form" data-form="imarks" novalidate>${table(["Register No.", "Name", `>CIA-I /${mx.cia}`, `>CIA-II /${mx.cia}`, `>Model /${mx.model}`, ">Exams /10", ">Seminar /5", ">Assignment /5", ">Attendance /5", ">Total /25"], r.map(s => marksRow(s, m.find(y => y.student_id === s.id) || {}, at[s.id] ?? null, mx)))}
     <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn btn-primary" type="submit" data-busy="Saving…">${icon("ok", "sm")} Save marks</button></div></form>` : empty("No active students in this class yet.")}</section>`;
 };
+document.addEventListener("input", e => {
+  const tr = e.target.closest?.("#marks-form tr"); if (!tr) return;
+  const g = p => { const el = tr.querySelector(`input[name^="${p}_"]`); return el && el.value !== "" ? Number(el.value) : null; };
+  const x = { test1: g("t1"), test2: g("t2"), model: g("md"), seminar: g("sm"), assignment: g("as") }, p = tr.dataset.att === "" ? null : Number(tr.dataset.att);
+  tr.querySelector(".mk-ex").textContent = exams10(x); tr.querySelector(".mk-tot").textContent = internal25(x, p);
+});
+ACT["marks-xlsx"] = () => { const cs = byId(L.allocations, S.ui.kCs), mx = MAXES(), m = S.data.kMarks || [], at = S.data.kAtt || {};
+  saveXlsx(`internal-marks-${(subjectOf(cs)?.code || "class")}-${TODAY}.xlsx`, [["Register No.", "Name", `CIA-I /${mx.cia}`, `CIA-II /${mx.cia}`, `Model /${mx.model}`, "Exams /10", "Seminar /5", "Assignment /5", "Attendance %", "Attendance /5", "Total /25"],
+    ...(S.data.kRoster || []).map(s => { const x = m.find(y => y.student_id === s.id) || {}, p = at[s.id] ?? null; return [s.reg, s.name, x.test1 ?? "", x.test2 ?? "", x.model ?? "", exams10(x), x.seminar ?? "", x.assignment ?? "", p == null ? "" : Math.round(p), attMarks(p), internal25(x, p)]; })], "marks"); };
 FORM.imarks = async (v, btn) => {
-  const num = x => (x === "" || x == null ? null : Number(x));
-  const rows = (S.data.kRoster || []).map(s => ({ student_id: s.id, class_subject_id: S.ui.kCs, test1: num(v["t1_" + s.id]), test2: num(v["t2_" + s.id]), assignment: num(v["as_" + s.id]), entered_by: S.me.id }))
-    .filter(r => r.test1 != null || r.test2 != null || r.assignment != null || (S.data.kMarks || []).some(m => m.student_id === r.student_id));
+  const num = x => (x === "" || x == null ? null : Number(x)), mx = MAXES();
+  const rows = (S.data.kRoster || []).map(s => ({ student_id: s.id, class_subject_id: S.ui.kCs, test1: num(v["t1_" + s.id]), test2: num(v["t2_" + s.id]), model: num(v["md_" + s.id]), seminar: num(v["sm_" + s.id]), assignment: num(v["as_" + s.id]), entered_by: S.me.id, _reg: s.reg }))
+    .filter(r => r.test1 != null || r.test2 != null || r.model != null || r.seminar != null || r.assignment != null || (S.data.kMarks || []).some(m => m.student_id === r.student_id));
   if (!rows.length) { toast("Enter at least one mark.", "info"); return; }
-  const done = await busyBtn(btn); try { await q(sb.from("internal_marks").upsert(rows, { onConflict: "student_id,class_subject_id" })); } finally { done(); }
+  for (const r of rows) for (const [k, max, lbl] of [["test1", mx.cia, "CIA-I"], ["test2", mx.cia, "CIA-II"], ["model", mx.model, "Model Exam"], ["seminar", 5, "Seminar"], ["assignment", 5, "Assignment"]]) if (r[k] != null && (r[k] < 0 || r[k] > max)) throw new Error(`${r._reg}: ${lbl} must be between 0 and ${max}.`);
+  const done = await busyBtn(btn); try { await q(sb.from("internal_marks").upsert(rows.map(({ _reg, ...r }) => r), { onConflict: "student_id,class_subject_id" })); } finally { done(); }
   toast(`Marks saved for ${rows.length} students`); refresh();
 };
 
@@ -1366,13 +1384,13 @@ ACT["ev-list"] = async t => {
 ACT["ev-csv"] = t => downloadText(`registrations-${safeName(t.dataset.name)}.csv`, toCSV([["Register No", "Name", "Class", "Details"], ...S.data.evList]));
 
 /* ---------- Staff ---------- */
-const ROLE_LABEL = { faculty: "Faculty", hod: "HOD", admin: "Administrator", student: "Student" };
+const ROLE_LABEL = { faculty: "Faculty", hod: "HOD", admin: "Administrator", student: "Student", office: "Office" };
 VIEWS.admin.staff = () => {
   const qq = (S.ui.crudQ || "").toLowerCase(), list = L.staff.filter(p => !qq || (p.full_name + p.email + (byId(L.fprofiles, p.id)?.employee_id || "")).toLowerCase().includes(qq));
   return `${pageHead("Staff", "HODs, faculty and administrators. Set each person's sign-in email and password here.", `<a class="btn btn-ghost" href="#bulk" data-act="ui-go" data-k="bulkTab" data-v="staff">${icon("upload", "sm")} Excel upload</a><a class="btn btn-ghost" href="#passwords">${icon("shield", "sm")} Passwords</a><button class="btn btn-primary" data-act="staff-edit">${icon("plus", "sm")} Add staff member</button>`)}
   ${!L.departments.length ? `<div class="alert info">${icon("info")}<div><p><b>No departments yet.</b> When you add a HOD or faculty member, choose <b>+ Add a new department…</b> in the Department box to create one on the spot, or <a class="link" href="#departments">add departments first</a>.</p></div></div>` : ""}
   <section class="card stack"><div class="row">${searchBox("Search name, email or employee ID")}</div>
-  ${table(["Name", "Role", "Department", "Employee ID", "Account", ""], list.map(p => { const fp = byId(L.fprofiles, p.id); return `<tr style="${p.is_active ? "" : "opacity:.55"}"><td><b>${esc(p.full_name)}</b><div class="faint" style="font-size:.74rem">${p.email ? esc(p.email) : '<span style="color:var(--warn)">No email yet</span>'}${fp ? " · " + esc(fp.designation) : ""}</div></td><td>${badge(ROLE_LABEL[p.role], p.role === "admin" ? "navy" : p.role === "hod" ? "warn" : "info")}</td><td>${esc(deptName(p.department_id))}</td><td class="mono">${esc(fp?.employee_id || "")}</td><td>${!p.is_active ? sbadge("Disabled") : p.auth_user_id ? badge("Can sign in", "ok") : !p.email ? badge("Needs email", "warn") : badge("No password yet", "warn")}</td><td class="r">${p.id === S.me.id ? '<span class="faint">You</span>' : `<div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${p.is_active ? `<button class="btn btn-ghost btn-sm" data-act="pw-one" data-id="${p.id}" aria-label="Set password" title="Set password">${icon("shield", "sm")}</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="staff-edit" data-id="${p.id}" aria-label="Edit">${icon("pencil", "sm")}</button><button class="btn btn-ghost btn-sm del-btn" data-act="person-del" data-id="${p.id}" aria-label="Delete" title="Delete">${icon("trash", "sm")}</button></div>`}</td></tr>`; }), "No staff yet.")}</section>`;
+  ${table(["Name", "Role", "Department", "Employee ID", "Account", ""], list.map(p => { const fp = byId(L.fprofiles, p.id); return `<tr style="${p.is_active ? "" : "opacity:.55"}"><td><b>${esc(p.full_name)}</b><div class="faint" style="font-size:.74rem">${p.email ? esc(p.email) : '<span style="color:var(--warn)">No email yet</span>'}${fp ? " · " + esc(fp.designation) : ""}</div></td><td>${badge((p.role === "office" && p.permissions?._title) || ROLE_LABEL[p.role], p.role === "admin" ? "navy" : p.role === "hod" ? "warn" : "info")}</td><td>${esc(deptName(p.department_id))}</td><td class="mono">${esc(fp?.employee_id || "")}</td><td>${!p.is_active ? sbadge("Disabled") : p.auth_user_id ? badge("Can sign in", "ok") : !p.email ? badge("Needs email", "warn") : badge("No password yet", "warn")}</td><td class="r">${p.id === S.me.id ? '<span class="faint">You</span>' : `<div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${p.is_active ? `<button class="btn btn-ghost btn-sm" data-act="pw-one" data-id="${p.id}" aria-label="Set password" title="Set password">${icon("shield", "sm")}</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="staff-edit" data-id="${p.id}" aria-label="Edit">${icon("pencil", "sm")}</button><button class="btn btn-ghost btn-sm del-btn" data-act="person-del" data-id="${p.id}" aria-label="Delete" title="Delete">${icon("trash", "sm")}</button></div>`}</td></tr>`; }), "No staff yet.")}</section>`;
 };
 ACT["person-del"] = t => { const p = byId(L.staff, t.dataset.id); if (!p) return; const hodOf = L.departments.filter(d => d.hod_id === p.id).map(d => d.name);
   confirmBox(`Delete ${esc(p.full_name)}?`, `This removes ${ROLE_LABEL[p.role] === "HOD" ? "this HOD" : "this staff member"} and their sign-in account permanently.${hodOf.length ? ` They will also be removed as Head of ${esc(hodOf.join(", "))}.` : ""} Classes they teach or advise will show “Not assigned”; attendance and marks they entered are kept. To keep the person but stop sign-in, edit them and set the account to Disabled instead.`, "Delete permanently", async () => { await q(sb.rpc("admin_delete_person", { p_person: p.id })); await reloadLookups(); toast(`${p.full_name} deleted`, "info"); await refresh(); }); };
@@ -1382,7 +1400,8 @@ ACT["staff-edit"] = t => {
     ${fld({ n: "full_name", l: "Full name", req: true, val: p.full_name || "", ph: "e.g. Dr. R. Lakshmi", attrs: 'minlength="2"' })}
     ${fld({ n: "email", l: "Email (used to sign in)", type: "email", req: false, val: p.email || "", hint: p.auth_user_id ? "Changing it also changes the email they sign in with." : "Needed to sign in. You can add it later." })}
     ${pwField(p)}
-    ${fld({ n: "role", l: "Role", req: true, val: p.role || "faculty", opts: [["faculty", "Faculty"], ["hod", "Head of Department (HOD)"], ["admin", "Administrator"]] })}
+    ${fld({ n: "role", l: "Role", req: true, val: p.role || "faculty", opts: [["faculty", "Faculty"], ["hod", "Head of Department (HOD)"], ["admin", "Administrator"], ["office", "Office staff (Accounts, Librarian, Lab, Stores, Placement…)"]], attrs: 'data-rolesel="1"' })}
+    <div class="field full" id="perm-box" ${["office", "faculty", "hod"].includes(p.role || "faculty") ? "" : "hidden"}><div class="note-box"><b>What can this person open?</b><span class="hint">Pick the extra pages this person can open, on top of what their role already has. An Office user sees only the pages you allow. "View only" hides every add, edit and delete button.</span><div class="stack" style="margin-top:10px"><div class="perm-row" id="title-row" ${p.role === "office" ? "" : "hidden"}><div><b>Job title</b><small>Picking a title fills in the usual pages. You can still change them.</small></div><select class="input" name="office_title" data-titlesel="1" aria-label="Job title">${[["", "Choose…"], ...OFFICE_PRESETS.map(x => [x[0], x[0]])].map(([k, l]) => `<option value="${esc(k)}" ${(p.permissions?._title || "") === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>${OFFICE_MODULES.map(m => { const cur = p.permissions?.[m.key] || ""; return `<div class="perm-row"><div><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" name="perm_${m.key}" data-permchk="${m.key}" ${cur ? "checked" : ""}><b>${m.label}</b></label><small>${m.desc}</small></div>${m.viewOnly ? `<span class="faint" style="font-size:.78rem">View only</span>` : `<label style="display:flex;gap:6px;align-items:center;font-size:.82rem;white-space:nowrap"><input type="checkbox" name="permfull_${m.key}" ${cur === "manage" ? "checked" : ""} ${cur ? "" : "disabled"}>Can add / change</label>`}</div>`; }).join("")}</div></div></div>
     ${fld({ n: "department_id", l: "Department", val: p.department_id || (L.departments.length ? "" : "__new"), opts: [...deptOpts(), ["__new", "+ Add a new department…"]], hint: "Required for HOD and faculty.", attrs: 'data-newdept="1"' })}
     <div class="field full" id="newdept" ${p.department_id || L.departments.length ? "hidden" : ""}><div class="note-box"><b>New department</b><span class="hint">It is created when you click Save.</span><div class="form-grid" style="margin-top:8px">
       ${fld({ n: "new_dept_code", l: "Department code", ph: "e.g. CS", hint: "2–8 capital letters", attrs: 'maxlength="8" style="text-transform:uppercase"' })}
@@ -1393,9 +1412,13 @@ ACT["staff-edit"] = t => {
     ${p.id ? fld({ n: "is_active", l: "Status", val: p.is_active === false ? "0" : "1", opts: [["1", "Active"], ["0", "Disabled (cannot sign in)"]] }) : ""}
   </form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="staff-form" data-busy="Saving…">Save</button>` });
 };
-document.addEventListener("change", e => { if (e.target.dataset?.newdept) { const box = document.getElementById("newdept"); if (box) box.hidden = e.target.value !== "__new"; } });
+document.addEventListener("change", e => { if (e.target.dataset?.rolesel) { const bx = document.getElementById("perm-box"); if (bx) bx.hidden = !["office", "faculty", "hod"].includes(e.target.value); const tr = document.getElementById("title-row"); if (tr) tr.hidden = e.target.value !== "office"; } if (e.target.dataset?.newdept) { const box = document.getElementById("newdept"); if (box) box.hidden = e.target.value !== "__new"; } });
 FORM.staff = async (v, btn) => {
-  const teach = v.role !== "admin";
+  const teach = v.role !== "admin" && v.role !== "office";
+  const perms = ["office", "faculty", "hod"].includes(v.role) ? Object.fromEntries(OFFICE_MODULES.filter(m => v["perm_" + m.key]).map(m => [m.key, !m.viewOnly && v["permfull_" + m.key] ? "manage" : "view"])) : {};
+  const needPages = v.role === "office" && !/Placement|Class in-charge/.test(v.office_title || "");
+  if (v.role === "office" && v.office_title) perms._title = v.office_title;
+  if (needPages && !Object.keys(perms).filter(k => k !== "_title").length) throw new Error("Choose at least one page this person can open (View only or Full access).");
   if (v.department_id === "__new") {
     const code = (v.new_dept_code || "").toUpperCase().trim(), name = (v.new_dept_name || "").trim();
     if (!/^[A-Z]{2,8}$/.test(code)) throw new Error("Enter a department code of 2–8 capital letters, e.g. CS.");
@@ -1407,12 +1430,12 @@ FORM.staff = async (v, btn) => {
   if (teach && !v.department_id) throw new Error("Choose a department for HOD and faculty.");
   if (teach && !v.employee_id && !v.id) throw new Error("Enter the employee ID.");
   if (v.login_password && !v.email) throw new Error("Add an email before setting a password.");
-  const row = { full_name: v.full_name, email: v.email ? v.email.toLowerCase() : null, role: v.role, department_id: v.department_id || null, phone: v.phone || null };
+  const row = { full_name: v.full_name, email: v.email ? v.email.toLowerCase() : null, role: v.role, department_id: v.department_id || null, phone: v.phone || null, permissions: perms };
   if (v.id) row.is_active = v.is_active !== "0";
   const done = await busyBtn(btn); let id = v.id;
   try {
     if (id) await q(sb.from("people").update(row).eq("id", id)); else id = (await q(sb.from("people").insert(row).select("id").single())).id;
-    if (v.employee_id) await q(sb.from("faculty_profiles").upsert({ person_id: id, employee_id: v.employee_id, designation: v.designation || (v.role === "hod" ? "Head of Department" : v.role === "admin" ? "Administrator" : "Faculty") }));
+    if (v.employee_id) await q(sb.from("faculty_profiles").upsert({ person_id: id, employee_id: v.employee_id, designation: v.designation || (v.role === "hod" ? "Head of Department" : v.role === "admin" ? "Administrator" : v.role === "office" ? "Office staff" : "Faculty") }));
     if (v.role === "hod" && v.department_id) await q(sb.from("departments").update({ hod_id: id }).eq("id", v.department_id));
     if (v.role !== "hod") await q(sb.from("departments").update({ hod_id: null }).eq("hod_id", id));
     else await q(sb.from("departments").update({ hod_id: null }).eq("hod_id", id).neq("id", v.department_id || "00000000-0000-0000-0000-000000000000"));
@@ -1562,26 +1585,49 @@ FORM.circular = async (v, btn) => {
 LOAD.admin.fees = () => need(["fees"]);
 VIEWS.admin.fees = () => {
   const f = S.ui.fSt || "due", qq = (S.ui.crudQ || "").toLowerCase(), all = S.data.fees || [];
-  const list = all.filter(x => (f === "all" || x.status === f) && (!qq || ((one(x.student)?.full_name || "") + (one(one(x.student)?.student_profiles)?.register_no || "") + x.fee_head).toLowerCase().includes(qq)));
+  const fD = S.ui.feeDept || "", fY = S.ui.feeYear || "", fC = S.ui.feeSec || "", secOf = x => byId(L.sections, one(one(x.student)?.student_profiles)?.section_id);
+  const list = all.filter(x => (f === "all" || x.status === f) && (!fD || one(x.student)?.department_id === fD) && (!fY || String(secOf(x)?.year) === fY) && (!fC || secOf(x)?.id === fC) && (!qq || ((one(x.student)?.full_name || "") + (one(one(x.student)?.student_profiles)?.register_no || "") + x.fee_head).toLowerCase().includes(qq)));
   const sum = s => all.filter(x => x.status === s).reduce((t, x) => t + Number(x.amount), 0);
   return `${pageHead("Fees", "Add fee demands, record payments and issue receipts.", `<button class="btn btn-primary" data-act="fee-new">${icon("plus", "sm")} Add fee</button>`)}
   <div class="grid g3">${stat("Pending", inr(sum("due")), `${all.filter(x => x.status === "due").length} records`, "alert", "warn")}${stat("Collected", inr(sum("paid")), `${all.filter(x => x.status === "paid").length} receipts`, "ok", "ok")}${stat("Waived", inr(sum("waived")), "", "wallet", "")}</div>
   <section class="card stack"><div class="row between">${chips("fSt", [["due", "Pending"], ["paid", "Paid"], ["waived", "Waived"], ["all", "All"]], f)}${searchBox("Search student or fee")}</div>
+  <div class="row" style="gap:8px;flex-wrap:wrap"><select class="input" data-ui="feeDept" aria-label="Department" style="max-width:220px"><option value="">All departments</option>${deptOpts().map(([k, l]) => `<option value="${k}" ${fD === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select><select class="input" data-ui="feeYear" aria-label="Year" style="max-width:140px"><option value="">All years</option>${[1, 2, 3, 4].map(y => `<option value="${y}" ${fY === String(y) ? "selected" : ""}>${ROMAN[y]} year</option>`).join("")}</select><select class="input" data-ui="feeSec" aria-label="Class" style="max-width:240px"><option value="">All classes</option>${secOpts().map(([k, l]) => `<option value="${k}" ${fC === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>${fD || fY || fC ? `<span class="muted" style="align-self:center">${list.length} records · ${inr(list.reduce((t, x) => t + Number(x.amount), 0))}</span>` : ""}</div>
   ${table(["Student", "Particulars", ">Amount", "Due", "Status", ""], list.slice(0, 500).map(x => { const st = one(x.student); return `<tr><td><b>${esc(st?.full_name || "")}</b><div class="faint mono" style="font-size:.74rem">${esc(one(st?.student_profiles)?.register_no || "")}</div></td><td>${esc(x.fee_head)}</td><td class="r num">${inr(x.amount)}</td><td class="num">${fmtDate(x.due_date)}</td><td>${sbadge(x.status === "due" && x.due_date < TODAY ? "Overdue" : stLabel(x.status))}${x.receipt_no ? `<div class="faint mono" style="font-size:.72rem">${esc(x.receipt_no)}</div>` : ""}</td><td class="r"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${x.status === "due" ? `<button class="btn btn-primary btn-sm" data-act="fee-pay" data-id="${x.id}">Record payment</button><button class="btn btn-ghost btn-sm" data-act="fee-waive" data-id="${x.id}">Waive</button><button class="btn btn-ghost btn-sm" data-act="fee-del" data-id="${x.id}" aria-label="Delete">${icon("trash", "sm")}</button>` : x.status === "paid" ? `<button class="btn btn-ghost btn-sm" data-act="receipt" data-id="${x.id}">${icon("receipt", "sm")} Receipt</button>` : ""}</div></td></tr>`; }), all.length ? "No matches." : "No fee records yet.")}</section>`;
 };
-ACT["fee-new"] = () => openModal({ title: "Add fee", wide: true, body: `<form id="fee-form" data-form="fee" novalidate class="form-grid">
-  ${fld({ n: "target", l: "Apply to", req: true, val: "class", opts: [["class", "Every active student in a class"], ["one", "One student (by register number)"]] })}
+const FEE_TARGETS = [["class", "One class"], ["dept", "A whole department"], ["deptyear", "A department and year"], ["year", "One year, all departments"], ["all", "Every student in the college"], ["one", "One student (by register number)"]];
+const feeSections = v => L.sections.filter(s => v.target === "all" || (v.target === "class" ? s.id === v.section_id : (["dept", "deptyear"].includes(v.target) ? courseOf(s)?.department_id === v.department_id : true) && (["deptyear", "year"].includes(v.target) ? String(s.year) === String(v.year) : true)));
+function feeToggle() {
+  const t = document.querySelector('#fee-form select[name="target"]'); if (!t) return;
+  const show = (n, on) => { const el = document.querySelector(`#fee-form [name="${n}"]`)?.closest(".field"); if (el) el.hidden = !on; };
+  show("department_id", ["dept", "deptyear"].includes(t.value)); show("year", ["deptyear", "year"].includes(t.value)); show("section_id", t.value === "class"); show("register_no", t.value === "one");
+  const hint = document.getElementById("fee-scope"); if (hint) { const f = Object.fromEntries(new FormData(document.getElementById("fee-form"))); const n = t.value === "one" ? 0 : feeSections(f).length; hint.textContent = t.value === "one" ? "" : `This covers ${n} class${n === 1 ? "" : "es"}.`; }
+}
+document.addEventListener("change", e => { if (e.target.closest?.("#fee-form")) feeToggle(); });
+ACT["fee-new"] = () => { openModal({ title: "Add fee", wide: true, body: `<form id="fee-form" data-form="fee" novalidate class="form-grid">
+  ${fld({ n: "target", l: "Apply to", req: true, val: "class", opts: FEE_TARGETS })}
+  ${fld({ n: "department_id", l: "Department", opts: deptOpts() })}
+  ${fld({ n: "year", l: "Year", opts: [1, 2, 3, 4].map(y => [y, `${ROMAN[y]} year`]) })}
   ${fld({ n: "section_id", l: "Class", opts: secOpts() })}
-  ${fld({ n: "register_no", l: "Register number", hint: "Only when applying to one student." })}
+  ${fld({ n: "register_no", l: "Register number" })}
+  <div class="field full"><span class="hint" id="fee-scope"></span></div>
   ${fld({ n: "fee_head", l: "Particulars", req: true, ph: "e.g. Tuition fee – Semester III" })}
   ${fld({ n: "amount", l: "Amount (₹)", type: "number", req: true, attrs: 'min="1" step="0.01"' })}
-  ${fld({ n: "due_date", l: "Due date", type: "date", req: true })}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="fee-form" data-busy="Saving…">Add</button>` });
+  ${fld({ n: "due_date", l: "Due date", type: "date", req: true })}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="fee-form" data-busy="Saving…">Add</button>` }); feeToggle(); };
 FORM.fee = async (v, btn) => {
-  let ids;
-  if (v.target === "class") { if (!v.section_id) throw new Error("Choose a class."); ids = (await roster(v.section_id)).map(s => s.id); if (!ids.length) throw new Error("This class has no active students."); }
-  else { if (!v.register_no) throw new Error("Enter the register number."); const r = await q(sb.from("student_profiles").select("person_id").ilike("register_no", v.register_no.trim()).maybeSingle()); if (!r) throw new Error("No student has that register number."); ids = [r.person_id]; }
-  const done = await busyBtn(btn); try { await q(sb.from("fee_records").insert(ids.map(id => ({ student_id: id, fee_head: v.fee_head, amount: Number(v.amount), due_date: v.due_date })))); } finally { done(); }
-  closeModal(); toast(`Fee added for ${ids.length} student${ids.length > 1 ? "s" : ""}`); refresh();
+  let ids, label;
+  if (v.target === "one") { if (!v.register_no) throw new Error("Enter the register number."); const r = await q(sb.from("student_profiles").select("person_id").ilike("register_no", v.register_no.trim()).maybeSingle()); if (!r) throw new Error("No student has that register number."); ids = [r.person_id]; label = "1 student"; }
+  else {
+    if (v.target === "class" && !v.section_id) throw new Error("Choose a class.");
+    if (["dept", "deptyear"].includes(v.target) && !v.department_id) throw new Error("Choose a department.");
+    if (["deptyear", "year"].includes(v.target) && !v.year) throw new Error("Choose a year.");
+    const secs = feeSections(v).map(s => s.id); if (!secs.length) throw new Error("No class matches that choice.");
+    const rows = []; for (let i = 0; i < secs.length; i += 40) rows.push(...await fetchAll(() => sb.from("student_profiles").select("person_id").in("section_id", secs.slice(i, i + 40)).eq("status", "Active")));
+    ids = [...new Set(rows.map(r => r.person_id))]; if (!ids.length) throw new Error("There are no active students in that choice.");
+    label = `${ids.length} student${ids.length > 1 ? "s" : ""} in ${secs.length} class${secs.length > 1 ? "es" : ""}`;
+  }
+  const go = async () => { for (let i = 0; i < ids.length; i += 400) await q(sb.from("fee_records").insert(ids.slice(i, i + 400).map(id => ({ student_id: id, fee_head: v.fee_head, amount: Number(v.amount), due_date: v.due_date })))); closeModal(); toast(`Fee added for ${ids.length} student${ids.length > 1 ? "s" : ""}`); refresh(); };
+  if (ids.length > 1) { closeModal(); confirmBox("Add this fee?", `${esc(v.fee_head)} · ${inr(Number(v.amount))} each · due ${fmtDate(v.due_date)}<br>For ${label}. Total ${inr(Number(v.amount) * ids.length)}.`, "Add fee", go, false); return; }
+  const done = await busyBtn(btn); try { await go(); } finally { done(); }
 };
 ACT["fee-pay"] = t => openModal({ title: "Record payment", body: `<form id="pay-form" data-form="pay" novalidate class="stack"><input type="hidden" name="id" value="${t.dataset.id}">${fld({ n: "mode", l: "Payment mode", req: true, opts: ["Cash", "UPI", "Card", "Bank transfer", "Demand draft", "Cheque"] })}${fld({ n: "paid_on", l: "Paid on", type: "date", req: true, val: TODAY })}<p class="muted">A receipt number is generated automatically.</p></form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="pay-form">Save</button>` });
 FORM.pay = async (v, btn) => { const done = await busyBtn(btn); try { await q(sb.from("fee_records").update({ status: "paid", payment_mode: v.mode, paid_on: v.paid_on }).eq("id", v.id)); } finally { done(); } closeModal(); toast("Payment recorded"); refresh(); };
@@ -2569,8 +2615,8 @@ async function logLogin() {
 const dayRange = ds => [new Date(ds + "T00:00:00+05:30").toISOString(), new Date(ds + "T24:00:00+05:30").toISOString()];
 const timeIST = ts => new Date(ts).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
 function ago(ts) { const s = Math.max(0, (Date.now() - new Date(ts).getTime()) / 1000); if (s < 60) return "just now"; if (s < 3600) return Math.floor(s / 60) + " min ago"; if (s < 86400) return Math.floor(s / 3600) + " h ago"; return fmtShort(new Date(new Date(ts).getTime() + 19800000).toISOString().slice(0, 10)); }
-const ROLE_LBL = { student: "Student", faculty: "Faculty", hod: "HOD", admin: "Admin" };
-const ROLE_TN = { student: "info", faculty: "ok", hod: "warn", admin: "plain" };
+const ROLE_LBL = { student: "Student", faculty: "Faculty", hod: "HOD", admin: "Admin", office: "Office" };
+const ROLE_TN = { student: "info", faculty: "ok", hod: "warn", admin: "plain", office: "info" };
 
 FETCH.logins = async () => { const [a, b] = dayRange(S.ui.logDate || TODAY);
   return q(sb.from("login_log").select("id,person_id,role,at,device,person:people(full_name,department_id)").gte("at", a).lt("at", b).order("at", { ascending: false }).limit(3000)); };
@@ -3123,8 +3169,19 @@ ACT["satt-template"] = () => saveXlsx("staff-attendance-template.xlsx", [["Emplo
 const monthOf = () => S.ui.saMonth || TODAY.slice(0, 7);
 const monthRange = m => { const [y, mo] = m.split("-").map(Number); return [`${m}-01`, `${m}-${pad(new Date(y, mo, 0).getDate())}`]; };
 FETCH.satt = () => { const [a, b] = monthRange(monthOf()); return fetchAll(() => sb.from("staff_attendance").select("person_id,on_date,in_time,out_time,status,source").gte("on_date", a).lte("on_date", b).order("on_date")); };
-const lateMin = () => (PERIOD_MIN[0]?.[0] ?? 540) + 15;
-const isLate = r => (r.status === "present" || r.status === "half") && r.in_time && toMin(r.in_time) > lateMin();
+const WH = () => ({ start: S.settings?.staff_work_start || "08:00", end: S.settings?.staff_work_end || "16:00", late: S.settings?.staff_late_after || "08:15" });
+const lateMin = () => toMin(WH().late);
+const isLate = r => (r.status === "present" || r.status === "half") && r.in_time && toMin(r.in_time) >= lateMin();
+const isEarly = r => (r.status === "present" || r.status === "half") && r.out_time && toMin(r.out_time) < toMin(WH().end);
+const whLine = () => { const w = WH(); return `${fmtT(w.start + ":00")} to ${fmtT(w.end + ":00")} · late from ${fmtT(w.late + ":00")}`; };
+const whFields = () => { const w = WH(); return fld({ n: "start", l: "Work starts", type: "time", req: true, val: w.start }) + fld({ n: "late", l: "Late from", type: "time", req: true, val: w.late, hint: "Someone who punches in at this time or later is shown as Late." }) + fld({ n: "end", l: "Work ends", type: "time", req: true, val: w.end }); };
+ACT["sa-hours"] = () => openModal({ title: "Staff working hours", body: `<form id="wh-form" data-form="sahours" novalidate class="form-grid">${whFields()}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="wh-form" data-busy="Saving…">Save</button>` });
+FORM.sahours = async (v, btn) => {
+  if (!(v.start < v.late && v.late <= v.end)) throw new Error("Order the times: work starts, then late from, then work ends.");
+  const done = await busyBtn(btn);
+  try { S.settings = await q(sb.from("settings").update({ staff_work_start: v.start, staff_late_after: v.late, staff_work_end: v.end }).eq("id", S.settings.id).select().single()); } finally { done(); }
+  closeModal(); toast("Working hours saved", "ok"); rerender();
+};
 const hoursOf = r => r.in_time && r.out_time ? ((toMin(r.out_time) - toMin(r.in_time)) / 60).toFixed(1) + " h" : "–";
 const staffScope = () => L.staff.filter(s => (s.role === "faculty" || s.role === "hod") && (S.me.role !== "hod" || s.department_id === S.me.department_id) && (!S.ui.dept_satt || s.department_id === S.ui.dept_satt)).sort((a, b) => a.full_name.localeCompare(b.full_name));
 const ecode = id => L.fprofiles.find(p => p.person_id === id)?.employee_id || "";
@@ -3138,7 +3195,7 @@ const saLegend = () => `<div class="sa-legend">${SA_ORDER.map(k => `<span><i cla
 /* ---------- admin: change a day's status ---------- */
 ACT["sa-edit"] = t => saEdit(t.dataset.pid, t.dataset.date);
 function saEdit(pid, date) {
-  if (S.me.role !== "admin") return; if (date > TODAY) return toast("You cannot change a future date.", "info");
+  if (!saCanEdit()) return; if (date > TODAY) return toast("You cannot change a future date.", "info");
   const r = (S.data.satt || []).find(x => x.person_id === pid && x.on_date === date), st = r?.status || "present";
   openModal({ title: "Change attendance", body: `<form id="sae-form" data-form="saedit" novalidate class="stack"><input type="hidden" name="pid" value="${pid}"><input type="hidden" name="date" value="${date}">
     <p style="margin:0"><b>${esc(staffName(pid))}</b><br><span class="muted">${fmtDate(date)} · ${r ? `now ${esc(SA_LABEL[r.status])}, ${r.source === "manual" ? "changed by hand" : "from biometric"}` : "no record yet"}</span></p>
@@ -3164,24 +3221,29 @@ FORM.saedit = async (v, btn) => {
 /* ---------- views ---------- */
 function saUpload() {
   const B = S.ui.satt, N = 40;
-  return `<section class="card stack"><div class="row between"><div><h2 style="margin:0">${icon("upload")} Upload biometric report</h2><span class="muted" style="font-size:.82rem">Export the attendance report from your biometric software as Excel or CSV and upload it here. Works with daily summaries (in/out times) or raw punch logs.</span></div><button class="btn btn-ghost btn-sm" data-act="satt-template">${icon("download", "sm")} Sample sheet</button></div>
+  return `<section class="card stack"><b>Working hours for this upload</b><span class="muted" style="font-size:.82rem">Check these before you choose the file. Staff who punch in at the “Late from” time or later are shown as Late.</span>
+  <form id="wh-inline" data-form="sahours" novalidate class="form-grid">${whFields()}<div class="field" style="align-self:end"><button class="btn btn-primary" type="submit" data-busy="Saving…">Save hours</button></div></form></section>
+  <section class="card stack"><div class="row between"><div><h2 style="margin:0">${icon("upload")} Upload biometric report</h2><span class="muted" style="font-size:.82rem">Export the attendance report from your biometric software as Excel or CSV and upload it here. Works with daily summaries (in/out times) or raw punch logs.</span></div><button class="btn btn-ghost btn-sm" data-act="satt-template">${icon("download", "sm")} Sample sheet</button></div>
   <label class="dropzone" for="sa-file">${icon("upload", "lg")}<b>Choose Excel or CSV file</b><span class="muted">.xlsx, .xls or .csv</span><input type="file" id="sa-file" accept=".xlsx,.xls,.csv" hidden data-change="satt-file"></label>
   <div class="alert info">${icon("info")}<div><p>Staff are matched by <b>Employee Code</b> = the Employee ID in this app. Columns understood: Employee Code, Date, In Time, Out Time, Punch Time, Status. Uploading the same day again simply updates it, except days you changed by hand.</p></div></div></section>
-  ${B ? `<section class="card stack"><div class="row between"><div><h2 style="margin:0">${esc(B.file)}</h2><span class="muted">${B.rows.length} records · ${new Set(B.rows.map(r => r.person_id)).size} staff · ${B.rows.length ? fmtShort(B.rows[0].on_date) + " – " + fmtShort(B.rows[B.rows.length - 1].on_date) : ""}${B.skipped ? ` · ${B.skipped} holiday/week-off rows skipped` : ""}</span></div>
+  ${B ? `<section class="card stack"><div class="row between"><div><h2 style="margin:0">${esc(B.file)}</h2><span class="muted">Hours ${esc(whLine())} · ${B.rows.filter(isLate).length} late · ${B.rows.filter(isEarly).length} left early · ${B.rows.length} records · ${new Set(B.rows.map(r => r.person_id)).size} staff · ${B.rows.length ? fmtShort(B.rows[0].on_date) + " – " + fmtShort(B.rows[B.rows.length - 1].on_date) : ""}${B.skipped ? ` · ${B.skipped} holiday/week-off rows skipped` : ""}</span></div>
     <div class="row"><button class="btn btn-ghost" data-act="satt-clear">Cancel</button><button class="btn btn-primary" data-act="satt-save" data-busy="Saving…" ${B.rows.length ? "" : "disabled"}>Save ${B.rows.length} records</button></div></div>
     ${B.bad.length ? `<div class="alert warn">${icon("alert")}<div><p><b>${B.bad.length} row${B.bad.length > 1 ? "s" : ""} will be skipped:</b> ${[...new Set(B.bad.map(b => `${esc(b.code)} (${esc(b.why)})`))].slice(0, 8).join(", ")}${new Set(B.bad.map(b => b.code + b.why)).size > 8 ? "…" : ""}</p></div></div>` : ""}
-    ${table(["Staff", "Date", "In", "Out", "Hours", "Status"], B.rows.slice(0, N).map(r => `<tr><td>${esc(staffName(r.person_id))}</td><td>${fmtShort(r.on_date)}</td><td>${fmtT(r.in_time)}</td><td>${fmtT(r.out_time)}</td><td>${hoursOf(r)}</td><td>${badge(SA_LABEL[r.status], SA_TONE[r.status])}</td></tr>`), "Nothing to import.")}
+    ${table(["Staff", "Date", "In", "Out", "Hours", "Status"], B.rows.slice(0, N).map(r => `<tr><td>${esc(staffName(r.person_id))}</td><td>${fmtShort(r.on_date)}</td><td>${fmtT(r.in_time)}${isLate(r) ? ` ${badge("Late", "warn")}` : ""}</td><td>${fmtT(r.out_time)}${isEarly(r) ? ` ${badge("Early", "info")}` : ""}</td><td>${hoursOf(r)}</td><td>${badge(SA_LABEL[r.status], SA_TONE[r.status])}</td></tr>`), "Nothing to import.")}
     ${B.rows.length > N ? `<p class="muted">Showing the first ${N} of ${B.rows.length} records.</p>` : ""}</section>` : ""}`;
 }
 function saDaily() {
-  const d = S.ui.saDate || TODAY, adm = S.me.role === "admin", recs = idxRecs((S.data.satt || []).filter(r => r.on_date === d)), list = staffScope(), R = s => recs[s.id + "|" + d];
+  const d = S.ui.saDate || TODAY, adm = saCanEdit(), notify = S.me.role === "admin", recs = idxRecs((S.data.satt || []).filter(r => r.on_date === d)), list = staffScope(), R = s => recs[s.id + "|" + d];
   const cnt = k => list.filter(s => R(s)?.status === k).length, none = list.filter(s => !R(s)).length, late = list.filter(s => R(s) && isLate(R(s))).length, away = list.filter(s => ["od", "cl", "pl", "leave"].includes(R(s)?.status)).length;
-  return `<div class="row between" style="flex-wrap:wrap;gap:8px"><span class="muted">${fmtDate(d)}</span><div class="row" style="gap:8px"><button class="btn btn-ghost btn-sm" data-act="sa-report" data-kind="daily" data-d="${d}" data-busy="Preparing…">${icon("download", "sm")} Daily report</button>${adm ? `<button class="btn btn-primary btn-sm" data-act="sa-notify">${icon("send", "sm")} Send messages</button>` : ""}</div></div>
-  <div class="grid g4">${stat("Present", cnt("present"), late ? `${late} came late` : "", "check", "ok")}${stat("Half day", cnt("half"), "", "clock", "warn")}${stat("Absent", cnt("absent"), "", "x", "bad")}${stat("On duty / leave", away, "OD, CL, paid leave", "calendar")}${stat("No data", none, "not in the report", "info")}</div>
-  ${table(["Code", "Staff", "Department", "In", "Out", "Hours", "Status", ...(adm ? [""] : [])], list.map(s => { const r = R(s); return `<tr><td>${esc(ecode(s.id))}</td><td><b>${esc(s.full_name)}</b></td><td>${esc(deptName(s.department_id))}</td><td>${r ? fmtT(r.in_time) + (isLate(r) ? ` ${badge("Late", "warn")}` : "") : "–"}</td><td>${r ? fmtT(r.out_time) : "–"}</td><td>${r ? hoursOf(r) : "–"}</td><td>${r ? badge(SA_LABEL[r.status], SA_TONE[r.status]) : `<span class="muted">No data</span>`}</td>${adm ? `<td class="r"><button class="btn btn-ghost btn-sm" data-act="sa-edit" data-pid="${s.id}" data-date="${d}" aria-label="Change attendance of ${esc(s.full_name)}">${icon("pencil", "sm")} Change</button></td>` : ""}</tr>`; }), "No staff found.")}`;
+  const F = S.ui.saF || "", FL = { present: "Present", late: "Late", half: "Half day", absent: "Absent", leave: "On duty / leave", none: "No data" }, PRED = { present: s => R(s)?.status === "present", late: s => R(s) && isLate(R(s)), half: s => R(s)?.status === "half", absent: s => R(s)?.status === "absent", leave: s => ["od", "cl", "pl", "leave"].includes(R(s)?.status), none: s => !R(s) }, shown = PRED[F] ? list.filter(PRED[F]) : list;
+  const tile = (k, inner) => `<button class="sa-tile" aria-pressed="${F === k}" data-act="ui" data-k="saF" data-v="${F === k ? "" : k}" aria-label="Show ${FL[k]} list">${inner}</button>`;
+  return `<div class="row between" style="flex-wrap:wrap;gap:8px"><span class="muted">${fmtDate(d)} · Working hours ${esc(whLine())}${adm && S.me.role === "admin" ? ` <button class="btn btn-ghost btn-sm" data-act="sa-hours">Change</button>` : ""}</span><div class="row" style="gap:8px"><button class="btn btn-ghost btn-sm" data-act="sa-report" data-kind="daily" data-d="${d}" data-busy="Preparing…">${icon("download", "sm")} Daily report</button>${notify ? `<button class="btn btn-primary btn-sm" data-act="sa-notify">${icon("send", "sm")} Send messages</button>` : ""}</div></div>
+  <div class="sa-tiles">${tile("present", stat("Present", cnt("present"), "tap to see the list", "check", "ok"))}${tile("late", stat("Late", late, `from ${fmtT(WH().late + ":00")}`, "alert", "warn"))}${tile("half", stat("Half day", cnt("half"), "", "clock", "warn"))}${tile("absent", stat("Absent", cnt("absent"), "tap to see the list", "x", "bad"))}${tile("leave", stat("On duty / leave", away, "OD, CL, paid leave", "calendar"))}${tile("none", stat("No data", none, "not in the report", "info"))}</div>
+  ${F ? `<div class="row between"><span><b>${esc(FL[F])}</b> · ${shown.length} of ${list.length} staff</span><button class="btn btn-ghost btn-sm" data-act="ui" data-k="saF" data-v="">Show everyone</button></div>` : ""}
+  ${table(["Code", "Staff", "Department", "In", "Out", "Hours", "Status", ...(adm ? [""] : [])], shown.map(s => { const r = R(s); return `<tr><td>${esc(ecode(s.id))}</td><td><b>${esc(s.full_name)}</b></td><td>${esc(deptName(s.department_id))}</td><td>${r ? fmtT(r.in_time) + (isLate(r) ? ` ${badge("Late", "warn")}` : "") : "–"}</td><td>${r ? fmtT(r.out_time) + (isEarly(r) ? ` ${badge("Early", "info")}` : "") : "–"}</td><td>${r ? hoursOf(r) : "–"}</td><td>${r ? badge(SA_LABEL[r.status], SA_TONE[r.status]) : `<span class="muted">No data</span>`}</td>${adm ? `<td class="r"><button class="btn btn-ghost btn-sm" data-act="sa-edit" data-pid="${s.id}" data-date="${d}" aria-label="Change attendance of ${esc(s.full_name)}">${icon("pencil", "sm")} Change</button></td>` : ""}</tr>`; }), F ? `No staff in “${FL[F]}” on this day.` : "No staff found.")}`;
 }
 function saRegister() {
-  const [a, b] = monthRange(monthOf()), days = saDays(a, b), list = staffScope(), m = idxRecs(S.data.satt || []), adm = S.me.role === "admin";
+  const [a, b] = monthRange(monthOf()), days = saDays(a, b), list = staffScope(), m = idxRecs(S.data.satt || []), adm = saCanEdit();
   const head = `<tr><th class="sa-first">Staff</th>${days.map(d => `<th class="sa-d${dowOf(d) === 0 ? " sun" : ""}"><b>${+d.slice(8)}</b><small>${DOW1[dowOf(d)]}</small></th>`).join("")}${["P", "H", "A", "OD", "CL", "PL", "L", "Late", "%"].map(h => `<th class="sa-t">${h}</th>`).join("")}</tr>`;
   const rows = list.map(s => { const rs = days.map(d => m[s.id + "|" + d]).filter(Boolean), c = tally(rs);
     return `<tr><td class="sa-first"><b>${esc(s.full_name)}</b><small>${esc(ecode(s.id))} · ${esc(deptName(s.department_id))}</small></td>${days.map(d => { const r = m[s.id + "|" + d], sun = dowOf(d) === 0 ? " sun" : "", edit = adm && d <= TODAY;
@@ -3196,7 +3258,7 @@ function saRegister() {
 const saRange = (a, b) => fetchAll(() => sb.from("staff_attendance").select("person_id,on_date,in_time,out_time,status").gte("on_date", a).lte("on_date", b).order("on_date"));
 function saReports() {
   const d = S.ui.saRepDate || TODAY, w = S.ui.saRepWeek || TODAY, mo = S.ui.saRepMonth || TODAY.slice(0, 7), ws = weekStart(w), we = addDays(ws, 6);
-  return `<div class="row filter-row" style="align-items:flex-end;flex-wrap:wrap">${S.me.role === "admin" ? deptSelect("dept_satt") : `<span class="muted">${esc(deptName(S.me.department_id))} staff</span>`}</div>
+  return `<div class="row filter-row" style="align-items:flex-end;flex-wrap:wrap">${saSeeAll() ? deptSelect("dept_satt") : `<span class="muted">${esc(deptName(S.me.department_id))} staff</span>`}</div>
   <div class="grid g3">
     <div class="card stack sa-rep"><h3>${icon("calendar")} Daily report</h3><p class="muted">One day: in and out time, hours, late and status of every staff.</p><div class="field"><label for="sr-d">Date</label><input class="input" type="date" id="sr-d" value="${d}" max="${TODAY}" data-ui="saRepDate"></div><button class="btn btn-primary" data-act="sa-report" data-kind="daily" data-d="${d}" data-busy="Preparing…">${icon("download", "sm")} Generate daily report</button></div>
     <div class="card stack sa-rep"><h3>${icon("calendar")} Weekly report</h3><p class="muted">Monday to Sunday, day by day: <b>${fmtShort(ws)} – ${fmtShort(we)}</b>.</p><div class="field"><label for="sr-w">Any date in the week</label><input class="input" type="date" id="sr-w" value="${w}" max="${TODAY}" data-ui="saRepWeek"></div><button class="btn btn-primary" data-act="sa-report" data-kind="weekly" data-d="${w}" data-busy="Preparing…">${icon("download", "sm")} Generate weekly report</button></div>
@@ -3232,7 +3294,7 @@ ACT["sa-notify"] = () => {
   const ck = (name, on, title, sub) => `<label class="san-o"><input type="checkbox" name="${name}" ${on ? "checked" : ""}><span><b>${title}</b><small>${sub}</small></span></label>`;
   openModal({ title: "Message staff about attendance", body: `<form id="san-form" data-form="sanotify" novalidate class="stack"><input type="hidden" name="date" value="${d}">
     <p style="margin:0" class="muted">Every person gets their own message for <b>${fmtDate(d)}</b>.</p>
-    <div class="stack san-grp"><b>Who</b>${ck("k_absent", true, "Absent", n.absent + " staff")}${ck("k_late", true, "Late", n.late + " staff · came after " + fmtT(hhmm(lateMin())))}${ck("k_present", false, "Present", n.present + " staff · on time")}</div>
+    <div class="stack san-grp"><b>Who</b>${ck("k_absent", true, "Absent", n.absent + " staff")}${ck("k_late", true, "Late", n.late + " staff · came at or after " + fmtT(hhmm(lateMin())))}${ck("k_present", false, "Present", n.present + " staff · on time")}</div>
     <div class="stack san-grp"><b>How</b>${ck("c_push", true, "App notification", "to staff who turned notifications on")}${ck("c_whatsapp", true, "WhatsApp", "needs the staff phone number")}${ck("c_sms", false, "SMS", "needs the staff phone number")}</div>
     <div class="alert info">${icon("info")}<div><p>Automatic WhatsApp and SMS need the college's provider account. Until then use <b>Send from my phone</b>: your own WhatsApp opens for each person with the message ready. Only staff with a phone number saved can be reached.</p></div></div></form>`,
     foot: `<button class="btn btn-ghost" data-act="close-modal" style="margin-right:auto">Cancel</button><button class="btn btn-ghost" type="button" data-act="sa-manual" data-busy="Preparing…">${icon("phone", "sm")} Send from my phone</button><button class="btn btn-primary" type="submit" form="san-form" data-busy="Sending…">${icon("send", "sm")} Send now</button>` });
@@ -3242,7 +3304,7 @@ FORM.sanotify = async (v, btn) => {
   if (!kinds.length) throw new Error("Tick at least one of Absent, Late or Present."); if (!channels.length) throw new Error("Choose how to send: app notification, WhatsApp or SMS.");
   const done = await busyBtn(btn);
   try {
-    const { data, error } = await sb.functions.invoke("send-alert", { body: { action: "attendance", date: v.date, kinds, channels, late_after: hhmm(lateMin()) } });
+    const { data, error } = await sb.functions.invoke("send-alert", { body: { action: "attendance", date: v.date, kinds, channels, late_after: hhmm(lateMin() - 1) } });
     let msg = data?.error; if (error && !msg) { try { msg = (await error.context.json()).error; } catch {} msg = msg || error.message; } if (msg) throw new Error(msg);
     const lab = { push: "App notification", whatsapp: "WhatsApp", sms: "SMS" };
     openModal({ title: "Messages sent", body: `<div class="stack"><p style="margin:0"><b>${data.recipients}</b> staff were messaged for ${fmtDate(data.date)} (${data.absent} absent, ${data.late} late, ${data.present} present).</p>${channels.map(c => `<p style="margin:0">${lab[c]}: ${esc(RES_TXT(c, data[c]))}</p>`).join("")}</div>`, foot: `<button class="btn btn-primary" data-act="close-modal">Done</button>` });
@@ -3251,16 +3313,17 @@ FORM.sanotify = async (v, btn) => {
 };
 
 /* ---------- page ---------- */
+const saCanEdit = () => typeof canManage === "function" && canManage("staff_attendance"), saSeeAll = () => S.me.role === "admin" || (typeof canView === "function" && canView("staff_attendance"));
 const saFilters = daily => `<div class="row filter-row" style="align-items:flex-end;flex-wrap:wrap">
   ${daily ? `<div class="field" style="max-width:190px"><label for="sa-d">Date</label><input class="input" type="date" id="sa-d" value="${S.ui.saDate || TODAY}" max="${TODAY}" data-ui="saDate" data-sadate="1"></div>` : `<div class="field" style="max-width:190px"><label for="sa-m">Month</label><input class="input" type="month" id="sa-m" value="${monthOf()}" max="${TODAY.slice(0, 7)}" data-ui="saMonth" data-reload="1"></div>`}
-  ${S.me.role === "admin" ? deptSelect("dept_satt") : ""}</div>`;
+  ${saSeeAll() ? deptSelect("dept_satt") : ""}</div>`;
 document.addEventListener("change", e => { if (e.target.dataset?.sadate) { const m = (e.target.value || "").slice(0, 7); if (m && m !== monthOf()) { S.ui.saMonth = m; refresh(); } } });
 LOAD.admin.staffatt = () => { S.ui.saMonth = S.ui.saMonth || TODAY.slice(0, 7); return need(["satt"]); };
 LOAD.hod.staffatt = LOAD.admin.staffatt;
-const saView = () => { const adm = S.me.role === "admin", tab = S.ui.saTab || "daily", items = [["daily", "Daily"], ["monthly", "Monthly register"], ["reports", "Reports"], ...(adm ? [["upload", "Upload from biometric"]] : [])];
-  return `${pageHead("Staff Attendance", adm ? "Day-wise attendance of staff from the biometric machine. You can change any day by hand." : `Attendance of ${esc(deptName(S.me.department_id))} staff, taken from the biometric machine.`)}
+const saView = () => { const adm = saCanEdit(), all = saSeeAll(), tab = S.ui.saTab || "daily", items = [["daily", "Daily"], ["monthly", "Monthly register"], ["reports", "Reports"], ...(adm ? [["upload", "Upload from biometric"]] : [])];
+  return `${pageHead("Staff Attendance", all ? (adm ? "Day-wise attendance of staff from the biometric machine. You can change any day by hand." : "Day-wise attendance of staff from the biometric machine (view only).") : `Attendance of ${esc(deptName(S.me.department_id))} staff, taken from the biometric machine.`)}
   <section class="card stack">${tabs("saTab", items, tab)}${tab === "upload" && adm ? saUpload() : tab === "reports" ? saReports() : `${saFilters(tab === "daily")}${tab === "daily" ? saDaily() : saRegister()}`}</section>`; };
-VIEWS.admin.staffatt = saView; VIEWS.hod.staffatt = saView;
+VIEWS.admin.staffatt = saView; VIEWS.hod.staffatt = saView; VIEWS.office = VIEWS.office || {}; LOAD.office = LOAD.office || {}; VIEWS.office.staffatt = saView; LOAD.office.staffatt = LOAD.admin.staffatt;
 
 /* ---------- Staff: my own attendance (calendar) ---------- */
 FETCH.myatt = () => { const [a, b] = monthRange(monthOf()); return q(sb.from("staff_attendance").select("on_date,in_time,out_time,status").eq("person_id", S.me.id).gte("on_date", a).lte("on_date", b).order("on_date")); };
@@ -3376,7 +3439,7 @@ ACT["sa-manual"] = async t => {
   const f = document.getElementById("san-form"), kinds = ["absent", "late", "present"].filter(k => f?.elements["k_" + k]?.checked), date = f?.elements.date.value;
   if (!kinds.length) return toast("Tick at least one of Absent, Late or Present.", "bad");
   const done = await busyBtn(t);
-  try { const d = await manualInvoke({ action: "attendance", date, kinds, channels: [], late_after: hhmm(lateMin()) }); manualSend(`Send from my phone · ${d.items.length} staff`, d.items); }
+  try { const d = await manualInvoke({ action: "attendance", date, kinds, channels: [], late_after: hhmm(lateMin() - 1) }); manualSend(`Send from my phone · ${d.items.length} staff`, d.items); }
   catch (er) { toast(errMsg(er), "bad"); } finally { done(); }
 };
 
@@ -3391,7 +3454,7 @@ const adSpark = (vals, w = 96, h = 30) => { const v = vals.map(x => x ?? 0), mx 
 const adGauge = p => { const R = 70, C = Math.PI * R, v = Math.max(0, Math.min(100, p)); return `<svg class="ad-gauge" viewBox="0 0 160 96" role="img" aria-label="${v}%"><defs><linearGradient id="adg" x1="0" x2="1"><stop offset="0" stop-color="#2fb5d6"/><stop offset="1" stop-color="#1b4f9c"/></linearGradient></defs>
   <path d="M10 84 A70 70 0 0 1 150 84" fill="none" stroke="var(--ad-track,#dbe7f2)" stroke-width="14" stroke-linecap="round"/><path d="M10 84 A70 70 0 0 1 150 84" fill="none" stroke="url(#adg)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${(v / 100 * C).toFixed(1)} ${C.toFixed(1)}"/></svg>`; };
 { const l0 = LOAD.admin.dashboard, v0 = VIEWS.admin.dashboard;
-  LOAD.admin.dashboard = async () => { await Promise.all([l0(), need(["satToday"]).catch(e => { console.warn(e); S.data.satToday = S.data.satToday || []; })]); };
+  LOAD.admin.dashboard = async () => { await Promise.all([l0(), need(["satToday", "reqPending"]).catch(e => { console.warn(e); S.data.satToday = S.data.satToday || []; })]); };
   VIEWS.admin.dashboard = () => {
     let h = v0();
     const a = h.indexOf('<section class="hero hero-admin">'); if (a >= 0) { const b = h.indexOf("</section>", a); h = h.slice(0, a) + h.slice(b + 10); }
@@ -3418,7 +3481,7 @@ const adGauge = p => { const R = 70, C = Math.PI * R, v = Math.max(0, Math.min(1
         <div class="ad-gwrap">${adGauge(stuPct || 0)}<div class="ad-gv"><b>${stuPct == null ? "–" : stuPct + "%"}</b><small>attended</small></div></div>
         <div class="ad-legend"><span><b>${A}</b> attended</span><span><b>${Math.max(0, T - A)}</b> missed</span><span><b>${minA}%</b> minimum</span></div></section>
       <section class="ad-dark"><div class="ad-ch"><h3>${icon("alert")} Needs attention</h3><span class="ad-chip live">Live</span></div>
-        ${[["Leave waiting for approval", R.lv, "#attendance", 30], ["Help desk open", R.hd, "#helpdesk", 30], ["Fee records due", R.due, "#fees", 100], ["Staff absent today", today.length ? absentN : null, "#staffatt", Math.max(5, staffN * .1)]].map(([l, v, h, mx]) => `<a class="ad-att" href="${h}"><div><span>${l}</span><b>${v ?? "–"}</b></div><i><u style="width:${v ? Math.min(100, Math.round(v * 100 / mx)) : 0}%"></u></i></a>`).join("")}
+        ${[["Leave waiting for approval", R.lv, "#attendance", 30], ["Help desk open", R.hd, "#helpdesk", 30], ["Fee records due", R.due, "#fees", 100], ["Staff absent today", today.length ? absentN : null, "#staffatt", Math.max(5, staffN * .1)], ["Attendance requests", (S.data.reqPending || []).length, "#attreqs", 10]].map(([l, v, h, mx]) => `<a class="ad-att" href="${h}"><div><span>${l}</span><b>${v ?? "–"}</b></div><i><u style="width:${v ? Math.min(100, Math.round(v * 100 / mx)) : 0}%"></u></i></a>`).join("")}
         <a class="ad-go" href="#alerts">${icon("send", "sm")} Send an alert</a></section></div>`;
     return `${hero}${rows3}${h}`;
   }; }
@@ -3448,6 +3511,376 @@ let _mrKey = null, _mrOff = null;
     setTimeout(() => els.forEach(el => { if (el.isConnected && el.classList.contains("mr") && !el.classList.contains("in")) { el.style.transitionDelay = "0ms"; reveal(el); } }), 6000); // safety net
   };
 }
+
+/* ================= Office users with page-by-page access, and staff attendance requests ================= */
+const OFFICE_MODULES = [
+  { key: "fees", label: "Fees", desc: "See fee records. Full access can also add fees and record payments.", pages: [["fees", "Fees", "wallet"]] },
+  { key: "staff_attendance", label: "Staff attendance", desc: "See the day-wise staff register and reports. Full access can also change a day.", pages: [["staffatt", "Staff Attendance", "clock"]] },
+];
+const permOf = key => S.me?.role === "admin" ? "manage" : ["office", "faculty", "hod"].includes(S.me?.role) ? (S.me.permissions?.[key] || "") : "";
+const canManage = key => permOf(key) === "manage", canView = key => !!permOf(key);
+const PERM_LBL = { view: "View only", manage: "Full access" };
+const grantedGroups = (skip = new Set(), pre = "") => { const g = {}; OFFICE_MODULES.filter(m => canView(m.key)).forEach(m => m.pages.forEach(p => { if (!skip.has(p[0])) (g[pre + (m.group || "Your pages")] ||= []).push(p); })); return Object.entries(g); };
+function officeNav() {
+  const groups = grantedGroups();
+  NAV.office = [["Overview", [["dashboard", "Dashboard", "home"]]], ...groups];
+  BOTTOM.office = ["dashboard", ...groups.flatMap(g => g[1]).slice(0, 3).map(p => p[0])];
+}
+officeNav();
+function extraNav() {
+  const r = S.me?.role; if (r !== "faculty" && r !== "hod") return;
+  NAV[r] = NAV[r].filter(g => !g[0].startsWith("More · "));
+  const have = new Set(NAV[r].flatMap(g => g[1].map(x => x[0])));
+  NAV[r].push(...grantedGroups(have, "More · "));
+}
+{ const _lm = loadMe; loadMe = async () => { await _lm(); if (S.me?.role === "office") officeNav(); else extraNav(); }; }
+
+LOAD.office = LOAD.office || {}; VIEWS.office = VIEWS.office || {};
+LOAD.office.fees = LOAD.admin.fees;
+VIEWS.office.fees = () => { let h = VIEWS.admin.fees(); if (!canManage("fees")) { h = h.replace(/<button[^>]*data-act="fee-(?:new|pay|waive|del)"[^>]*>[\s\S]*?<\/button>/g, "").replace("Add fee demands, record payments and issue receipts.", "Fee records (view only)."); } return h; };
+VIEWS.office.dashboard = () => {
+  const mods = OFFICE_MODULES.filter(m => canView(m.key)), hr = new Date().getHours(), greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
+  return `<section class="ad-hero"><div class="ad-top"><div><span class="ad-live"><i></i>Live · ${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" })}</span><h1>${greet}, ${esc(S.me.full_name.split(" ")[0])}</h1><p>${esc(S.settings.college_name)} · Office access</p></div></div>
+    <div class="ad-kpis">${mods.map((m, i) => `<a class="ad-kpi" style="--i:${i};text-decoration:none;color:inherit" href="#${m.pages[0][0]}"><div class="ad-kh"><span class="ad-ki">${icon(m.pages[0][2])}</span><small>${m.label}</small></div><div class="ad-kv"><b style="font-size:1.15rem">${PERM_LBL[permOf(m.key)]}</b></div><span class="ad-ks">Open ${m.pages[0][1]}</span></a>`).join("")}</div></section>
+  ${mods.length ? "" : `<div class="alert warn">${icon("alert")}<div><p>No pages have been given to your account yet. Please ask the administrator.</p></div></div>`}
+  ${typeof quickLinks === "function" ? quickLinks() : ""}`;
+};
+
+/* ---------- Staff: ask the administrator to change an absent day ---------- */
+const AR_KIND = { cl: "Casual leave (CL)", pl: "Paid leave", od: "On duty (OD)", present: "Present (punch missed)", half: "Half day" }, AR_TONE = { pending: "warn", approved: "ok", rejected: "bad" }, AR_LBL = { pending: "Waiting for admin", approved: "Approved", rejected: "Not approved" };
+FETCH.myreq = () => q(sb.from("staff_att_requests").select("*").eq("person_id", S.me.id).order("created_at", { ascending: false }).limit(100));
+FETCH.myabs = () => q(sb.from("staff_attendance").select("on_date,status").eq("person_id", S.me.id).gte("on_date", addDays(TODAY, -60)).in("status", ["absent", "half"]).order("on_date", { ascending: false }));
+LOAD.faculty.attreq = LOAD.hod.attreq = () => need(["myreq", "myabs"]);
+const attReq = () => {
+  const reqs = S.data.myreq || [], busy = new Set(reqs.filter(r => r.status !== "rejected").map(r => r.on_date)), abs = (S.data.myabs || []).filter(r => !busy.has(r.on_date)), d = S.ui.arDate || "";
+  return `${pageHead("Attendance request", "Marked absent, or the machine missed you? Ask the administrator to change that day to CL, paid leave, on duty or present. Only the administrator can approve it.")}
+  ${abs.length ? `<section class="card stack"><h3 style="margin:0">${icon("alert")} Days marked absent</h3><div class="ar-days">${abs.map(r => `<button class="btn btn-ghost btn-sm" data-act="attreq-pick" data-d="${r.on_date}">${fmtShort(r.on_date)} · ${r.status === "half" ? "Half day" : "Absent"} — Request</button>`).join("")}</div></section>` : ""}
+  <section class="card stack" id="ar-form"><h3 style="margin:0">${icon("file")} New request</h3>
+    <form data-form="attreq" novalidate class="form-grid">
+      ${fld({ n: "on_date", l: "Date", type: "date", req: true, val: d, attrs: `max="${TODAY}" min="${addDays(TODAY, -60)}"` })}
+      ${fld({ n: "kind", l: "Change it to", req: true, val: "cl", opts: Object.entries(AR_KIND) })}
+      ${fld({ n: "reason", l: "Reason", req: true, full: true, ph: "Why were you away, or what happened with the punch?", attrs: 'minlength="5" maxlength="300"' })}
+      <div class="field full"><button class="btn btn-primary" type="submit" data-busy="Sending…">${icon("send", "sm")} Send to administrator</button></div></form></section>
+  <section class="card stack"><h3 style="margin:0">Your requests</h3>${table(["Date", "Change to", "Reason", "Status", ""], reqs.map(r => `<tr><td>${fmtShort(r.on_date)}</td><td>${esc(AR_KIND[r.kind])}</td><td>${esc(r.reason || "")}${r.admin_note ? `<div class="faint" style="font-size:.76rem">Admin: ${esc(r.admin_note)}</div>` : ""}</td><td>${badge(AR_LBL[r.status], AR_TONE[r.status])}</td><td class="r">${r.status === "pending" ? `<button class="btn btn-ghost btn-sm" data-act="attreq-cancel" data-id="${r.id}">Cancel</button>` : ""}</td></tr>`), "You have not sent any request yet.")}</section>`;
+};
+VIEWS.faculty.attreq = attReq; VIEWS.hod.attreq = attReq;
+ACT["attreq-pick"] = t => { S.ui.arDate = t.dataset.d; rerender(); document.getElementById("ar-form")?.scrollIntoView({ behavior: "smooth", block: "center" }); };
+FORM.attreq = async (v, btn) => {
+  if (!v.on_date) throw new Error("Choose the date."); if (v.on_date > TODAY) throw new Error("You can only ask for a day that has already started.");
+  const done = await busyBtn(btn);
+  try { await q(sb.from("staff_att_requests").insert({ person_id: S.me.id, on_date: v.on_date, kind: v.kind, reason: v.reason.trim() })); }
+  catch (e) { if (/duplicate|unique|23505/i.test(e?.message || e?.code || "")) throw new Error("You already have a request waiting for that day."); throw e; }
+  finally { done(); }
+  S.ui.arDate = ""; toast("Sent to the administrator", "ok"); await refresh();
+};
+ACT["attreq-cancel"] = t => confirmBox("Cancel this request?", "The administrator will no longer see it.", "Cancel request", async () => { await q(sb.from("staff_att_requests").delete().eq("id", t.dataset.id)); toast("Request cancelled", "info"); await refresh(); }, false);
+
+/* ---------- Admin: approve or reject ---------- */
+FETCH.areqs = async () => { const reqs = await q(sb.from("staff_att_requests").select("*").order("created_at", { ascending: false }).limit(300)); const pend = reqs.filter(r => r.status === "pending");
+  let cur = []; if (pend.length) cur = await q(sb.from("staff_attendance").select("person_id,on_date,status,in_time").in("person_id", [...new Set(pend.map(r => r.person_id))]).gte("on_date", pend.map(r => r.on_date).sort()[0])); return { reqs, cur }; };
+LOAD.admin.attreqs = () => need(["areqs"]);
+VIEWS.admin.attreqs = () => {
+  const { reqs = [], cur = [] } = S.data.areqs || {}, tab = S.ui.arTab || "pending", list = reqs.filter(r => tab === "pending" ? r.status === "pending" : r.status !== "pending"), m = idxRecs(cur);
+  return `${pageHead("Attendance requests", "Staff ask to change an absent day to CL, paid leave, on duty or present. Approving updates their attendance register.")}
+  <section class="card stack">${tabs("arTab", [["pending", `Waiting (${reqs.filter(r => r.status === "pending").length})`], ["done", "Decided"]], tab)}
+  ${table(tab === "pending" ? ["Staff", "Day", "Now shows", "Asks for", "Reason", ""] : ["Staff", "Day", "Asked for", "Decision", "Note"], list.map(r => { const p = byId(L.staff, r.person_id), c = m[r.person_id + "|" + r.on_date], who = `<b>${esc(p?.full_name || "Staff")}</b><div class="faint" style="font-size:.74rem">${esc(ecode(r.person_id))} · ${esc(deptName(p?.department_id))}</div>`;
+    return tab === "pending" ? `<tr><td>${who}</td><td>${fmtShort(r.on_date)}</td><td>${c ? badge(SA_LABEL[c.status], SA_TONE[c.status]) : `<span class="muted">No data</span>`}</td><td>${esc(AR_KIND[r.kind])}</td><td>${esc(r.reason || "")}</td><td class="r"><button class="btn btn-primary btn-sm" data-act="areq-decide" data-id="${r.id}" data-ok="1">Approve</button> <button class="btn btn-ghost btn-sm" data-act="areq-decide" data-id="${r.id}" data-ok="0">Reject</button></td></tr>`
+      : `<tr><td>${who}</td><td>${fmtShort(r.on_date)}</td><td>${esc(AR_KIND[r.kind])}</td><td>${badge(AR_LBL[r.status], AR_TONE[r.status])}</td><td>${esc(r.admin_note || "")}</td></tr>`; }), tab === "pending" ? "No requests are waiting." : "Nothing decided yet.")}</section>`;
+};
+ACT["areq-decide"] = t => { const ok = t.dataset.ok === "1", r = ((S.data.areqs || {}).reqs || []).find(x => x.id === t.dataset.id); if (!r) return;
+  openModal({ title: ok ? "Approve request" : "Reject request", body: `<form id="ard-form" data-form="areqdecide" novalidate class="stack"><input type="hidden" name="id" value="${r.id}"><input type="hidden" name="ok" value="${ok ? 1 : 0}">
+    <p style="margin:0"><b>${esc(staffName(r.person_id))}</b> · ${fmtDate(r.on_date)}<br><span class="muted">${ok ? "Their attendance for this day becomes" : "Asked for"} ${esc(AR_KIND[r.kind])}.</span></p>
+    ${fld({ n: "note", l: "Note to the staff member (optional)", ph: ok ? "" : "Why is it not approved?" })}</form>`,
+    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn ${ok ? "btn-primary" : "btn-bad"}" type="submit" form="ard-form" data-busy="Saving…">${ok ? "Approve" : "Reject"}</button>` }); };
+FORM.areqdecide = async (v, btn) => { const done = await busyBtn(btn); try { await q(sb.rpc("decide_att_request", { p_id: v.id, p_approve: v.ok === "1", p_note: v.note || null })); } finally { done(); } closeModal(); toast(v.ok === "1" ? "Approved. Attendance updated." : "Request rejected.", v.ok === "1" ? "ok" : "info"); await refresh(); };
+FETCH.reqPending = () => q(sb.from("staff_att_requests").select("id").eq("status", "pending"));
+NAV.admin.find(g => /people/i.test(g[0]))[1].push(["attreqs", "Attendance Requests", "ok"]);
+NAV.faculty[0][1].push(["attreq", "Attendance Request", "file"]); NAV.hod[0][1].push(["attreq", "Attendance Request", "file"]);
+/* ================= Teaching allocation by department and subject; department-wise login sheet ================= */
+const depOfCourse = c => c?.department_id || "";
+const allocDept = a => depOfCourse(courseOf(byId(L.sections, a.section_id)));
+
+/* choosing a class narrows the subject list to that class's course */
+document.addEventListener("change", e => {
+  const f = e.target.closest?.("#crud-form"); if (!f || e.target.name !== "section_id" || f.querySelector('[name="_kind"]')?.value !== "allocations") return;
+  const sec = byId(L.sections, e.target.value), sel = f.querySelector('select[name="subject_id"]'); if (!sel) return;
+  const keep = sel.value, subs = L.subjects.filter(s => !sec || s.course_id === sec.course_id).sort((a, b) => a.semester - b.semester || a.code.localeCompare(b.code));
+  sel.innerHTML = `<option value="">Select…</option>` + subs.map(s => `<option value="${s.id}" ${s.id === keep ? "selected" : ""}>${esc(`${s.code} – ${s.name} (Sem ${s.semester})`)}</option>`).join("");
+});
+
+VIEWS.admin.allocations = () => {
+  const dF = S.ui.alDept || "", yF = S.ui.alYear || "", qq = (S.ui.crudQ || "").toLowerCase();
+  const all = L.allocations.map(a => ({ a, sec: byId(L.sections, a.section_id), sub: subjectOf(a) })).filter(x => x.sec && x.sub);
+  const list = all.filter(x => (!dF || allocDept(x.a) === dF) && (!yF || String(x.sec.year) === yF) && (!qq || (x.sub.code + x.sub.name + staffName(x.a.faculty_id) + sectionLabel(x.sec)).toLowerCase().includes(qq)));
+  const byDept = {}; list.forEach(x => (byDept[allocDept(x.a)] ||= []).push(x));
+  const depts = Object.keys(byDept).sort((a, b) => (deptName(a) || "~").localeCompare(deptName(b) || "~"));
+  const head = pageHead("Teaching allocation", "Which faculty member teaches which subject to which class. The same subject code can have a different staff member for each class.", `<button class="btn btn-ghost" data-act="al-xlsx">${icon("download", "sm")} Excel</button><button class="btn btn-primary" data-act="crud-new" data-kind="allocations">${icon("plus", "sm")} Add teaching allocation</button>`);
+  const filters = `<div class="row" style="gap:8px;flex-wrap:wrap"><select class="input" data-ui="alDept" aria-label="Department" style="max-width:240px"><option value="">All departments</option>${deptOpts().map(([k, l]) => `<option value="${k}" ${dF === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select><select class="input" data-ui="alYear" aria-label="Year" style="max-width:140px"><option value="">All years</option>${[1, 2, 3, 4].map(y => `<option value="${y}" ${yF === String(y) ? "selected" : ""}>${ROMAN[y]} year</option>`).join("")}</select>${searchBox("Search subject, staff or class")}<span class="muted" style="align-self:center">${list.length} allocation${list.length === 1 ? "" : "s"}</span></div>`;
+  const act = id => `<td class="r"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn btn-ghost btn-sm" data-act="crud-edit" data-kind="allocations" data-id="${id}">Edit</button><button class="btn btn-ghost btn-sm" data-act="crud-del" data-kind="allocations" data-id="${id}" aria-label="Delete">${icon("trash", "sm")}</button></div></td>`;
+  const blocks = depts.map(d => {
+    const bySub = {}; byDept[d].forEach(x => (bySub[x.sub.code] ||= []).push(x));
+    const rows = Object.keys(bySub).sort().flatMap(code => { const xs = bySub[code].sort((p, q2) => p.sec.year - q2.sec.year || sectionLabel(p.sec).localeCompare(sectionLabel(q2.sec))), staff = [...new Set(xs.map(x => staffName(x.a.faculty_id)))];
+      return [`<tr style="background:var(--bg-soft,rgba(120,140,170,.1))"><td colspan="4"><b class="mono">${esc(code)}</b> · ${esc(xs[0].sub.name)} <span class="muted">· ${staff.length} staff${staff.length > 1 ? " (" + esc(staff.join(", ")) + ")" : ""} · ${xs.length} class${xs.length === 1 ? "" : "es"}</span></td></tr>`,
+        ...xs.map(x => `<tr><td class="mono">${esc(code)}</td><td>${esc(sectionLabel(x.sec))}<div class="faint" style="font-size:.74rem">Sem ${x.sub.semester} · ${esc(x.sub.subject_type)}</div></td><td><b>${esc(staffName(x.a.faculty_id))}</b></td>${act(x.a.id)}</tr>`)]; });
+    return `<section class="card stack"><h3 style="margin:0">${esc(deptName(d) || "No department")}</h3>${table(["Code", "Class", "Staff", ""], rows)}</section>`;
+  }).join("");
+  return `${head}<section class="card stack">${filters}</section>${blocks || `<section class="card">${empty(all.length ? "No allocations match." : (L.sections.length && L.subjects.length && teacherOpts().length ? "No allocations yet." : "Add classes, subjects and faculty first."))}</section>`}`;
+};
+ACT["al-xlsx"] = () => {
+  const rows = L.allocations.map(a => ({ a, sec: byId(L.sections, a.section_id), sub: subjectOf(a) })).filter(x => x.sec && x.sub), byDept = {};
+  rows.forEach(x => (byDept[allocDept(x.a)] ||= []).push(x));
+  const sheets = Object.keys(byDept).sort().map(d => ({ name: byId(L.departments, d)?.code || "Other", aoa: [["Subject code", "Subject", "Course", "Sem", "Class", "Staff"], ...byDept[d].sort((p, q2) => p.sub.code.localeCompare(q2.sub.code) || sectionLabel(p.sec).localeCompare(sectionLabel(q2.sec))).map(x => [x.sub.code, x.sub.name, courseOf(x.sec)?.code || "", x.sub.semester, sectionLabel(x.sec), staffName(x.a.faculty_id)])] }));
+  if (!sheets.length) { toast("Nothing to export yet.", "info"); return; }
+  saveXlsxSheets(`teaching-allocation-${TODAY}.xlsx`, sheets);
+};
+
+/* ---------- multi-sheet Excel ---------- */
+function saveXlsxSheets(name, sheets) {
+  if (!XL_OK()) { const hd = sheets[0].aoa[0]; downloadText(name.replace(/\.xlsx$/, ".csv"), toCSV([["Department", ...hd], ...sheets.flatMap(s => s.aoa.slice(1).map(r => [s.name, ...r]))])); return; }
+  const wb = XLSX.utils.book_new(), used = new Set();
+  sheets.forEach(s => { let n = String(s.name || "Sheet").replace(/[\[\]:*?\/\\]/g, " ").trim().slice(0, 31) || "Sheet", k = 2; while (used.has(n.toLowerCase())) n = n.slice(0, 28) + " " + k++; used.add(n.toLowerCase());
+    const ws = XLSX.utils.aoa_to_sheet(s.aoa); ws["!cols"] = s.aoa[0].map((h, i) => ({ wch: Math.min(40, Math.max(String(h).length, ...s.aoa.slice(1, 60).map(r => String(r[i] ?? "").length)) + 2) })); XLSX.utils.book_append_sheet(wb, ws, n); });
+  XLSX.writeFile(wb, name);
+}
+
+/* ---------- department-wise login sheet ---------- */
+const personDept = p => { if (p.role === "student") return depOfCourse(courseOf(byId(L.sections, p.sec))); return L.staff.find(x => x.id === p.id)?.department_id || ""; };
+const ROLE_ORDER = { hod: 0, faculty: 1, student: 2 };
+function loginSheets(items, withPw) {
+  const byDept = {}; items.forEach(x => (byDept[personDept(x) || ""] ||= []).push(x));
+  return Object.keys(byDept).sort((a, b) => (deptName(a) || "~").localeCompare(deptName(b) || "~")).map(d => ({ name: byId(L.departments, d)?.code || deptName(d) || "No department",
+    aoa: [["Role", "Name", "ID (Register No. / Employee ID)", "Class", "Email (login)", ...(withPw ? ["Password"] : [])],
+      ...byDept[d].sort((a, b) => (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9) || (a.where || "").localeCompare(b.where || "") || String(a.idno).localeCompare(String(b.idno)) || a.name.localeCompare(b.name))
+        .map(x => [ROLE_LABEL[x.role] || x.role, x.name, x.idno || "", x.role === "student" ? x.where || "" : "", x.email, ...(withPw ? [x.ok === false ? "FAILED: " + (x.error || "") : x.password || ""] : [])])] }));
+}
+const _pwv = VIEWS.admin.passwords;
+VIEWS.admin.passwords = () => {
+  const html = _pwv(), dF = S.ui.lxDept || "", mode = S.ui.lxMode || "none", pre = S.ui.pwPrefix ?? "Tcas@";
+  const card2 = `<section class="card stack"><div><h3 style="margin:0">${icon("download")} Export logins, department-wise (Excel)</h3><span class="muted" style="font-size:.84rem">One sheet for each department with its HOD, faculty and students (students grouped by class).</span></div>
+    <div class="form-grid"><div class="field"><label for="lx-d">Department</label><select class="input" id="lx-d" data-ui="lxDept"><option value="">All departments (one sheet each)</option>${deptOpts().map(([k, l]) => `<option value="${k}" ${dF === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+    <div class="field"><label>Include</label><div class="row" style="gap:14px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="lx-hod" checked> HOD</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="lx-fac" checked> Faculty</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="lx-stu" checked> Students</label></div></div>
+    <div class="field full"><label for="lx-m">Password column</label><select class="input" id="lx-m" data-ui="lxMode"><option value="none" ${mode === "none" ? "selected" : ""}>Leave out (passwords are stored encrypted and cannot be shown)</option><option value="pattern" ${mode === "pattern" ? "selected" : ""}>Set new passwords: prefix + Register No. / Employee ID</option><option value="random" ${mode === "random" ? "selected" : ""}>Set new random passwords, a different one for each person</option></select></div>
+    ${mode === "pattern" ? `<div class="field"><label for="lx-pre">Prefix</label><input class="input" id="lx-pre" value="${esc(pre)}" maxlength="20" data-ui="pwPrefix"></div>` : ""}</div>
+    ${mode === "none" ? "" : `<div class="alert warn">${icon("alert")}<div><p>This <b>replaces the current password</b> of everyone in the sheet. Do it when you are ready to hand out the new logins.</p></div></div>`}
+    <div class="row" style="justify-content:flex-end"><button class="btn btn-primary" data-act="lx-export">${icon("download", "sm")} Download Excel</button></div></section>`;
+  return html.replace('<div class="grid g2">', card2 + '<div class="grid g2">');
+};
+ACT["lx-export"] = async () => {
+  const dF = S.ui.lxDept || "", mode = S.ui.lxMode || "none", hod = $("#lx-hod")?.checked, fac = $("#lx-fac")?.checked, stu = $("#lx-stu")?.checked, prefix = $("#lx-pre")?.value ?? (S.ui.pwPrefix ?? "Tcas@");
+  const list = pwTargets("all").filter(p => p.active && p.role !== "admin" && ((p.role === "hod" && hod) || (p.role === "faculty" && fac) || (p.role === "student" && stu)) && (!dF || personDept(p) === dF));
+  if (!list.length) { toast("No one matches that choice.", "info"); return; }
+  if (mode === "none") { saveXlsxSheets(`logins-${TODAY}.xlsx`, loginSheets(list, false)); toast(`${list.length} people exported`, "ok"); return; }
+  const items = list.map(p => ({ ...p, person_id: p.id, password: mode === "random" ? strongPw() : prefix + (p.idno || p.email.split("@")[0]) }));
+  if (items.some(x => x.password.length < 8)) { toast("Some passwords would be shorter than 8 characters. Use a longer prefix.", "bad"); return; }
+  confirmBox(`Set new passwords for ${items.length} people?`, "Their current passwords are replaced, then the Excel is downloaded with the new ones.", "Set passwords and download", async () => {
+    const res = await setPasswords(items, (d, tt) => progress(d, tt, "Setting passwords"));
+    const out = items.map((x, i) => ({ ...x, ...res[i] })); S.data.pwResult = { items: out, ok: out.filter(x => x.ok).length };
+    saveXlsxSheets(`logins-${TODAY}.xlsx`, loginSheets(out, true)); toast(`${S.data.pwResult.ok} passwords set. Excel downloaded.`, S.data.pwResult.ok === out.length ? "ok" : "info");
+    const keep = S.data.pwResult; S.data.students = null; await refresh(); S.data.pwResult = keep; await loadLookups(); rerender();
+  }, true);
+};
+/* the sheet after a bulk set is department-wise too */
+ACT["pw-sheet"] = () => { const R = S.data.pwResult; saveXlsxSheets(`login-sheet-${TODAY}.xlsx`, loginSheets(R.items, true)); };
+/* ================= Library and Lab & Stores pages, and job-title presets for office users ================= */
+const OFFICE_PRESETS = [
+  ["Office staff", { staff_attendance: "view" }], ["Accounts", { fees: "manage" }], ["Librarian", { library: "manage" }],
+  ["Lab in-charge", { lab: "manage" }], ["Stores", { lab: "manage" }], ["Placement officer", {}], ["Class in-charge", {}],
+];
+OFFICE_MODULES.push(
+  { key: "library", label: "Library", desc: "See books and who has them. Full access can add books, issue and take back.", pages: [["library", "Library", "book"]] },
+  { key: "lab", label: "Lab & Stores", desc: "See lab equipment and stock. Full access can add items and change stock.", pages: [["lab", "Lab & Stores", "layers"]] });
+officeNav();
+document.addEventListener("change", e => {
+  if (!e.target.dataset?.titlesel) return;
+  const pr = OFFICE_PRESETS.find(x => x[0] === e.target.value); if (!pr) return;
+  OFFICE_MODULES.forEach(m => { const v = pr[1][m.key] || "", c = document.querySelector(`input[name="perm_${m.key}"]`), f = document.querySelector(`input[name="permfull_${m.key}"]`); if (c) c.checked = !!v; if (f) { f.checked = v === "manage"; f.disabled = !v; } });
+});
+NAV.admin[NAV.admin.length - 1][1].push(["library", "Library", "book"], ["lab", "Lab & Stores", "layers"]);
+NAV.student[2][1].push(["library", "Library", "book"]);
+NAV.faculty[0][1].push(["library", "Library", "book"]);
+NAV.hod[0][1].push(["library", "Library", "book"]);
+
+const plusDays = (iso, n) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const daysLate = due => Math.max(0, Math.round((Date.parse(TODAY) - Date.parse(due)) / 864e5));
+const LIB_FINE_PER_DAY = 1;
+
+/* ---------- Library ---------- */
+FETCH.libBooks = () => fetchAll(() => sb.from("library_books").select("*").order("title"));
+FETCH.libIssues = () => fetchAll(() => sb.from("library_issues").select("*, book:library_books(title,accession_no), who:people!library_issues_borrower_id_fkey(full_name,role,student_profiles(register_no))").order("issued_on", { ascending: false }));
+FETCH.myIssues = () => q(sb.from("library_issues").select("*, book:library_books(title,accession_no)").eq("borrower_id", S.me.id).order("issued_on", { ascending: false }).limit(100));
+LOAD.admin.library = LOAD.office.library = () => need(["libBooks", "libIssues"]);
+const libOut = () => (S.data.libIssues || []).filter(x => !x.returned_on);
+const libView = () => {
+  const mg = canManage("library"), tab = S.ui.libTab || "books", qq = (S.ui.crudQ || "").toLowerCase(), books = S.data.libBooks || [], iss = S.data.libIssues || [], out = libOut();
+  const outBy = {}; out.forEach(x => (outBy[x.book_id] = (outBy[x.book_id] || 0) + 1));
+  const overdue = out.filter(x => x.due_on < TODAY), copies = books.reduce((t, b) => t + b.copies, 0), f = S.ui.libSt || "out";
+  const head = pageHead("Library", mg ? "Add books, issue them to students and staff, and take them back." : "Books and who has them (view only).", mg ? `<button class="btn btn-primary" data-act="lib-book">${icon("plus", "sm")} Add book</button>` : "");
+  const stats = `<div class="grid g4">${stat("Titles", books.length, `${copies} copies`, "book", "")}${stat("On loan", out.length, "", "right", "")}${stat("Overdue", overdue.length, "", "alert", overdue.length ? "warn" : "ok")}${stat("Available copies", Math.max(0, copies - out.length), "", "ok", "ok")}</div>`;
+  let body;
+  if (tab === "books") {
+    const list = books.filter(b => !qq || (b.title + (b.author || "") + b.accession_no + (b.category || "") + (b.isbn || "")).toLowerCase().includes(qq));
+    body = `<div class="row between"><span></span>${searchBox("Search title, author or number")}</div>` + table(["No.", "Title", "Category · Shelf", ">Available", ""], list.slice(0, 300).map(b => { const av = b.copies - (outBy[b.id] || 0);
+      return `<tr><td class="mono">${esc(b.accession_no)}</td><td><b>${esc(b.title)}</b><div class="faint" style="font-size:.74rem">${esc(b.author || "")}</div></td><td>${esc([b.category, b.shelf].filter(Boolean).join(" · "))}</td><td class="r num">${av} / ${b.copies}</td><td class="r">${mg ? `<div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn btn-primary btn-sm" data-act="lib-issue" data-id="${b.id}" ${av < 1 ? "disabled" : ""}>Issue</button><button class="btn btn-ghost btn-sm" data-act="lib-book" data-id="${b.id}">Edit</button><button class="btn btn-ghost btn-sm" data-act="lib-del" data-id="${b.id}" aria-label="Delete">${icon("trash", "sm")}</button></div>` : ""}</td></tr>`; }), "No books yet.");
+  } else {
+    const list = iss.filter(x => (f === "all" || (f === "out" ? !x.returned_on : f === "late" ? !x.returned_on && x.due_on < TODAY : !!x.returned_on)) && (!qq || ((x.book?.title || "") + (x.who?.full_name || "") + (one(x.who?.student_profiles)?.register_no || "")).toLowerCase().includes(qq)));
+    body = `<div class="row between">${chips("libSt", [["out", "On loan"], ["late", "Overdue"], ["back", "Returned"], ["all", "All"]], f)}${searchBox("Search book or person")}</div>` + table(["Book", "Borrower", "Issued", "Due", "Status", ""], list.slice(0, 300).map(x => { const late = !x.returned_on && x.due_on < TODAY, w = x.who;
+      return `<tr><td><b>${esc(x.book?.title || "")}</b><div class="faint mono" style="font-size:.74rem">${esc(x.book?.accession_no || "")}</div></td><td>${esc(w?.full_name || "")}<div class="faint mono" style="font-size:.74rem">${esc(one(w?.student_profiles)?.register_no || ROLE_LABEL[w?.role] || "")}</div></td><td class="num">${fmtDate(x.issued_on)}</td><td class="num">${fmtDate(x.due_on)}</td><td>${x.returned_on ? badge("Returned " + fmtShort(x.returned_on), "ok") + (Number(x.fine) ? `<div class="faint" style="font-size:.72rem">Fine ${inr(x.fine)}</div>` : "") : late ? badge(`Overdue ${daysLate(x.due_on)}d`, "bad") : badge("On loan", "info")}</td><td class="r">${mg && !x.returned_on ? `<button class="btn btn-primary btn-sm" data-act="lib-return" data-id="${x.id}">Take back</button>` : ""}</td></tr>`; }), "Nothing here.");
+  }
+  return `${head}${stats}<section class="card stack">${tabs("libTab", [["books", "Books"], ["issues", "Issued & returned"]], tab)}${body}</section>`;
+};
+VIEWS.admin.library = VIEWS.office.library = libView;
+ACT["lib-book"] = t => { const b = t.dataset.id ? byId(S.data.libBooks, t.dataset.id) : {};
+  openModal({ title: b.id ? "Edit book" : "Add book", wide: true, body: `<form id="lb-form" data-form="libbook" novalidate class="form-grid"><input type="hidden" name="id" value="${b.id || ""}">
+    ${fld({ n: "accession_no", l: "Accession number", req: true, val: b.accession_no || "", hint: "Must be unique, e.g. B-0001." })}
+    ${fld({ n: "title", l: "Title", req: true, val: b.title || "" })}
+    ${fld({ n: "author", l: "Author", val: b.author || "" })}
+    ${fld({ n: "category", l: "Category", val: b.category || "", ph: "e.g. Commerce, Computer Science" })}
+    ${fld({ n: "isbn", l: "ISBN", val: b.isbn || "" })}
+    ${fld({ n: "shelf", l: "Shelf", val: b.shelf || "" })}
+    ${fld({ n: "copies", l: "Copies", type: "number", req: true, val: b.copies ?? 1, attrs: 'min="0" step="1"' })}</form>`,
+    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="lb-form" data-busy="Saving…">Save</button>` }); };
+FORM.libbook = async (v, btn) => {
+  const row = { accession_no: v.accession_no.trim(), title: v.title.trim(), author: v.author || null, category: v.category || null, isbn: v.isbn || null, shelf: v.shelf || null, copies: Math.max(0, parseInt(v.copies, 10) || 0) };
+  const done = await busyBtn(btn);
+  try { await q(v.id ? sb.from("library_books").update(row).eq("id", v.id) : sb.from("library_books").insert(row)); }
+  catch (e) { if (/duplicate|unique/i.test(errMsg(e))) throw new Error("That accession number is already used."); throw e; } finally { done(); }
+  closeModal(); toast("Book saved", "ok"); await refresh();
+};
+ACT["lib-del"] = t => { const b = byId(S.data.libBooks, t.dataset.id); if (!b) return;
+  confirmBox(`Delete “${esc(b.title)}”?`, "Its issue history is deleted with it.", "Delete", async () => { await q(sb.from("library_books").delete().eq("id", b.id)); toast("Book deleted", "info"); await refresh(); }, true); };
+ACT["lib-issue"] = t => { const b = byId(S.data.libBooks, t.dataset.id); if (!b) return;
+  openModal({ title: "Issue book", body: `<form id="li-form" data-form="libissue" novalidate class="stack"><input type="hidden" name="book_id" value="${b.id}">
+    <p style="margin:0"><b>${esc(b.title)}</b><br><span class="muted mono">${esc(b.accession_no)}</span></p>
+    ${fld({ n: "who", l: "Register number (student) or email (staff)", req: true })}
+    ${fld({ n: "due_on", l: "Due on", type: "date", req: true, val: plusDays(TODAY, 14) })}</form>`,
+    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="li-form" data-busy="Issuing…">Issue</button>` }); };
+FORM.libissue = async (v, btn) => {
+  const key = v.who.trim(), done = await busyBtn(btn);
+  try {
+    const bk = byId(S.data.libBooks, v.book_id), taken = libOut().filter(x => x.book_id === v.book_id).length;
+    if (!bk || bk.copies - taken < 1) throw new Error("No copy of this book is free.");
+    let pid = null;
+    const sp = await q(sb.from("student_profiles").select("person_id").ilike("register_no", key));
+    if (sp.length) pid = sp[0].person_id;
+    else { const pp = await q(sb.from("people").select("id").ilike("email", key.toLowerCase())); if (pp.length) pid = pp[0].id; }
+    if (!pid) throw new Error("No student or staff member found for that register number or email.");
+    if (v.due_on < TODAY) throw new Error("The due date cannot be in the past.");
+    await q(sb.from("library_issues").insert({ book_id: v.book_id, borrower_id: pid, issued_on: TODAY, due_on: v.due_on }));
+  } finally { done(); }
+  closeModal(); toast("Book issued", "ok"); await refresh();
+};
+ACT["lib-return"] = t => { const x = (S.data.libIssues || []).find(i => i.id === t.dataset.id); if (!x) return; const fine = daysLate(x.due_on) * LIB_FINE_PER_DAY;
+  openModal({ title: "Take back book", body: `<form id="lr-form" data-form="libreturn" novalidate class="stack"><input type="hidden" name="id" value="${x.id}">
+    <p style="margin:0"><b>${esc(x.book?.title || "")}</b><br><span class="muted">${esc(x.who?.full_name || "")} · due ${fmtDate(x.due_on)}${fine ? ` · ${daysLate(x.due_on)} days late` : ""}</span></p>
+    ${fld({ n: "fine", l: "Fine (₹)", type: "number", val: fine, hint: `Worked out at ₹${LIB_FINE_PER_DAY} per day late. Change it if needed.`, attrs: 'min="0" step="0.5"' })}</form>`,
+    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="lr-form" data-busy="Saving…">Mark returned</button>` }); };
+FORM.libreturn = async (v, btn) => { const done = await busyBtn(btn); try { await q(sb.from("library_issues").update({ returned_on: TODAY, fine: Math.max(0, Number(v.fine) || 0) }).eq("id", v.id)); } finally { done(); } closeModal(); toast("Returned", "ok"); await refresh(); };
+
+/* Everyone else: the catalogue and their own books */
+const libPublic = () => {
+  const qq = (S.ui.crudQ || "").toLowerCase(), books = (S.data.libBooks || []).filter(b => !qq || (b.title + (b.author || "") + b.accession_no + (b.category || "")).toLowerCase().includes(qq)), mine = S.data.myIssues || [], now = mine.filter(x => !x.returned_on);
+  return `${pageHead("Library", "Search the library and see the books you have borrowed.")}
+  <section class="card stack"><h3 style="margin:0">My books</h3>${table(["Book", "Issued", "Due", "Status"], mine.slice(0, 50).map(x => { const late = !x.returned_on && x.due_on < TODAY; return `<tr><td><b>${esc(x.book?.title || "")}</b></td><td class="num">${fmtDate(x.issued_on)}</td><td class="num">${fmtDate(x.due_on)}</td><td>${x.returned_on ? badge("Returned", "ok") : late ? badge(`Overdue ${daysLate(x.due_on)}d`, "bad") : badge("With you", "info")}</td></tr>`; }), "You have not borrowed any books.")}</section>
+  <section class="card stack"><div class="row between"><h3 style="margin:0">Catalogue</h3>${searchBox("Search title, author or subject")}</div>${table(["No.", "Title", "Category · Shelf"], books.slice(0, 150).map(b => `<tr><td class="mono">${esc(b.accession_no)}</td><td><b>${esc(b.title)}</b><div class="faint" style="font-size:.74rem">${esc(b.author || "")}</div></td><td>${esc([b.category, b.shelf].filter(Boolean).join(" · "))}</td></tr>`), "No books found.")}${books.length > 150 ? `<p class="faint">Showing the first 150. Search to narrow it down.</p>` : ""}</section>`;
+};
+["student", "faculty", "hod"].forEach(r => { LOAD[r].library = () => need(["libBooks", "myIssues"]); VIEWS[r].library = libPublic; });
+
+/* ---------- Lab & Stores ---------- */
+FETCH.labItems = () => fetchAll(() => sb.from("lab_items").select("*").order("lab_name").order("item"));
+FETCH.labLogs = () => q(sb.from("lab_logs").select("*, item:lab_items(item,lab_name), by:people!lab_logs_by_person_fkey(full_name)").order("created_at", { ascending: false }).limit(200));
+LOAD.admin.lab = LOAD.office.lab = () => need(["labItems", "labLogs"]);
+const LAB_COND = ["Good", "Needs repair", "Out of service"];
+VIEWS.admin.lab = VIEWS.office.lab = () => {
+  const mg = canManage("lab"), tab = S.ui.labTab || "items", qq = (S.ui.crudQ || "").toLowerCase(), all = S.data.labItems || [], labs = [...new Set(all.map(x => x.lab_name))], lf = S.ui.labF || "all";
+  const low = all.filter(x => x.min_qty > 0 && x.qty <= x.min_qty), bad = all.filter(x => x.condition && x.condition !== "Good");
+  const list = all.filter(x => (lf === "all" || x.lab_name === lf) && (!qq || (x.item + x.lab_name + (x.location || "")).toLowerCase().includes(qq)));
+  const head = pageHead("Lab & Stores", mg ? "Keep the register of lab equipment and stock, and record every change." : "Lab equipment and stock (view only).", mg ? `<button class="btn btn-primary" data-act="lab-item">${icon("plus", "sm")} Add item</button>` : "");
+  const stats = `<div class="grid g4">${stat("Items", all.length, "", "layers", "")}${stat("Labs / stores", labs.length, "", "building", "")}${stat("Low stock", low.length, "", "alert", low.length ? "warn" : "ok")}${stat("Needs attention", bad.length, "", "alert", bad.length ? "warn" : "ok")}</div>`;
+  const body = tab === "items"
+    ? `<div class="row between">${labs.length > 1 ? chips("labF", [["all", "All"], ...labs.slice(0, 8).map(l => [l, l])], lf) : "<span></span>"}${searchBox("Search item or lab")}</div>` + table(["Item", "Lab / store", ">In stock", "Condition", ""], list.slice(0, 400).map(x => { const lw = x.min_qty > 0 && x.qty <= x.min_qty;
+        return `<tr><td><b>${esc(x.item)}</b><div class="faint" style="font-size:.74rem">${esc(x.kind === "consumable" ? "Consumable" : "Equipment")}${x.location ? " · " + esc(x.location) : ""}</div></td><td>${esc(x.lab_name)}<div class="faint" style="font-size:.74rem">${esc(deptName(x.department_id) || "")}</div></td><td class="r num">${x.qty}${lw ? ` ${badge("Low", "warn")}` : ""}</td><td>${x.condition ? badge(x.condition, x.condition === "Good" ? "ok" : x.condition === "Needs repair" ? "warn" : "bad") : ""}</td><td class="r">${mg ? `<div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn btn-primary btn-sm" data-act="lab-adj" data-id="${x.id}">Change stock</button><button class="btn btn-ghost btn-sm" data-act="lab-item" data-id="${x.id}">Edit</button><button class="btn btn-ghost btn-sm" data-act="lab-del" data-id="${x.id}" aria-label="Delete">${icon("trash", "sm")}</button></div>` : ""}</td></tr>`; }), "No items yet.")
+    : table(["When", "Item", ">Change", "Reason", "By"], (S.data.labLogs || []).map(l => `<tr><td class="num">${fmtDate(String(l.created_at).slice(0, 10))}</td><td><b>${esc(l.item?.item || "")}</b><div class="faint" style="font-size:.74rem">${esc(l.item?.lab_name || "")}</div></td><td class="r num">${l.change > 0 ? "+" : ""}${l.change}</td><td>${esc(l.reason || "")}</td><td>${esc(l.by?.full_name || "")}</td></tr>`), "No stock changes recorded yet.");
+  return `${head}${stats}<section class="card stack">${tabs("labTab", [["items", "Items"], ["log", "Stock history"]], tab)}${body}</section>`;
+};
+ACT["lab-item"] = t => { const x = t.dataset.id ? byId(S.data.labItems, t.dataset.id) : {};
+  openModal({ title: x.id ? "Edit item" : "Add item", wide: true, body: `<form id="lab-form" data-form="labitem" novalidate class="form-grid"><input type="hidden" name="id" value="${x.id || ""}">
+    ${fld({ n: "lab_name", l: "Lab or store", req: true, val: x.lab_name || "", ph: "e.g. Computer Lab 1, Chemistry Lab, Main Store" })}
+    ${fld({ n: "department_id", l: "Department", val: x.department_id || "", opts: [["", "Not tied to a department"], ...deptOpts()] })}
+    ${fld({ n: "item", l: "Item", req: true, val: x.item || "", ph: "e.g. Microscope, Desktop PC, A4 paper" })}
+    ${fld({ n: "kind", l: "Type", val: x.kind || "equipment", opts: [["equipment", "Equipment"], ["consumable", "Consumable / stock"]] })}
+    ${fld({ n: "qty", l: x.id ? "In stock" : "Quantity", type: "number", req: true, val: x.qty ?? 1, attrs: 'min="0" step="1"' })}
+    ${fld({ n: "min_qty", l: "Warn when stock falls to", type: "number", val: x.min_qty ?? 0, hint: "0 means no warning.", attrs: 'min="0" step="1"' })}
+    ${fld({ n: "location", l: "Place (cupboard, rack…)", val: x.location || "" })}
+    ${fld({ n: "condition", l: "Condition", val: x.condition || "Good", opts: LAB_COND.map(c => [c, c]) })}
+    ${fld({ n: "notes", l: "Notes", val: x.notes || "", full: true })}</form>`,
+    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="lab-form" data-busy="Saving…">Save</button>` }); };
+FORM.labitem = async (v, btn) => {
+  const row = { lab_name: v.lab_name.trim(), department_id: v.department_id || null, item: v.item.trim(), kind: v.kind, qty: Math.max(0, parseInt(v.qty, 10) || 0), min_qty: Math.max(0, parseInt(v.min_qty, 10) || 0), location: v.location || null, condition: v.condition || null, notes: v.notes || null };
+  const done = await busyBtn(btn);
+  try {
+    if (v.id) await q(sb.from("lab_items").update(row).eq("id", v.id));
+    else { const r = await q(sb.from("lab_items").insert(row).select("id").single()); if (row.qty) await q(sb.from("lab_logs").insert({ item_id: r.id, change: row.qty, reason: "Opening stock", by_person: S.me.id })); }
+  } finally { done(); }
+  closeModal(); toast("Item saved", "ok"); await refresh();
+};
+ACT["lab-adj"] = t => { const x = byId(S.data.labItems, t.dataset.id); if (!x) return;
+  openModal({ title: "Change stock", body: `<form id="la-form" data-form="labadj" novalidate class="stack"><input type="hidden" name="id" value="${x.id}">
+    <p style="margin:0"><b>${esc(x.item)}</b><br><span class="muted">${esc(x.lab_name)} · now ${x.qty} in stock</span></p>
+    ${fld({ n: "change", l: "Change (use a minus sign to take out)", type: "number", req: true, val: "", ph: "e.g. 5 or -2", attrs: 'step="1"' })}
+    ${fld({ n: "reason", l: "Reason", req: true, ph: "e.g. Purchased, Issued to Physics lab, Broken" })}</form>`,
+    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="la-form" data-busy="Saving…">Save</button>` }); };
+FORM.labadj = async (v, btn) => {
+  const x = byId(S.data.labItems, v.id), ch = parseInt(v.change, 10); if (!x || !ch) throw new Error("Enter how many to add or take out.");
+  if (x.qty + ch < 0) throw new Error(`Only ${x.qty} in stock. You cannot take out ${-ch}.`);
+  const done = await busyBtn(btn);
+  try { await q(sb.from("lab_items").update({ qty: x.qty + ch }).eq("id", x.id)); await q(sb.from("lab_logs").insert({ item_id: x.id, change: ch, reason: v.reason.trim(), by_person: S.me.id })); } finally { done(); }
+  closeModal(); toast("Stock updated", "ok"); await refresh();
+};
+ACT["lab-del"] = t => { const x = byId(S.data.labItems, t.dataset.id); if (!x) return;
+  confirmBox(`Delete ${esc(x.item)}?`, "Its stock history is deleted with it.", "Delete", async () => { await q(sb.from("lab_items").delete().eq("id", x.id)); toast("Item deleted", "info"); await refresh(); }, true); };
+
+/* ---------- Extra access for HODs and faculty (granted by the administrator) ---------- */
+["faculty", "hod"].forEach(r => {
+  LOAD[r].library = () => need(canView("library") ? ["libBooks", "libIssues", "myIssues"] : ["libBooks", "myIssues"]);
+  VIEWS[r].library = () => canView("library") ? libView() : libPublic();
+  LOAD[r].fees = LOAD.admin.fees; VIEWS[r].fees = VIEWS.office.fees;
+  LOAD[r].lab = LOAD.admin.lab; VIEWS[r].lab = VIEWS.admin.lab;
+  if (!VIEWS[r].staffatt) { LOAD[r].staffatt = LOAD.admin.staffatt; VIEWS[r].staffatt = saView; }
+});
+
+/* ---------- Every admin page can be handed out as a checkbox ---------- */
+const MOD_GROUP = { fees: "Office", staff_attendance: "People", library: "Library & Lab", lab: "Library & Lab" };
+OFFICE_MODULES.push(
+  { key: "departments", label: "Departments", desc: "College departments and their heads.", group: "Academic setup", pages: [["departments", "Departments", "building"]] },
+  { key: "courses", label: "Courses", desc: "Programmes offered.", group: "Academic setup", pages: [["courses", "Courses", "layers"]] },
+  { key: "sections", label: "Classes", desc: "Each class is a course and a year.", group: "Academic setup", pages: [["sections", "Classes", "users"]] },
+  { key: "subjects", label: "Subjects", desc: "Subjects for each course and semester.", group: "Academic setup", pages: [["subjects", "Subjects", "book"]] },
+  { key: "allocations", label: "Teaching allocation", desc: "Which faculty teaches which subject.", group: "Academic setup", pages: [["allocations", "Teaching Allocation", "pencil"]] },
+  { key: "students", label: "Students", desc: "See the student list. Editing students stays with the administrator.", group: "People", viewOnly: true, pages: [["students", "Students", "cap"]] },
+  { key: "circulars", label: "Circulars", desc: "Notices that appear for everyone.", group: "Office", pages: [["circulars", "Circulars", "mega"]] },
+  { key: "exams", label: "Examinations", desc: "Exam dates, sessions and halls.", group: "Office", pages: [["exams", "Examinations", "file"]] },
+  { key: "events", label: "Events", desc: "College events and registrations.", group: "Office", pages: [["events", "Events", "star"]] },
+  { key: "helpdesk", label: "Help desk", desc: "Student requests. Can change updates the status and reply.", group: "Office", pages: [["helpdesk", "Help Desk", "buoy"]] },
+  { key: "attendance", label: "Class attendance", desc: "Attendance overview of every class.", group: "Office", viewOnly: true, pages: [["attendance", "Class Attendance", "check"]] });
+OFFICE_MODULES.forEach(m => { m.group = m.group || MOD_GROUP[m.key] || "Your pages"; });
+const BORROWED = new Set(), ADMIN_PAGE_MODS = ["departments", "courses", "sections", "subjects", "allocations", "students", "circulars", "exams", "events", "helpdesk", "attendance"];
+["office", "faculty", "hod"].forEach(r => ADMIN_PAGE_MODS.forEach(k => {
+  if (VIEWS[r][k]) return; // a role's own version of a page (for example the HOD's department-only Subjects) stays as it is
+  if (LOAD.admin[k]) LOAD[r][k] = LOAD.admin[k]; VIEWS[r][k] = VIEWS.admin[k]; BORROWED.add(r + ":" + k);
+}));
+const LOCK_ACTS = /^(crud-(new|edit|del)|stu-(edit|del|import)|pw-one|del-notice|hd-update)$/;
+function lockView() {
+  const r = S.me?.role; if (!r || r === "admin" || r === "student") return;
+  const m = OFFICE_MODULES.find(x => x.pages.some(p => p[0] === S.route)); if (!m || canManage(m.key) || !BORROWED.has(r + ":" + S.route)) return;
+  document.querySelectorAll("#content [data-act]").forEach(b => { if (LOCK_ACTS.test(b.dataset.act)) b.remove(); });
+  document.querySelectorAll("#content form[data-form]").forEach(f => (f.closest(".card, section") || f).remove());
+}
+{ const _r = render; render = function () { _r.apply(this, arguments); lockView(); }; }
+document.addEventListener("change", e => {
+  const k = e.target.dataset?.permchk; if (!k) return;
+  const full = document.querySelector(`input[name="permfull_${k}"]`); if (full) { full.disabled = !e.target.checked; if (!e.target.checked) full.checked = false; }
+});
+officeNav(); extraNav();
 
 /* =====================================================================
    Effects: page entrance, count-up numbers, growing bars, ripples
