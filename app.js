@@ -3681,6 +3681,172 @@ ACT["lx-export"] = async () => {
 };
 /* the sheet after a bulk set is department-wise too */
 ACT["pw-sheet"] = () => { const R = S.data.pwResult; saveXlsxSheets(`login-sheet-${TODAY}.xlsx`, loginSheets(R.items, true)); };
+/* ================= Student attendance reports: daily, weekly, monthly and overall, class by class ================= */
+const SR_TYPES = [["daily", "Daily report (every date of the month, P / A)"], ["weekly", "Weekly"], ["monthly", "Monthly (with totals)"], ["overall", "Overall (total % of each student)"]];
+const srIso = d => d.toISOString().slice(0, 10), srUtc = s => new Date(s + "T00:00:00Z");
+const srWeek = s => { const d = srUtc(s), back = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - back); return Array.from({ length: 6 }, (_, i) => { const x = new Date(d); x.setUTCDate(d.getUTCDate() + i); return srIso(x); }); };
+const srMonth = ym => { const [y, m] = ym.split("-").map(Number), n = new Date(Date.UTC(y, m, 0)).getUTCDate(); return Array.from({ length: n }, (_, i) => `${ym}-${String(i + 1).padStart(2, "0")}`); };
+const srDay = s => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][srUtc(s).getUTCDay()] + " " + s.slice(8);
+const srAtt = st => st === "present" || st === "on_duty";
+
+function srCard(fixedDept) {
+  const dep = fixedDept || S.ui.srDep || "", type = S.ui.srType || "daily", secs = L.sections.filter(s => (!dep || depOfCourse(courseOf(s)) === dep)).sort((a, b) => sectionLabel(a).localeCompare(sectionLabel(b)));
+  const sec = secs.some(s => s.id === S.ui.srSec) ? S.ui.srSec : "";
+  return `<section class="card stack"><div><h3 style="margin:0">${icon("download")} Student attendance reports (Excel)</h3><span class="muted" style="font-size:.84rem">One sheet for each class. Each student is shown P (present) or A (absent) for each date of the month (01/12/2026 style) (present when they attended at least half of that day's periods), with the percentage.</span></div>
+  <div class="form-grid">
+    ${fixedDept ? "" : `<div class="field"><label for="sr-d">Department</label><select class="input" id="sr-d" data-ui="srDep"><option value="">All departments</option>${deptOpts().map(([k, l]) => `<option value="${k}" ${dep === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`}
+    <div class="field"><label for="sr-c">Class</label><select class="input" id="sr-c" data-ui="srSec"><option value="">All classes${dep ? " in this department" : ""} (${secs.length})</option>${secs.map(s => `<option value="${s.id}" ${s.id === sec ? "selected" : ""}>${esc(sectionLabel(s))}</option>`).join("")}</select></div>
+    <div class="field"><label for="sr-t">Report</label><select class="input" id="sr-t" data-ui="srType">${SR_TYPES.map(([k, l]) => `<option value="${k}" ${k === type ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+    ${type === "monthly" || type === "daily" ? `<div class="field"><label for="sr-m">Month</label><input class="input" type="month" id="sr-m" data-ui="srMonth" value="${esc(S.ui.srMonth || TODAY.slice(0, 7))}"></div>`
+      : type === "overall" ? `<div class="field"><label>Period</label><span class="muted" style="padding-top:10px;display:block">From the first day recorded until today</span></div>`
+      : `<div class="field"><label for="sr-dt">${type === "weekly" ? "Any date in the week (Mon–Sat)" : "Date"}</label><input class="input" type="date" id="sr-dt" data-ui="srDate" value="${esc(S.ui.srDate || TODAY)}" max="${TODAY}"></div>`}
+  </div>
+  <div class="row" style="justify-content:flex-end"><button class="btn btn-primary" data-act="sr-go">${icon("download", "sm")} Download Excel</button></div></section>`;
+}
+
+async function srFetch(secId, from, to) {
+  const ids = L.allocations.filter(a => a.section_id === secId).map(a => a.id); if (!ids.length) return [];
+  const out = []; for (let i = 0; i < ids.length; i += 40) out.push(...await fetchAll(() => { let r = sb.from("attendance").select("student_id,class_subject_id,date,period,status").in("class_subject_id", ids.slice(i, i + 40)); if (from) r = r.gte("date", from); if (to) r = r.lte("date", to); return r.order("date"); }));
+  return out;
+}
+const srPc = (a, c) => (c ? Math.round(a / c * 1000) / 10 : "");
+
+/* day-wise only: a student is Present for a day when they attended at least half of that day's periods */
+const srDayStat = rs => { const c = rs.length; if (!c) return ""; return rs.filter(r => srAtt(r.status)).length * 2 >= c ? "P" : "A"; };
+function srSheet(type, sec, roster, rows, ctx) {
+  const by = {}; rows.forEach(r => ((by[r.student_id] ||= {})[r.date] ||= []).push(r));
+  const stats = s => Object.values(by[s.id] || {}).map(srDayStat), cnt = s => { const st = stats(s), p = st.filter(x => x === "P").length, a = st.filter(x => x === "A").length; return [p, a, p + a, srPc(p, p + a)]; };
+  if (type === "weekly" || type === "monthly" || type === "daily") {
+    const days = ctx.days;
+    return [["Reg No.", "Name", ...days.map(d => type === "weekly" ? srDay(d) : type === "daily" ? d.slice(8) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : d.slice(8)), "Days present", "Days absent", "Working days", type === "weekly" ? "Week %" : "Month %"], ...roster.map(s => { const [p, a, w, pp] = cnt(s); return [s.reg, s.name, ...days.map(d => srDayStat((by[s.id] || {})[d] || [])), p, a, w, pp]; })];
+  }
+  const mn = minAtt();
+  return [["Reg No.", "Name", "Days present", "Days absent", "Working days", "Total %", "Status"], ...roster.map(s => { const [p, a, w, pp] = cnt(s); return [s.reg, s.name, p, a, w, pp, !w ? "No data" : pp < mn ? `Below ${mn}%` : "OK"]; })];
+}
+
+ACT["sr-go"] = async () => {
+  const hodDept = S.me.role === "hod" ? S.me.department_id : "", dep = hodDept || S.ui.srDep || "", type = S.ui.srType || "daily";
+  let secs = L.sections.filter(s => !dep || depOfCourse(courseOf(s)) === dep); if (S.ui.srSec && secs.some(s => s.id === S.ui.srSec)) secs = secs.filter(s => s.id === S.ui.srSec);
+  if (!secs.length) { toast("No classes to report on.", "info"); return; }
+  secs.sort((a, b) => sectionLabel(a).localeCompare(sectionLabel(b)));
+  let from = "", to = "", days = [], label = "";
+  if (type === "weekly") { days = srWeek(S.ui.srDate || TODAY); from = days[0]; to = days[5]; label = `week-${from}`; }
+  else if (type === "monthly" || type === "daily") { const ym = S.ui.srMonth || TODAY.slice(0, 7); days = srMonth(ym); from = days[0]; to = days[days.length - 1]; label = ym; }
+  else { to = TODAY; label = TODAY; }
+  toast(`Preparing ${secs.length} class${secs.length === 1 ? "" : "es"}…`, "info");
+  const sheets = [], summary = []; let any = 0;
+  try {
+    for (const sec of secs) {
+      const [ro, rows] = await Promise.all([roster(sec.id), srFetch(sec.id, from, to)]); any += rows.length;
+      const aoa = srSheet(type, sec, ro, rows, { days, day: from }); sheets.push({ name: sectionLabel(sec), aoa });
+      if (type !== "overall") { const body = aoa.slice(1), pi = aoa[0].length - 1, ps = body.map(r => r[pi]).filter(x => x !== ""); summary.push([sectionLabel(sec), body.length, ps.length ? Math.round(ps.reduce((t, x) => t + x, 0) / ps.length * 10) / 10 : "", body.filter(r => typeof r[pi] === "number" && r[pi] < minAtt()).length]); }
+      else { const body = aoa.slice(1), pi = aoa[0].length - 2, ps = body.map(r => r[pi]).filter(x => x !== ""); summary.push([sectionLabel(sec), body.length, ps.length ? Math.round(ps.reduce((t, x) => t + x, 0) / ps.length * 10) / 10 : "", body.filter(r => typeof r[pi] === "number" && r[pi] < minAtt()).length]); }
+    }
+  } catch (e) { toast(errMsg(e), "bad"); return; }
+  if (!any) { toast("No attendance has been recorded for that choice.", "info"); return; }
+  if (summary.length > 1) sheets.unshift({ name: "Summary", aoa: [["Class", "Students", "Average %", `Below ${minAtt()}%`], ...summary] });
+  saveXlsxSheets(`student-attendance-${type}-${label}.xlsx`, sheets); toast("Report downloaded", "ok");
+};
+
+/* admin and office users with the Class attendance page */
+{ const _av = VIEWS.admin.attendance; VIEWS.admin.attendance = () => _av() + srCard(""); }
+/* HOD: a page for the department's own classes */
+VIEWS.hod.attreports = () => `${pageHead("Attendance reports", "Download daily, weekly, monthly and overall attendance of your department's students, class by class.")}${srCard(S.me.department_id)}`;
+LOAD.hod.attreports = async () => {};
+NAV.hod[0][1].push(["attreports", "Attendance Reports", "download"]);
+/* ================= Whole-software backup and restore (admin only) ================= */
+/* dependency order: parents before children. Secrets, push subscriptions, live sessions and the login log are never included. */
+const BK_TABLES = ["departments", "people", "courses", "class_sections", "subjects", "class_subjects", "faculty_profiles", "student_profiles", "settings", "exam_halls", "events", "exams", "timetables", "day_orders", "announcements", "assignments", "assignment_submissions", "attendance", "internal_marks", "fee_records", "leave_requests", "library_books", "library_issues", "lab_items", "lab_logs", "staff_att_requests", "staff_attendance", "staff_leaves", "student_requests", "study_materials", "event_registrations", "alerts"];
+const BK_PK = { faculty_profiles: "person_id", student_profiles: "person_id", day_orders: "date" };
+const BK_KEEP = ["people", "departments", "settings"]; /* never deleted by "remove newer records" */
+const bkPk = t => BK_PK[t] || "id";
+const BK = { data: null, name: "" };
+
+async function bkCollect(onStep) {
+  const tables = {}, failed = [];
+  for (const t of BK_TABLES) {
+    onStep?.(t);
+    try { tables[t] = await fetchAll(() => sb.from(t).select("*").order(bkPk(t))); } catch (e) { failed.push(`${t}: ${errMsg(e)}`); }
+  }
+  return { tables, failed };
+}
+
+function bkView() {
+  const d = BK.data, n = d ? Object.values(d.tables || {}).reduce((t, r) => t + r.length, 0) : 0;
+  return `${pageHead("Backup & Restore", "Save a copy of all the college data to a file, and bring it back later if something goes wrong. Only the admin can use this page.")}
+  <section class="card stack"><div><h3 style="margin:0">${icon("download")} Take a backup</h3><span class="muted" style="font-size:.84rem">Downloads one file with everything in the software: departments, staff, students, classes, subjects, timetables, attendance (student and staff), marks, fees, exams, library, lab, requests and settings.</span></div>
+    <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><span id="bk-status" class="muted">Ready.</span><button class="btn btn-primary" data-act="bk-make">${icon("download", "sm")} Download full backup</button></div>
+    <div class="muted" style="font-size:.82rem">Not included, for safety: sign-in passwords and accounts (these stay with the login system, so every person keeps the same password), uploaded photos and videos, and the secret keys of the system. Keep the backup file private, it holds personal details.</div></section>
+  <section class="card stack"><div><h3 style="margin:0">${icon("download")} Restore a backup</h3><span class="muted" style="font-size:.84rem">Choose a backup file made by this page. Records in the file are added back, and records that still exist are set to the saved values.</span></div>
+    <div class="field"><label for="bk-file">Backup file (.json)</label><input class="input" type="file" id="bk-file" accept=".json,application/json"></div>
+    ${d ? `<div class="stack"><div><b>${esc(BK.name)}</b> <span class="muted">· made ${esc(String(d.created_at || "").replace("T", " ").slice(0, 16))} · ${n} records</span></div>
+      ${table(["Table", ">Records"], Object.entries(d.tables).filter(([, r]) => r.length).map(([t, r]) => [esc(t.replace(/_/g, " ")), String(r.length)]), "Empty backup")}
+      <label class="check"><input type="checkbox" id="bk-del"> Also delete records that were added after this backup (not people, departments or settings)</label>
+      <div class="field"><label for="bk-type">Type <b>RESTORE</b> to confirm</label><input class="input" id="bk-type" autocomplete="off" placeholder="RESTORE"></div>
+      <div class="row" style="justify-content:flex-end"><button class="btn btn-danger" data-act="bk-restore">Restore now</button></div></div>` : ""}
+    <div class="muted" style="font-size:.82rem">Restoring changes live data. Take a fresh backup first if unsure. Your own sign-in row is never changed.</div></section>`;
+}
+VIEWS.admin.backup = bkView; LOAD.admin.backup = async () => {};
+NAV.admin.find(g => /people|system/i.test(g[0]))[1].push(["backup", "Backup & Restore", "download"]);
+
+ACT["bk-make"] = async btn => {
+  const done = await busyBtn(btn), st = $("#bk-status");
+  try {
+    const { tables, failed } = await bkCollect(t => { if (st) st.textContent = `Reading ${t.replace(/_/g, " ")}…`; });
+    if (failed.length) { toast("Backup stopped, some data could not be read: " + failed[0], "bad"); if (st) st.textContent = "Failed."; return; }
+    const out = { app: "Tagore Connect backup", version: 1, created_at: new Date().toISOString(), tables };
+    const n = Object.values(tables).reduce((t, r) => t + r.length, 0);
+    downloadText(`tagore-connect-backup-${TODAY}.json`, JSON.stringify(out), "application/json");
+    if (st) st.textContent = `Backup saved: ${n} records.`; toast("Backup downloaded", "ok");
+  } catch (e) { toast(errMsg(e), "bad"); } finally { done(); }
+};
+
+document.addEventListener("change", async e => {
+  if (e.target.id !== "bk-file") return; const f = e.target.files?.[0]; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text());
+    if (j.app !== "Tagore Connect backup" || !j.tables || typeof j.tables !== "object") throw new Error("This is not a Tagore Connect backup file.");
+    BK.data = j; BK.name = f.name; rerender();
+  } catch (err) { BK.data = null; toast(err.message || "Could not read that file.", "bad"); }
+});
+
+async function bkUpsert(t, rows, log) {
+  const pk = bkPk(t); let ok = 0;
+  for (let i = 0; i < rows.length; i += 300) {
+    const part = rows.slice(i, i + 300);
+    try { await q(sb.from(t).upsert(part, { onConflict: pk })); ok += part.length; }
+    catch (e) { for (const r of part) { try { await q(sb.from(t).upsert([r], { onConflict: pk })); ok++; } catch (e2) { log.failed++; log.first ||= `${t}: ${errMsg(e2)}`; } } }
+  }
+  return ok;
+}
+
+ACT["bk-restore"] = async btn => {
+  const d = BK.data; if (!d) return;
+  if (($("#bk-type")?.value || "").trim() !== "RESTORE") { toast("Type RESTORE in the box to confirm.", "info"); return; }
+  const wipe = !!$("#bk-del")?.checked, me = S.me.id, log = { failed: 0, first: "", done: 0, removed: 0 }, done = await busyBtn(btn);
+  try {
+    const rows = t => d.tables[t] || [];
+    for (const t of BK_TABLES) {
+      let r = rows(t); if (!r.length) continue;
+      toast(`Restoring ${t.replace(/_/g, " ")}…`, "info");
+      if (t === "departments") r = r.map(x => ({ ...x, hod_id: null }));
+      if (t === "people") r = r.filter(x => x.id !== me).map(x => ({ ...x, linked_person_id: null }));
+      log.done += await bkUpsert(t, r, log);
+    }
+    /* second pass: department heads and linked people, now that every person exists */
+    const heads = rows("departments").filter(x => x.hod_id); if (heads.length) await bkUpsert("departments", heads, log);
+    const links = rows("people").filter(x => x.linked_person_id && x.id !== me); if (links.length) await bkUpsert("people", links, log);
+    if (wipe) for (const t of [...BK_TABLES].reverse()) {
+      if (BK_KEEP.includes(t) || !d.tables[t]) continue;
+      const pk = bkPk(t), keep = new Set(rows(t).map(x => String(x[pk])));
+      let cur; try { cur = await fetchAll(() => sb.from(t).select(pk).order(pk)); } catch { continue; }
+      const extra = cur.map(x => x[pk]).filter(v => !keep.has(String(v)));
+      for (let i = 0; i < extra.length; i += 100) { try { await q(sb.from(t).delete().in(pk, extra.slice(i, i + 100))); log.removed += Math.min(100, extra.length - i); } catch (e) { log.failed++; log.first ||= `${t}: ${errMsg(e)}`; } }
+    }
+    toast(`Restore finished: ${log.done} records restored${wipe ? `, ${log.removed} newer records removed` : ""}${log.failed ? `, ${log.failed} could not be restored (${log.first})` : ""}.`, log.failed ? "info" : "ok");
+    BK.data = null; await refresh();
+  } catch (e) { toast(errMsg(e), "bad"); } finally { done(); }
+};
 /* ================= Library and Lab & Stores pages, and job-title presets for office users ================= */
 const OFFICE_PRESETS = [
   ["Office staff", { staff_attendance: "view" }], ["Accounts", { fees: "manage" }], ["Librarian", { library: "manage" }],
