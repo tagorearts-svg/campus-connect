@@ -970,6 +970,7 @@ tbody tr:hover{background:var(--sky-soft)}
 /* ===== staff attendance: register, calendar, status colours ===== */
 .sa-c{--sc:var(--muted,#6b7a90);--sb:transparent}
 .sa-present{--sc:#0f7a45;--sb:#dcf5e7}.sa-half{--sc:#8a5a00;--sb:#fff0c9}.sa-absent{--sc:#b3261e;--sb:#fde1df}
+.sa-hol{--sc:#8a5a00;--sb:#fff1d6;font-size:.56rem;letter-spacing:-.02em}
 .sa-od{--sc:#1d4fa8;--sb:#dce8ff}.sa-cl{--sc:#6b3fa0;--sb:#ece1fa}.sa-pl{--sc:#0b6f7a;--sb:#d6f2f5}.sa-leave{--sc:#4a5568;--sb:#e6e9ee}
 .sa-wrap{overflow:auto;max-height:70vh;border:1px solid var(--line,#d9e2ee);border-radius:12px}
 .sa-reg{border-collapse:separate;border-spacing:0;font-size:.78rem;width:max-content;min-width:100%}
@@ -1082,6 +1083,31 @@ tbody tr:hover{background:var(--sky-soft)}
 .sa-tile:focus-visible{outline:2px solid var(--accent,#2b7fd4);outline-offset:2px}
 .sa-tile[aria-pressed="true"] .card{box-shadow:0 0 0 2px var(--accent,#2b7fd4),0 10px 24px rgba(30,90,160,.18)}
 .sa-tile .card{height:100%}
+
+/* ---- phone layout: most users are on mobile ---- */
+@media (max-width:640px){
+  .tbl-wrap.cards{border:0;overflow:visible}
+  .tbl-wrap.cards table,.tbl-wrap.cards tbody,.tbl-wrap.cards tr,.tbl-wrap.cards td{display:block;width:100%}
+  .tbl-wrap.cards thead{display:none}
+  .tbl-wrap.cards tr{border:1px solid var(--line);border-radius:14px;margin-bottom:10px;padding:8px 14px;background:var(--card);box-shadow:0 1px 2px rgba(10,30,60,.05)}
+  .tbl-wrap.cards tbody tr:hover td{background:transparent}
+  .tbl-wrap.cards td{border:0;padding:5px 0;display:flex;justify-content:space-between;align-items:center;gap:14px;text-align:right;min-height:30px}
+  .tbl-wrap.cards td::before{content:attr(data-label);flex:0 0 36%;max-width:40%;text-align:left;font-weight:700;font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .tbl-wrap.cards td:first-child{justify-content:flex-start;text-align:left;font-size:.98rem;padding-bottom:7px;margin-bottom:3px;border-bottom:1px solid var(--line)}
+  .tbl-wrap.cards td:first-child::before,.tbl-wrap.cards td[data-label=""]::before{display:none}
+  .tbl-wrap.cards td[data-label=""]{justify-content:flex-end;padding-top:9px}
+  .tbl-wrap.cards td[data-label=""] .row,.tbl-wrap.cards td .fee-acts{flex-wrap:wrap;justify-content:flex-end}
+  .tbl-wrap.cards td:empty{display:none}
+  .g3,.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat{gap:10px}.stat .ic{display:none}
+  .row.filter-row>*,.card .row>select.input,.card .row>input.input{max-width:none!important;flex:1 1 150px}
+  .btn{min-height:42px}.btn-sm{min-height:36px}
+  .row.between{flex-wrap:wrap;gap:10px}
+  .overlay{padding:0;place-items:end stretch}
+  .modal,.modal.wide{max-width:100%;border-radius:18px 18px 0 0;max-height:92vh}
+  .modal-f{flex-wrap:wrap}.modal-f .btn{flex:1 1 120px}
+  input.input,select.input,textarea.input{font-size:16px}
+}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style>
 </head>
