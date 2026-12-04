@@ -3899,6 +3899,8 @@ NAV.admin.find(g => /academic/i.test(g[0]))[1].push(["holidays", "Holidays", "ca
       if (t.classList.contains("tt-grid") || t.querySelector("tbody input,tbody select,tbody textarea") || t.querySelectorAll("thead th").length > 12) return;
       const heads = [...t.querySelectorAll("thead th")].map(h => h.textContent.trim());
       t.querySelectorAll("tbody tr").forEach(tr => [...tr.children].forEach((td, i) => { if (td.tagName === "TD") td.dataset.label = heads[i] || ""; }));
+      t.querySelectorAll("tbody td").forEach(td => { const x = td.textContent.trim(); td.classList.toggle("empty", (x === "" || x === "–" || x === "-") && !td.querySelector("button,input,select,a")); });
+      const r0 = t.querySelector("tbody tr"); if (r0 && r0.children[1]?.querySelector("b") && !r0.children[0].querySelector("b") && /^(code|reg|roll|no|emp|id|#)/i.test(heads[0] || "")) t.parentElement.classList.add("t2");
       t.parentElement.classList.add("cards");
     });
   };

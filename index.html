@@ -1108,6 +1108,24 @@ tbody tr:hover{background:var(--sky-soft)}
   .modal-f{flex-wrap:wrap}.modal-f .btn{flex:1 1 120px}
   input.input,select.input,textarea.input{font-size:16px}
 }
+html,body{overflow-x:clip}
+@media (max-width:640px){
+  .tbl-wrap.cards tr{display:flex;flex-direction:column}
+  .tbl-wrap.cards td.empty{display:none}
+  .tbl-wrap.cards.t2 td:nth-child(2){order:-1;justify-content:flex-start;text-align:left;font-size:.98rem;padding-bottom:7px;margin-bottom:3px;border-bottom:1px solid var(--line)}
+  .tbl-wrap.cards.t2 td:nth-child(2)::before{display:none}
+  .tbl-wrap.cards.t2 td:first-child{order:0;justify-content:space-between;text-align:right;font-size:inherit;padding-bottom:5px;margin-bottom:0;border-bottom:0}
+  .tbl-wrap.cards.t2 td:first-child::before{display:block}
+  .row:has(> [data-act="att-save"]){position:sticky;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:5;padding:8px 0;justify-content:stretch!important}
+  .row:has(> [data-act="att-save"]) .btn{width:100%}
+  .tabs{scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+  .tabs button{padding:12px 14px}
+  .sa-wrap,.tbl-wrap:not(.cards){-webkit-overflow-scrolling:touch}
+  .toasts{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+}
+@media (min-width:1100px){
+  .content,#content{max-width:1280px}
+}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style>
 </head>
