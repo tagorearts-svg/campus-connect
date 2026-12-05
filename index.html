@@ -1112,7 +1112,7 @@ tbody tr:hover{background:var(--sky-soft)}
 html,body{overflow-x:clip}
 @media (max-width:640px){
   .tbl-wrap.cards tr{display:flex;flex-direction:column}
-  .tbl-wrap.cards td.empty{display:none}
+  .tbl-wrap.cards td.c-nil{display:none}
   .tbl-wrap.cards.t2 td:nth-child(2){order:-1;justify-content:flex-start;text-align:left;font-size:.98rem;padding-bottom:7px;margin-bottom:3px;border-bottom:1px solid var(--line)}
   .tbl-wrap.cards.t2 td:nth-child(2)::before{display:none}
   .tbl-wrap.cards.t2 td:first-child{order:0;justify-content:space-between;text-align:right;font-size:inherit;padding-bottom:5px;margin-bottom:0;border-bottom:0}
@@ -1200,6 +1200,12 @@ html,body{overflow-x:clip}
 input.sel,input.sel-all{width:20px;height:20px;accent-color:var(--brand);vertical-align:middle;margin-right:10px;flex:none}
 .tbl-wrap.cards td input.sel{margin-right:12px}
 @media (max-width:640px){.sel-bar{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:6;width:100%;box-shadow:0 8px 24px -8px rgba(16,24,40,.35);background:var(--card);border:1px solid var(--line)}}
+
+/* ===== Desktop: smaller overall size (about 85%) ===== */
+@media (min-width:901px){
+  html{zoom:.85}
+  .glass .side{top:12px;height:calc(100vh / .85 - 24px)}
+}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style>
 </head>

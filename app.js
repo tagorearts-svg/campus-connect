@@ -3919,7 +3919,7 @@ NAV.admin.find(g => /academic/i.test(g[0]))[1].push(["holidays", "Holidays", "ca
       if (t.classList.contains("tt-grid") || t.querySelector("tbody input,tbody select,tbody textarea") || t.querySelectorAll("thead th").length > 12) return;
       const heads = [...t.querySelectorAll("thead th")].map(h => h.textContent.trim());
       t.querySelectorAll("tbody tr").forEach(tr => [...tr.children].forEach((td, i) => { if (td.tagName === "TD") td.dataset.label = heads[i] || ""; }));
-      t.querySelectorAll("tbody td").forEach(td => { const x = td.textContent.trim(); const act = !!td.querySelector("button,input,select,a.btn"); td.classList.toggle("empty", (x === "" || x === "–" || x === "-") && !act); if (!act && td.children.length + td.childNodes.length && !td.querySelector(":scope > .cv")) { const w = document.createElement("span"); w.className = "cv"; while (td.firstChild) w.appendChild(td.firstChild); td.appendChild(w); } });
+      t.querySelectorAll("tbody td").forEach(td => { const x = td.textContent.trim(); const act = !!td.querySelector("button,input,select,a.btn"); td.classList.toggle("c-nil", (x === "" || x === "–" || x === "-") && !act); if (!act && td.children.length + td.childNodes.length && !td.querySelector(":scope > .cv")) { const w = document.createElement("span"); w.className = "cv"; while (td.firstChild) w.appendChild(td.firstChild); td.appendChild(w); } });
       const r0 = t.querySelector("tbody tr"), c0 = r0?.children[0]?.textContent.trim() || "", c1 = r0?.children[1]?.textContent.trim() || "";
       if (r0 && /^[A-Za-z0-9][A-Za-z0-9\-\/\.]{2,17}$/.test(c0) && /[A-Za-z]{3}/.test(c1) && c1 !== c0) t.parentElement.classList.add("t2");
       t.parentElement.classList.add("cards");
