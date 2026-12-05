@@ -348,6 +348,14 @@ const VIEWS = { student: {}, faculty: {}, hod: {}, admin: {}, office: {} };
 const LOAD = { student: {}, faculty: {}, hod: {}, admin: {}, office: {} };
 const AFTER = [];
 
+/* sidebar: long menus (admin) fold into groups that open and close */
+function navHtml(role) {
+  const links = its => its.map(([r, l, ic]) => `<a href="#${r}" ${r === S.route ? 'aria-current="page"' : ""}>${icon(ic)}<span>${l}</span></a>`).join("");
+  if (navItems(role).length <= 14) return NAV[role].map(([g, its]) => `<div class="nav-label">${g}</div>` + links(its)).join("");
+  const st = (S.ui.navOpen ||= {});
+  return NAV[role].map(([g, its]) => { const open = st[g] ?? its.some(x => x[0] === S.route); return `<div class="nav-grp ${open ? "open" : ""}"><button type="button" class="nav-label nav-toggle" data-act="nav-g" data-g="${esc(g)}" aria-expanded="${open}"><span>${g}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="nav-items">${links(its)}</div></div>`; }).join("");
+}
+
 /* ---------- Render ---------- */
 function render() {
   const root = $("#root");
@@ -365,7 +373,7 @@ function render() {
   root.innerHTML = `<div class="app glass">
     <aside class="side" aria-label="Main navigation">
       <div class="crest">${CREST()}<div style="min-width:0"><div class="crest-name">Tagore Connect</div><div class="crest-sub">${esc(S.settings.college_name)}</div></div></div>
-      <nav class="nav">${NAV[role].map(([g, its]) => `<div class="nav-label">${g}</div>` + its.map(([r, l, ic]) => `<a href="#${r}" ${r === S.route ? 'aria-current="page"' : ""}>${icon(ic)}<span>${l}</span></a>`).join("")).join("")}</nav>
+      <nav class="nav">${navHtml(role)}</nav>
       <div class="side-user"><div class="avatar">${avatar}</div><div style="min-width:0"><b>${esc(S.me.full_name)}</b><span>${esc(roleTitle)}</span></div><button data-act="logout" aria-label="Sign out" title="Sign out">${icon("logout")}</button></div>
     </aside>
     <div class="main">
@@ -444,7 +452,7 @@ ACT.logout = () => confirmBox("Sign out?", "You will return to the sign-in page.
 ACT.more = () => {
   const role = S.me.role;
   $("#sheet-root").innerHTML = `<div class="overlay" data-act="close-sheet" style="place-items:end stretch;padding:0"></div><div class="sheet" role="dialog" aria-label="All pages"><div class="row between"><h3>All pages</h3><button class="icon-btn" data-act="close-sheet" aria-label="Close">${icon("x")}</button></div>
-  <div class="sheet-grid">${navItems(role).map(([r, l, ic]) => `<a href="#${r}" ${r === S.route ? 'aria-current="page"' : ""}>${icon(ic, "lg")}<span>${l}</span></a>`).join("")}</div>
+  ${NAV[role].map(([g, its]) => `<div class="sheet-g">${esc(g)}</div><div class="sheet-grid">${its.map(([r, l, ic]) => `<a href="#${r}" ${r === S.route ? 'aria-current="page"' : ""}>${icon(ic, "lg")}<span>${l}</span></a>`).join("")}</div>`).join("")}
   <button class="btn btn-ghost btn-block" style="margin-top:14px" data-act="logout">${icon("logout")} Sign out</button></div>`;
 };
 ACT["close-sheet"] = () => { $("#sheet-root").innerHTML = ""; };
@@ -672,7 +680,7 @@ VIEWS.student.profile = () => {
     <div class="row"><label class="btn btn-ghost" for="photo-in">${icon("upload")} Change photo</label><input type="file" id="photo-in" accept=".jpg,.jpeg,.png" hidden data-change="photo"><button class="btn btn-primary" data-act="edit-contact">${icon("pencil")} Edit contact details</button></div>
   </div></section>
   <div class="grid g3">
-    ${card("Academic", dl([["Register No.", `<span class="mono">${esc(s.register_no || "")}</span>`], ["Roll No.", esc(s.roll_no || "")], ["Programme", esc(courseOf(sec)?.name || "")], ["Department", esc(deptName(courseOf(sec)?.department_id))], ["Class", sec ? esc(sectionLabel(sec)) : ""], ["Semester", s.semester || ""], ["Batch", esc(s.batch || "")], ["Class advisor", sec?.advisor_id ? esc(staffName(sec.advisor_id)) : ""]]))}
+    ${card("Academic", dl([["Register No.", `<span class="mono">${esc(s.register_no || "")}</span>`], ["Roll No.", esc(s.roll_no || "")], ["UMIS No.", esc(s.umis_no || "")], ["Community", esc(s.community || "")], ["Programme", esc(courseOf(sec)?.name || "")], ["Department", esc(deptName(courseOf(sec)?.department_id))], ["Class", sec ? esc(sectionLabel(sec)) : ""], ["Semester", s.semester || ""], ["Batch", esc(s.batch || "")], ["Class advisor", sec?.advisor_id ? esc(staffName(sec.advisor_id)) : ""]]))}
     ${card("Personal", dl([["Date of birth", s.dob ? fmtDate(s.dob) : ""], ["Gender", esc(s.gender || "")], ["Blood group", esc(s.blood_group || "")], ["Parent / guardian", esc(s.parent_name || "")], ["Parent phone", esc(s.parent_phone || "")]]))}
     ${card("Contact", dl([["Email", esc(me.email)], ["Mobile", esc(me.phone || "")], ["Address", esc(s.address || "")]]))}
   </div>`;
@@ -1393,7 +1401,8 @@ VIEWS.admin.staff = () => {
   return `${pageHead("Staff", "HODs, faculty and administrators. Set each person's sign-in email and password here.", `<a class="btn btn-ghost" href="#bulk" data-act="ui-go" data-k="bulkTab" data-v="staff">${icon("upload", "sm")} Excel upload</a><a class="btn btn-ghost" href="#passwords">${icon("shield", "sm")} Passwords</a><button class="btn btn-primary" data-act="staff-edit">${icon("plus", "sm")} Add staff member</button>`)}
   ${!L.departments.length ? `<div class="alert info">${icon("info")}<div><p><b>No departments yet.</b> When you add a HOD or faculty member, choose <b>+ Add a new department…</b> in the Department box to create one on the spot, or <a class="link" href="#departments">add departments first</a>.</p></div></div>` : ""}
   <section class="card stack"><div class="row">${searchBox("Search name, email or employee ID")}</div>
-  ${table(["Name", "Role", "Department", "Employee ID", "Account", ""], list.map(p => { const fp = byId(L.fprofiles, p.id); return `<tr style="${p.is_active ? "" : "opacity:.55"}"><td><b>${esc(p.full_name)}</b><div class="faint" style="font-size:.74rem">${p.email ? esc(p.email) : '<span style="color:var(--warn)">No email yet</span>'}${fp ? " · " + esc(fp.designation) : ""}</div></td><td>${badge((p.role === "office" && p.permissions?._title) || ROLE_LABEL[p.role], p.role === "admin" ? "navy" : p.role === "hod" ? "warn" : "info")}</td><td>${esc(deptName(p.department_id))}</td><td class="mono">${esc(fp?.employee_id || "")}</td><td>${!p.is_active ? sbadge("Disabled") : p.auth_user_id ? badge("Can sign in", "ok") : !p.email ? badge("Needs email", "warn") : badge("No password yet", "warn")}</td><td class="r">${p.id === S.me.id ? '<span class="faint">You</span>' : `<div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${p.is_active ? `<button class="btn btn-ghost btn-sm" data-act="pw-one" data-id="${p.id}" aria-label="Set password" title="Set password">${icon("shield", "sm")}</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="staff-edit" data-id="${p.id}" aria-label="Edit">${icon("pencil", "sm")}</button><button class="btn btn-ghost btn-sm del-btn" data-act="person-del" data-id="${p.id}" aria-label="Delete" title="Delete">${icon("trash", "sm")}</button></div>`}</td></tr>`; }), "No staff yet.")}</section>`;
+  ${selToolbar("staff", list.filter(p => p.id !== S.me.id && p.role !== "admin").map(p => p.id), L.staff.length)}
+  ${table(["Name", "Role", "Department", "Employee ID", "Account", ""], list.map(p => { const fp = byId(L.fprofiles, p.id); return `<tr style="${p.is_active ? "" : "opacity:.55"}"><td>${p.id !== S.me.id && p.role !== "admin" ? selBox("staff", p.id) : ""}<b>${esc(p.full_name)}</b><div class="faint" style="font-size:.74rem">${p.email ? esc(p.email) : '<span style="color:var(--warn)">No email yet</span>'}${fp ? " · " + esc(fp.designation) : ""}</div></td><td>${badge((p.role === "office" && p.permissions?._title) || ROLE_LABEL[p.role], p.role === "admin" ? "navy" : p.role === "hod" ? "warn" : "info")}</td><td>${esc(deptName(p.department_id))}</td><td class="mono">${esc(fp?.employee_id || "")}</td><td>${!p.is_active ? sbadge("Disabled") : p.auth_user_id ? badge("Can sign in", "ok") : !p.email ? badge("Needs email", "warn") : badge("No password yet", "warn")}</td><td class="r">${p.id === S.me.id ? '<span class="faint">You</span>' : `<div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${p.is_active ? `<button class="btn btn-ghost btn-sm" data-act="pw-one" data-id="${p.id}" aria-label="Set password" title="Set password">${icon("shield", "sm")}</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="staff-edit" data-id="${p.id}" aria-label="Edit">${icon("pencil", "sm")}</button><button class="btn btn-ghost btn-sm del-btn" data-act="person-del" data-id="${p.id}" aria-label="Delete" title="Delete">${icon("trash", "sm")}</button></div>`}</td></tr>`; }), "No staff yet.")}</section>`;
 };
 ACT["person-del"] = t => { const p = byId(L.staff, t.dataset.id); if (!p) return; const hodOf = L.departments.filter(d => d.hod_id === p.id).map(d => d.name);
   confirmBox(`Delete ${esc(p.full_name)}?`, `This removes ${ROLE_LABEL[p.role] === "HOD" ? "this HOD" : "this staff member"} and their sign-in account permanently.${hodOf.length ? ` They will also be removed as Head of ${esc(hodOf.join(", "))}.` : ""} Classes they teach or advise will show “Not assigned”; attendance and marks they entered are kept. To keep the person but stop sign-in, edit them and set the account to Disabled instead.`, "Delete permanently", async () => { await q(sb.rpc("admin_delete_person", { p_person: p.id })); await reloadLookups(); toast(`${p.full_name} deleted`, "info"); await refresh(); }); };
@@ -1457,7 +1466,8 @@ VIEWS.admin.students = () => {
   return `${pageHead("Students", `${all.length} students · ${act} activated`, `<a class="btn btn-ghost" href="#bulk" data-act="ui-go" data-k="bulkTab" data-v="students">${icon("upload", "sm")} Excel upload</a><a class="btn btn-ghost" href="#passwords" data-act="ui-go" data-k="pwGroup" data-v="students">${icon("shield", "sm")} Passwords</a><button class="btn btn-ghost" data-act="stu-import">${icon("upload", "sm")} Paste CSV</button><button class="btn btn-primary" data-act="stu-edit">${icon("plus", "sm")} Add student</button>`)}
   ${!L.sections.length ? `<div class="alert warn">${icon("alert")}<div><p>Create classes first (Academic setup → Classes) so students can be placed in a class.</p></div></div>` : ""}
   <section class="card stack"><div class="row between"><div class="field" style="min-width:200px"><select class="input" data-ui="aSec" aria-label="Class"><option value="all">All classes</option>${L.sections.map(s => `<option value="${s.id}" ${s.id === sec ? "selected" : ""}>${esc(sectionLabel(s))}</option>`).join("")}<option value="none" ${sec === "none" ? "selected" : ""}>No class assigned</option></select></div>${searchBox("Search name, email or register no.")}</div>
-  ${table(["Register No.", "Name", "Class", "Sem", "Status", "Account", ""], list.slice(0, 500).map(s => { const p = one(s.person); return `<tr style="${p?.is_active === false ? "opacity:.55" : ""}"><td class="mono"><b>${esc(s.register_no)}</b></td><td><b>${esc(p?.full_name || "")}</b><div class="faint" style="font-size:.74rem">${esc(p?.email || "")}</div></td><td>${esc(sectionLabel(s.section_id))}</td><td>${s.semester || ""}</td><td>${sbadge(s.status)}</td><td>${p?.is_active === false ? sbadge("Disabled") : p?.auth_user_id ? badge("Can sign in", "ok") : badge("No password yet", "warn")}</td><td class="r"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${p?.is_active !== false ? `<button class="btn btn-ghost btn-sm" data-act="pw-one" data-id="${s.person_id}" aria-label="Set password" title="Set password">${icon("shield", "sm")}</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="stu-edit" data-id="${s.person_id}" aria-label="Edit">${icon("pencil", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="stu-del" data-id="${s.person_id}" aria-label="Delete">${icon("trash", "sm")}</button></div></td></tr>`; }), all.length ? "No matches." : "No students yet. Add them one by one or import a CSV list.")}
+  ${selToolbar("students", list.slice(0, 500).map(s => s.person_id), all.length)}
+  ${table(["Register No.", "Name", "Class", "Sem", "Status", "Account", ""], list.slice(0, 500).map(s => { const p = one(s.person); return `<tr style="${p?.is_active === false ? "opacity:.55" : ""}"><td class="mono">${selBox("students", s.person_id)}<b>${esc(s.register_no)}</b></td><td><b>${esc(p?.full_name || "")}</b><div class="faint" style="font-size:.74rem">${esc(p?.email || "")}</div></td><td>${esc(sectionLabel(s.section_id))}</td><td>${s.semester || ""}</td><td>${sbadge(s.status)}</td><td>${p?.is_active === false ? sbadge("Disabled") : p?.auth_user_id ? badge("Can sign in", "ok") : badge("No password yet", "warn")}</td><td class="r"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${p?.is_active !== false ? `<button class="btn btn-ghost btn-sm" data-act="pw-one" data-id="${s.person_id}" aria-label="Set password" title="Set password">${icon("shield", "sm")}</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="stu-edit" data-id="${s.person_id}" aria-label="Edit">${icon("pencil", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="stu-del" data-id="${s.person_id}" aria-label="Delete">${icon("trash", "sm")}</button></div></td></tr>`; }), all.length ? "No matches." : "No students yet. Add them one by one or import a CSV list.")}
   ${list.length > 500 ? `<p class="muted">Showing the first 500. Use the class filter or search to narrow down.</p>` : ""}</section>`;
 };
 ACT["stu-edit"] = t => {
@@ -1684,12 +1694,14 @@ NAV.admin[2][1].push(["bulk", "Bulk Upload (Excel)", "upload"], ["passwords", "P
 const XL_OK = () => !!window.XLSX;
 const normKey = h => String(h || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const STU_COLS = {
-  register_no: ["registerno", "regno", "register", "registernumber", "regnumber", "rollregister"],
+  register_no: ["registerno", "regno", "register", "registernumber", "regnumber", "rollregister", "unireg", "uniregno", "universityregno", "universityregisterno", "universityregisternumber", "uregno"],
   full_name: ["fullname", "name", "studentname", "nameofthestudent"],
   email: ["email", "emailid", "mail", "emailaddress", "mailid"],
-  phone: ["phone", "mobile", "mobileno", "phoneno", "mobilenumber", "phonenumber", "studentmobile", "contact"],
-  roll_no: ["rollno", "roll", "rollnumber"],
-  class: ["class", "classname", "classsection"],
+  phone: ["phone", "mobile", "mobileno", "phoneno", "mobilenumber", "phonenumber", "studentmobile", "stumobileno", "stumobile", "studentmobileno", "contact"],
+  roll_no: ["rollno", "roll", "rollnumber", "collegeid", "collegeno", "studentid", "admissionno"],
+  umis_no: ["umisno", "umis", "umisnumber", "umisid"],
+  community: ["community", "caste", "communitycategory"],
+  class: ["class", "classname", "classsection", "yrdegreebranchsection", "yrdegreebranch", "degreebranchsection", "yeardegreebranchsection", "classdetails"],
   course_code: ["course", "coursecode", "programme", "program", "programmecode"],
   year: ["year", "yr", "studyyear"],
   section: ["section", "sec"],
@@ -1699,7 +1711,7 @@ const STU_COLS = {
   gender: ["gender", "sex"],
   blood_group: ["bloodgroup", "blood"],
   parent_name: ["parentname", "fathername", "guardian", "guardianname", "parent", "mothername"],
-  parent_phone: ["parentphone", "parentmobile", "fatherphone", "fathermobile", "guardianphone", "parentno"],
+  parent_phone: ["parentphone", "parentmobile", "fatherphone", "fathermobile", "guardianphone", "parentno", "parentmobileno", "parentsmobileno", "parentcontact"],
   address: ["address", "residentialaddress"],
   stu_status: ["status", "studentstatus"],
   password: ["password", "pwd", "pass", "loginpassword"],
@@ -1716,8 +1728,8 @@ const STAFF_COLS = {
 };
 const PW_COLS = { email: STU_COLS.email, password: STU_COLS.password };
 const TEMPLATES = {
-  students: { cols: ["register_no", "full_name", "email", "phone", "roll_no", "class", "semester", "batch", "dob", "gender", "blood_group", "parent_name", "parent_phone", "address", "status", "password"],
-    sample: ["24UCS001", "Priya S", "priya.s@tcas.net.in", "9876543210", "01", "", 1, "2024-2027", "2006-05-14", "Female", "B+", "S. Kumar", "9840012345", "Chromepet, Chennai", "Active", ""] },
+  students: { cols: ["register_no", "full_name", "email", "phone", "roll_no", "class", "semester", "batch", "dob", "gender", "blood_group", "parent_name", "parent_phone", "address", "umis_no", "community", "status", "password"],
+    sample: ["24UCS001", "Priya S", "priya.s@tcas.net.in", "9876543210", "01", "", 1, "2024-2027", "2006-05-14", "Female", "B+", "S. Kumar", "9840012345", "Chromepet, Chennai", "9994880300", "BC", "Active", ""] },
   staff: { cols: ["full_name", "email", "role", "department", "employee_id", "designation", "phone", "password"],
     sample: ["Dr. R. Lakshmi", "lakshmi@tcas.net.in", "HOD", "CS", "TCAS101", "Associate Professor", "9876501234", ""] },
   passwords: { cols: ["email", "password"], sample: ["priya.s@tcas.net.in", "Welcome@2026"] },
@@ -1751,7 +1763,8 @@ function findSection(row, fallback) {
     if (hit) return hit.id;
     const pc = parseClass(row.class);
     if (!pc) return { error: `Class "${row.class}" should start with the year, e.g. "I B.Sc. Microbiology" or "II BSC-CS – A".` };
-    const c = findCourse(pc.course);
+    let c = findCourse(pc.course);
+    if (!pc.section) { const t2 = pc.course.match(/^(.*\S)\s+([A-Za-z])$/); if (t2 && (findCourse(t2[1]) || !c)) { pc.course = t2[1]; pc.section = t2[2].toUpperCase(); c = findCourse(pc.course); } }
     if (c) {
       const secs = L.sections.filter(s => s.course_id === c.id && s.year === pc.year);
       const sec = pc.section ? secs.find(s => s.section === pc.section) : secs.length === 1 ? secs[0] : (secs.find(s => !s.section) || secs.find(s => s.section === "A"));
@@ -1860,13 +1873,13 @@ VIEWS.admin.bulk = () => {
   const tab = S.ui.bulkTab || "students", B = S.ui.bulk && S.ui.bulk.kind === tab ? S.ui.bulk : null;
   const tpl = TEMPLATES[tab];
   const help = tab === "students"
-    ? `<p class="muted">One row per student. <b>register_no, full_name, email</b> are required for new students. If an email already exists, that student is <b>updated</b> with the filled cells (empty cells are left unchanged). Use the <b>class</b> column (exact name from the Classes page) or pick one class below for the whole sheet. The <b>password</b> column is optional: when filled, the student can sign in straight away.</p>`
+    ? `<p class="muted">One row per student. <b>register_no, full_name, email</b> are required for new students. The <b>college sheet format</b> (S. No., COLLEGE ID, Name, DoB, Gender, Uni Reg No, UMIS No, Community, Yr, Degree, Branch &amp; Section, Stu Mobile No, e-mail ID, Address, Parent Mobile No) is read as it is: College ID becomes the roll number, Uni Reg No the register number, and the class is picked from the year, degree, branch and section (a missing class is offered for creation). If a student\'s e-mail is missing, mistyped or shared, the login e-mail is made from the College ID, such as 26bcs101@tcas.net.in. If an email already exists, that student is <b>updated</b> with the filled cells (empty cells are left unchanged). Use the <b>class</b> column (exact name from the Classes page) or pick one class below for the whole sheet. The <b>password</b> column is optional: when filled, the student can sign in straight away.</p>`
     : `<p class="muted">One row per staff member. <b>full_name, email, role</b> (Faculty, HOD or Admin), <b>department</b> (code such as CS) and <b>employee_id</b> are required for new staff. Existing emails are <b>updated</b>. Choosing HOD also makes the person head of that department. The <b>password</b> column is optional.</p>`;
   return `${pageHead("Bulk upload (Excel)", "Add or update many people at once from an Excel (.xlsx), .xls or .csv file.")}
   ${!XL_OK() ? `<div class="alert bad">${icon("alert")}<div><p>The Excel reader could not load. Check the internet connection and reload.</p></div></div>` : ""}
   <section class="card stack">${tabs("bulkTab", [["students", "Students"], ["staff", "Staff and HODs"]], tab)}
     <div class="steps-row">
-      <div class="step-card"><span class="step-no">1</span><div><b>Get the template</b><p class="muted">Or export the current list, edit it and upload it back to update in bulk.</p><div class="row"><button class="btn btn-ghost btn-sm" data-act="xl-template" data-kind="${tab}">${icon("download", "sm")} Blank template</button><button class="btn btn-ghost btn-sm" data-act="xl-export" data-kind="${tab}">${icon("download", "sm")} Export current ${tab === "students" ? "students" : "staff"}</button></div></div></div>
+      <div class="step-card"><span class="step-no">1</span><div><b>Get the template</b><p class="muted">Or export the current list, edit it and upload it back to update in bulk.</p><div class="row"><button class="btn btn-ghost btn-sm" data-act="xl-template" data-kind="${tab}">${icon("download", "sm")} Blank template</button>${tab === "students" ? `<button class="btn btn-ghost btn-sm" data-act="xl-college">${icon("download", "sm")} College sheet format</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="xl-export" data-kind="${tab}">${icon("download", "sm")} Export current ${tab === "students" ? "students" : "staff"}</button></div></div></div>
       <div class="step-card"><span class="step-no">2</span><div><b>Fill it in Excel</b><p class="muted">Columns: <span class="mono" style="font-size:.76rem">${tpl.cols.join(", ")}</span></p></div></div>
       <div class="step-card"><span class="step-no">3</span><div><b>Upload and check</b><p class="muted">Every row is checked before anything is saved.</p></div></div>
     </div>
@@ -1936,11 +1949,12 @@ function bulkPreview(B) {
   </section>`;
 }
 ACT["xl-template"] = t => { const T = TEMPLATES[t.dataset.kind]; saveXlsx(`tagore-connect-${t.dataset.kind}-template.xlsx`, [T.cols, T.sample], t.dataset.kind); };
+ACT["xl-college"] = () => saveXlsx("TAGORE-DATA-student-sheet-format.xlsx", [["S. No.", "COLLEGE ID", "Name", "DoB", "Gender", "Uni Reg No", "UMIS No", "Community", "Yr, Degree, Branch & Section", "Stu Mobile No", "e-mail ID", "Address", "Parent Mobile No"], [1, "26BCS101", "AJAY KUMARAN S", "2009-03-03", "Male", "222607664", "9994880300", "BC", "I B.Sc. Computer Science A", "9445307648", "student@gmail.com", "No. 16, Bharathiyar Street, Chennai", "9445307648"]], "STU ON ROLL");
 ACT["xl-export"] = async t => {
   try {
     if (t.dataset.kind === "students") {
       const st = S.data.students || await FETCH.students();
-      saveXlsx(`students-${TODAY}.xlsx`, [TEMPLATES.students.cols, ...st.map(s => { const p = one(s.person) || {}; return [s.register_no, p.full_name, p.email, p.phone || "", s.roll_no || "", s.section_id ? sectionLabel(s.section_id) : "", s.semester || "", s.batch || "", s.dob || "", s.gender || "", s.blood_group || "", s.parent_name || "", s.parent_phone || "", s.address || "", s.status || "Active", ""]; })], "students");
+      saveXlsx(`students-${TODAY}.xlsx`, [TEMPLATES.students.cols, ...st.map(s => { const p = one(s.person) || {}; return [s.register_no, p.full_name, p.email, p.phone || "", s.roll_no || "", s.section_id ? sectionLabel(s.section_id) : "", s.semester || "", s.batch || "", s.dob || "", s.gender || "", s.blood_group || "", s.parent_name || "", s.parent_phone || "", s.address || "", s.umis_no || "", s.community || "", s.status || "Active", ""]; })], "students");
     } else {
       saveXlsx(`staff-${TODAY}.xlsx`, [TEMPLATES.staff.cols, ...L.staff.map(p => { const fp = byId(L.fprofiles, p.id) || {}; return [p.full_name, p.email, ROLE_LABEL[p.role], byId(L.departments, p.department_id)?.code || "", fp.employee_id || "", fp.designation || "", p.phone || "", ""]; })], "staff");
     }
@@ -1966,10 +1980,15 @@ document.addEventListener("change", async e => {
     rows.forEach(r => {
       const err = m => { r.status = "error"; r.msg = m; };
       r.email = (r.email || "").toLowerCase();
+      if (kind === "students") {
+        /* a student sheet may have personal e-mails that are missing, mistyped or shared: keep the good ones, otherwise make the login from the College ID */
+        const raw = String(r.email || "").trim(); r.personal_email = EMAIL_RE.test(raw) ? raw : "";
+        if (!EMAIL_RE.test(raw) || seenE.has(raw) || (byEmail[raw] && byEmail[raw].role !== "student")) { const base = nkey(r.roll_no || r.register_no).toLowerCase(); if (base) { r.email = base + "@tcas.net.in"; r._gen = true; } }
+      }
       if (!r.email) return err("Email is missing.");
       if (!EMAIL_RE.test(r.email)) return err("Email is not valid.");
       if (seenE.has(r.email)) return err("This email appears twice in the file."); seenE.add(r.email);
-      let ex = byEmail[r.email]; r._existing = ex?.id || null; r.status = ex ? "update" : "new";
+      let ex = byEmail[r.email]; r._existing = ex?.id || null; r.status = ex ? "update" : "new"; if (r._gen) r.msg = "Login e-mail made from the College ID" + (r.personal_email ? " (the sheet e-mail is already used)" : " (the e-mail in the sheet is missing or not valid)");
       if (r.phone) { r.phone = normPhone(r.phone); if (!/^[6-9]\d{9}$/.test(r.phone)) return err("Mobile must be a 10-digit Indian number."); }
       if (r.password && String(r.password).length < 8) return err("Password must be at least 8 characters.");
       if (kind === "students") {
@@ -1984,6 +2003,7 @@ document.addEventListener("change", async e => {
         if (r.dob) { r.dob = normDate(r.dob); if (r.dob === "INVALID") return err("Date of birth must be like 2006-05-14 or 14/05/2006."); }
         if (r.parent_phone) { r.parent_phone = normPhone(r.parent_phone); if (!/^[6-9]\d{9}$/.test(r.parent_phone)) return err("Parent mobile must be a 10-digit number."); }
         if (r.blood_group) { const bg = r.blood_group.toUpperCase().replace(/\s/g, "").replace(/(VE|IVE|POSITIVE)$/, "").replace(/NEGATIVE$/, "-").replace(/\+$/, "+"); const mm = bg.match(/^(AB|A|B|O)(\+|-|POS|NEG)?/); r.blood_group = mm ? mm[1] + (mm[2] === "-" || mm[2] === "NEG" ? "-" : "+") : r.blood_group; }
+        if (r.umis_no) r.umis_no = String(r.umis_no).replace(/\s/g, ""); if (r.community) r.community = String(r.community).trim().toUpperCase();
         if (r.gender) { const g = r.gender.toLowerCase(); r.gender = g.startsWith("f") ? "Female" : g.startsWith("m") ? "Male" : "Other"; }
         if (r.stu_status) { const v = r.stu_status.toLowerCase(); r.stu_status = v.startsWith("alum") ? "Alumni" : v.startsWith("dis") ? "Discontinued" : v.startsWith("act") ? "Active" : "BAD"; if (r.stu_status === "BAD") return err("Status must be Active, Discontinued or Alumni."); }
         if (r.semester && !(Number(r.semester) >= 1 && Number(r.semester) <= 12)) return err("Semester must be 1–12.");
@@ -2020,7 +2040,7 @@ ACT["bulk-run"] = async t => {
         B.missing = {};
       }
       const fresh = rows.filter(r => r.status === "new"), upd = rows.filter(r => r.status === "update");
-      const prof = r => { const o = {}; ["roll_no", "batch", "dob", "gender", "blood_group", "parent_name", "parent_phone", "address"].forEach(k => { if (r[k]) o[k] = r[k]; }); if (r.semester) o.semester = Number(r.semester); if (r.stu_status) o.status = r.stu_status; if (r._sec) o.section_id = r._sec; if (r.register_no) o.register_no = r.register_no; return o; };
+      const prof = r => { const o = {}; ["roll_no", "batch", "dob", "gender", "blood_group", "parent_name", "parent_phone", "address", "umis_no", "community", "personal_email"].forEach(k => { if (r[k]) o[k] = r[k]; }); if (r.semester) o.semester = Number(r.semester); if (r.stu_status) o.status = r.stu_status; if (r._sec) o.section_id = r._sec; if (r.register_no) o.register_no = r.register_no; return o; };
       const insertOne = async r => { const p = await q(sb.from("people").insert({ full_name: r.full_name, email: r.email, phone: r.phone || null, role: "student", department_id: deptOfSection(r._sec) || null }).select("id").single()); try { await q(sb.from("student_profiles").insert({ ...prof(r), person_id: p.id })); } catch (e) { await sb.from("people").delete().eq("id", p.id); throw e; } r._existing = p.id; r.result = "Added"; created++; };
       for (let i = 0; i < fresh.length; i += 200) {
         const chunk = fresh.slice(i, i + 200);
@@ -3899,8 +3919,9 @@ NAV.admin.find(g => /academic/i.test(g[0]))[1].push(["holidays", "Holidays", "ca
       if (t.classList.contains("tt-grid") || t.querySelector("tbody input,tbody select,tbody textarea") || t.querySelectorAll("thead th").length > 12) return;
       const heads = [...t.querySelectorAll("thead th")].map(h => h.textContent.trim());
       t.querySelectorAll("tbody tr").forEach(tr => [...tr.children].forEach((td, i) => { if (td.tagName === "TD") td.dataset.label = heads[i] || ""; }));
-      t.querySelectorAll("tbody td").forEach(td => { const x = td.textContent.trim(); td.classList.toggle("empty", (x === "" || x === "–" || x === "-") && !td.querySelector("button,input,select,a")); });
-      const r0 = t.querySelector("tbody tr"); if (r0 && r0.children[1]?.querySelector("b") && !r0.children[0].querySelector("b") && /^(code|reg|roll|no|emp|id|#)/i.test(heads[0] || "")) t.parentElement.classList.add("t2");
+      t.querySelectorAll("tbody td").forEach(td => { const x = td.textContent.trim(); const act = !!td.querySelector("button,input,select,a.btn"); td.classList.toggle("empty", (x === "" || x === "–" || x === "-") && !act); if (!act && td.children.length + td.childNodes.length && !td.querySelector(":scope > .cv")) { const w = document.createElement("span"); w.className = "cv"; while (td.firstChild) w.appendChild(td.firstChild); td.appendChild(w); } });
+      const r0 = t.querySelector("tbody tr"), c0 = r0?.children[0]?.textContent.trim() || "", c1 = r0?.children[1]?.textContent.trim() || "";
+      if (r0 && /^[A-Za-z0-9][A-Za-z0-9\-\/\.]{2,17}$/.test(c0) && /[A-Za-z]{3}/.test(c1) && c1 !== c0) t.parentElement.classList.add("t2");
       t.parentElement.classList.add("cards");
     });
   };
@@ -4106,6 +4127,84 @@ document.addEventListener("change", e => {
   const full = document.querySelector(`input[name="permfull_${k}"]`); if (full) { full.disabled = !e.target.checked; if (!e.target.checked) full.checked = false; }
 });
 officeNav(); extraNav();
+/* ================= Admin side menu: Academic, Staff, Events & Circulars ================= */
+{
+  const items = NAV.admin.flatMap(g => g[1]), by = Object.fromEntries(items.map(x => [x[0], x])), used = new Set();
+  const grp = (name, spec) => [name, spec.map(s => { const [k, label] = Array.isArray(s) ? s : [s]; const it = by[k]; if (!it) return null; used.add(k); return label ? [it[0], label, it[2]] : it; }).filter(Boolean)];
+  const out = [
+    grp("Overview", ["dashboard", "settings-page", "logins"]),
+    grp("Academic", ["departments", "courses", "sections", "subjects", "allocations", "timetables", "holidays", "fees", ["attendance", "Student Attendance"], "students", "exams"]),
+    grp("Staff", ["staff", "staffatt", "staffleave", "attreqs"]),
+    grp("Events & Circulars", ["circulars", "events"]),
+  ];
+  const rest = items.filter(x => !used.has(x[0]));
+  out.push(["More", rest]);
+  NAV.admin.length = 0; NAV.admin.push(...out.filter(g => g[1].length));
+}
+
+ACT["nav-g"] = t => { const g = t.dataset.g, box = t.closest(".nav-grp"), open = !box.classList.contains("open"); (S.ui.navOpen ||= {})[g] = open; box.classList.toggle("open", open); t.setAttribute("aria-expanded", open); };
+/* ================= Multi-select on the Students and Staff lists: delete, move class, set status ================= */
+const selMap = () => (S.ui.sel ||= {});
+const selSet = kind => (selMap()[kind] ||= []);
+const selBox = (kind, id) => `<input type="checkbox" class="sel" data-sel="${kind}" value="${id}" ${selSet(kind).includes(id) ? "checked" : ""} aria-label="Select">`;
+const selToolbar = (kind, shownIds, total) => `<div class="sel-tools" data-kind="${kind}" data-shown='${JSON.stringify(shownIds)}'><label class="check"><input type="checkbox" class="sel-all" data-sel="${kind}" ${shownIds.length && shownIds.every(i => selSet(kind).includes(i)) ? "checked" : ""}> Select all ${shownIds.length} shown</label><div class="sel-bar" ${selSet(kind).length ? "" : "hidden"}>${selBarHtml(kind)}</div></div>`;
+function selBarHtml(kind) {
+  const n = selSet(kind).length;
+  return `<b>${n} selected</b>${kind === "students" ? `<button class="btn btn-ghost btn-sm" data-act="sel-move">Move to class</button><button class="btn btn-ghost btn-sm" data-act="sel-status">Set status</button>` : ""}<button class="btn btn-bad btn-sm" data-act="sel-del" data-kind="${kind}">${icon("trash", "sm")} Delete</button><button class="btn btn-ghost btn-sm" data-act="sel-clear" data-kind="${kind}">Clear</button>`;
+}
+function selRefresh(kind) {
+  const box = document.querySelector(`.sel-tools[data-kind="${kind}"]`); if (!box) return;
+  const bar = box.querySelector(".sel-bar"), set = selSet(kind), shown = JSON.parse(box.dataset.shown || "[]");
+  bar.hidden = !set.length; bar.innerHTML = selBarHtml(kind);
+  const all = box.querySelector(".sel-all"); if (all) all.checked = shown.length > 0 && shown.every(i => set.includes(i));
+  document.querySelectorAll(`input.sel[data-sel="${kind}"]`).forEach(c => { c.checked = set.includes(c.value); });
+}
+document.addEventListener("change", e => {
+  const t = e.target; if (!t.dataset || !t.dataset.sel) return; const kind = t.dataset.sel, set = selSet(kind);
+  if (t.classList.contains("sel-all")) { const shown = JSON.parse(t.closest(".sel-tools").dataset.shown || "[]"); selMap()[kind] = t.checked ? [...new Set([...set, ...shown])] : set.filter(i => !shown.includes(i)); }
+  else selMap()[kind] = t.checked ? [...new Set([...set, t.value])] : set.filter(i => i !== t.value);
+  selRefresh(kind);
+});
+ACT["sel-clear"] = t => { selMap()[t.dataset.kind] = []; selRefresh(t.dataset.kind); };
+
+ACT["sel-del"] = t => {
+  const kind = t.dataset.kind, ids = selSet(kind), n = ids.length, what = kind === "students" ? "student" : "staff member", all = kind === "students" ? (S.data.students || []).length : L.staff.length;
+  openModal({ title: `Delete ${n} ${what}${n > 1 ? "s" : ""}?`, body: `<div class="stack"><div class="alert bad">${icon("alert")}<div><p>${kind === "students" ? "Their attendance, marks, leave and fee records are deleted too." : "Their sign-in accounts are removed. Classes they teach will show “No teacher”."} <b>This cannot be undone.</b>${n >= all && all ? " This is every " + what + " in the system." : ""} Take a backup first from Backup &amp; Restore if you may need them again.</p></div></div>
+    <div class="field"><label for="del-type">Type <b>DELETE</b> to confirm</label><input class="input" id="del-type" autocomplete="off" placeholder="DELETE"></div></div>`,
+    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-bad" data-act="sel-del-go" data-kind="${kind}">Delete ${n}</button>` });
+};
+ACT["sel-del-go"] = async t => {
+  if (($("#del-type")?.value || "").trim() !== "DELETE") { toast("Type DELETE in the box to confirm.", "info"); return; }
+  const kind = t.dataset.kind, ids = [...selSet(kind)].filter(i => i !== S.me.id), done = await busyBtn(t); let ok = 0, bad = 0, first = "";
+  try {
+    for (let i = 0; i < ids.length; i += 6) {
+      await Promise.all(ids.slice(i, i + 6).map(id => q(sb.rpc("admin_delete_person", { p_person: id })).then(() => ok++, e => { bad++; first ||= errMsg(e); })));
+      toast(`Deleting… ${Math.min(i + 6, ids.length)} of ${ids.length}`, "info");
+    }
+  } finally { done(); }
+  selMap()[kind] = []; closeModal();
+  toast(`${ok} deleted${bad ? `, ${bad} could not be deleted (${first})` : ""}`, bad ? "bad" : "ok");
+  if (kind === "students") S.data.students = null; await refresh(); try { await loadLookups(); rerender(); } catch { }
+};
+
+ACT["sel-move"] = () => {
+  const n = selSet("students").length;
+  openModal({ title: `Move ${n} student${n > 1 ? "s" : ""} to a class`, body: `<form id="mv-form" data-form="selmove" novalidate class="form-grid">${fld({ n: "section", l: "New class", req: true, opts: L.sections.slice().sort((a, b) => sectionLabel(a).localeCompare(sectionLabel(b))).map(s => [s.id, sectionLabel(s)]), full: true })}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="mv-form" data-busy="Moving…">Move</button>` });
+};
+FORM.selmove = async (v, btn) => {
+  const ids = selSet("students"), done = await busyBtn(btn);
+  try { await q(sb.from("student_profiles").update({ section_id: v.section }).in("person_id", ids)); const d = deptOfSection(v.section); if (d) await q(sb.from("people").update({ department_id: d }).in("id", ids)); } finally { done(); }
+  closeModal(); toast(`${ids.length} moved`, "ok"); selMap().students = []; S.data.students = null; refresh();
+};
+ACT["sel-status"] = () => {
+  const n = selSet("students").length;
+  openModal({ title: `Set status for ${n} student${n > 1 ? "s" : ""}`, body: `<form id="st-form" data-form="selstatus" novalidate class="form-grid">${fld({ n: "status", l: "Status", req: true, opts: ["Active", "Discontinued", "Alumni"], full: true })}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="st-form" data-busy="Saving…">Save</button>` });
+};
+FORM.selstatus = async (v, btn) => {
+  const ids = selSet("students"), done = await busyBtn(btn);
+  try { await q(sb.from("student_profiles").update({ status: v.status }).in("person_id", ids)); } finally { done(); }
+  closeModal(); toast(`${ids.length} updated`, "ok"); selMap().students = []; S.data.students = null; refresh();
+};
 
 /* =====================================================================
    Effects: page entrance, count-up numbers, growing bars, ripples
