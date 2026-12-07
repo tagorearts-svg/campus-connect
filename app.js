@@ -72,6 +72,9 @@ const icon = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hi
 const LOGO = "data:image/webp;base64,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";
 const CREST = (cls = "crest-mark") => `<img class="${cls} crest-img" src="${LOGO}" alt="Tagore College of Arts and Science logo" width="52" height="52">`;
 
+
+/* IST date of a timestamp (so a notice posted at 2 AM IST does not show yesterday's date) */
+const istDay = ts => { try { return new Date(ts).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }); } catch { return String(ts).slice(0, 10); } };
 /* ============ Components ============ */
 const badge = (t, tn = "") => `<span class="badge ${tn}">${esc(t)}</span>`;
 const STATUS_TONE = { Pending: "warn", Approved: "ok", Rejected: "bad", Submitted: "info", "In Progress": "info", Resolved: "ok", Ready: "ok", Paid: "ok", Due: "warn", Overdue: "bad", Graded: "ok", Active: "ok", Disabled: "bad", Scheduled: "info", Completed: "ok", Open: "warn", Locked: "ok" };
@@ -193,7 +196,9 @@ async function copyText(text, okMsg) {
   try { await navigator.clipboard.writeText(text); toast(okMsg || "Copied to clipboard"); }
   catch { openModal({ title: "Copy the text below", body: `<textarea class="input" style="min-height:220px" readonly id="copy-fallback">${esc(text)}</textarea><p class="muted">Your browser blocked clipboard access. Select the text and copy it.</p>` }); setTimeout(() => $("#copy-fallback")?.select(), 50); }
 }
-const toCSV = rows => rows.map(r => r.map(c => /[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c).join(",")).join("\n");
+const likeEsc = x => String(x).replace(/[\\%_]/g, m => "\\" + m);
+const xlSafe = c => (typeof c === "string" && /^([=@\t\r]|\+(?![\d\s-]+$)|-(?![\d.,]+$))/.test(c)) ? "'" + c : c;
+const toCSV = rows => rows.map(r => r.map(c => { c = xlSafe(c); return /[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c; }).join(",")).join("\n");
 
 
 /* =====================================================================
@@ -274,7 +279,7 @@ async function loadLookups() {
     q(sb.from("courses").select("*").order("name")),
     q(sb.from("class_sections").select("*").order("year").order("section")),
     q(sb.from("subjects").select("*").order("semester").order("code")),
-    q(sb.from("people").select("id,full_name,email,phone,role,department_id,is_active,auth_user_id").neq("role", "student").order("full_name")),
+    q(sb.from("people").select(S.me?.role === "student" ? "id,full_name,role,department_id,is_active" : "id,full_name,email,phone,role,department_id,is_active,auth_user_id").neq("role", "student").order("full_name")),
     q(sb.from("faculty_profiles").select("*")),
     q(sb.from("class_subjects").select("*")),
     q(sb.from("holidays").select("*").order("on_date")).catch(() => []),
@@ -353,7 +358,7 @@ function navHtml(role) {
   const links = its => its.map(([r, l, ic]) => `<a href="#${r}" ${r === S.route ? 'aria-current="page"' : ""}>${icon(ic)}<span>${l}</span></a>`).join("");
   if (navItems(role).length <= 14) return NAV[role].map(([g, its]) => `<div class="nav-label">${g}</div>` + links(its)).join("");
   const st = (S.ui.navOpen ||= {});
-  return NAV[role].map(([g, its]) => { const open = st[g] ?? its.some(x => x[0] === S.route); return `<div class="nav-grp ${open ? "open" : ""}"><button type="button" class="nav-label nav-toggle" data-act="nav-g" data-g="${esc(g)}" aria-expanded="${open}"><span>${g}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="nav-items">${links(its)}</div></div>`; }).join("");
+  return NAV[role].map(([g, its]) => { const open = st[g] ?? its.some(x => x[0] === S.route); return `<div class="nav-grp ${open ? "open" : ""}"><button type="button" class="nav-label nav-toggle" data-act="nav-g" data-g="${esc(g)}" aria-expanded="${open}"><span>${g}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="nav-items"><div class="nav-in">${links(its)}</div></div></div>`; }).join("");
 }
 
 /* ---------- Render ---------- */
@@ -505,9 +510,9 @@ function viewNotReady() {
 }
 function brandPanel() {
   const name = S.settings?.college_name || CFG.collegeName || "Your College";
-  return `<section class="login-brand">
+  return `<section class="login-brand"><i class="lg-blob b1"></i><i class="lg-blob b2"></i><i class="lg-blob b3"></i>
       <div class="crest">${CREST()}<div><div class="crest-name">${esc(name.toUpperCase())}</div><div class="crest-sub">${esc(CFG.collegePlace || "")}${CFG.affiliation ? " · " + esc(CFG.affiliation) : ""}</div></div></div>
-      <div class="login-hero"><div class="eyebrow" style="color:#7DD3FC">Tagore Connect</div><h1 style="margin-top:8px">Your College.<br>Your Campus.<br><span>Your Future.</span></h1>
+      <div class="login-hero"><div class="eyebrow" style="color:#7DD3FC">Tagore Connect</div><h1 style="margin-top:8px">Your College. <br>Your Campus. <br><span>Your Future.</span></h1>
         <p>Attendance, timetables, notices, leave, marks, fees and your digital ID in one place, for students, faculty, HODs and the college office.</p></div>
       <div class="login-facts"><div><b>4 roles</b><span>Student, Faculty, HOD, Admin</span></div><div><b>I–VI</b><span>Day Order timetable</span></div><div><b>Secure</b><span>Each person sees only their records</span></div></div>
     </section>`;
@@ -516,11 +521,7 @@ function viewLogin() {
   let mode = S.ui.loginMode || (S.ui.setupNeeded ? "setup" : "signin"); if (mode === "activate" || (mode === "setup" && !S.ui.setupNeeded)) mode = "signin";
   const tabsHtml = !S.ui.setupNeeded ? "" : `<div class="role-tabs" style="grid-template-columns:repeat(2,1fr)" role="group" aria-label="Choose">${[["signin", "Sign in"], ["setup", "First-time setup"]].map(([k, l]) => `<button type="button" aria-pressed="${k === mode}" data-act="login-mode" data-v="${k}">${l}</button>`).join("")}</div>`;
   let body;
-  if (mode === "signin") body = `<form class="stack" data-form="signin" id="signin-form" novalidate>
-      ${fld({ n: "email", l: "College email", type: "email", req: true, attrs: 'autocomplete="username"' })}
-      ${fld({ n: "password", l: "Password", type: "password", req: true, attrs: 'autocomplete="current-password"' })}
-      <div class="row between"><span></span><button type="button" class="link" data-act="forgot">Forgot password?</button></div>
-      <button class="btn btn-primary btn-block" type="submit" style="padding:12px">Sign in ${icon("right", "sm")}</button></form>`;
+  if (mode === "signin") body = signinBody();
   else if (mode === "activate") body = `<form class="stack" data-form="activate" id="activate-form" novalidate>
       <div class="alert info">${icon("info")}<div><p>Use the email the college office registered for you. You will set your own password.</p></div></div>
       ${fld({ n: "email", l: "College email", type: "email", req: true, attrs: 'autocomplete="username"' })}
@@ -535,7 +536,7 @@ function viewLogin() {
       ${fld({ n: "password2", l: "Confirm password", type: "password", req: true, attrs: 'autocomplete="new-password"' })}
       <button class="btn btn-primary btn-block" type="submit" style="padding:12px">Create administrator account</button></form>`;
   return `<div class="login">${brandPanel()}<section class="login-form-wrap"><div class="login-form">
-    <div><h2 style="font-size:1.5rem">${mode === "signin" ? "Sign in" : mode === "activate" ? "Activate your account" : "First-time setup"}</h2><p class="muted" style="margin-top:4px">${mode === "signin" ? "Use the email and password given by the college office." : mode === "activate" ? "First time here? Set up your password." : "Create the administrator account."}</p></div>
+    <div><h2 style="font-size:1.6rem">${mode === "signin" ? "Welcome back" : mode === "activate" ? "Activate your account" : "First-time setup"}</h2><p class="muted" style="margin-top:4px">${mode === "signin" ? "Sign in to your campus. Use your password or a one-time code." : mode === "activate" ? "First time here? Set up your password." : "Create the administrator account."}</p></div>
     ${tabsHtml}<div id="login-msg">${S.ui.loginError ? `<div class="alert bad">${icon("alert")}<div><p>${esc(S.ui.loginError)}</p></div></div>` : S.ui.loginInfo ? `<div class="alert ok">${icon("ok")}<div><p>${esc(S.ui.loginInfo)}</p></div></div>` : ""}</div>
     ${body}</div></section></div>`;
 }
@@ -607,7 +608,7 @@ FORM.settings = async (v, btn) => {
    ===================================================================== */
 const mySection = () => byId(L.sections, S.sp?.section_id);
 const myCS = () => L.allocations.filter(a => a.section_id === S.sp?.section_id);
-const needFor = (a, t) => Math.max(0, Math.ceil((minAtt() / 100 * t - a) / (1 - minAtt() / 100)));
+const needFor = (a, t) => minAtt() >= 100 ? (a >= t ? 0 : 999) : Math.max(0, Math.ceil((minAtt() / 100 * t - a) / (1 - minAtt() / 100)));
 const canMiss = (a, t) => Math.max(0, Math.floor((a - minAtt() / 100 * t) / (minAtt() / 100)));
 function attStats() {
   const rows = myCS().map(cs => { const s = (S.data.myAtt || []).find(x => x.class_subject_id === cs.id); const a = s?.attended || 0, t = s?.conducted || 0; return { cs, sub: subjectOf(cs), a, t, p: t ? pct(a, t) : null, need: needFor(a, t), miss: canMiss(a, t) }; });
@@ -626,11 +627,11 @@ function readSet() { try { return new Set(JSON.parse(localStorage.getItem(readKe
 function markRead(ids) { const s = readSet(); ids.forEach(i => s.add(i)); try { localStorage.setItem(readKey(), JSON.stringify([...s].slice(-500))); } catch { /* storage unavailable */ } }
 const NOTICE_IC = { general: "mega", department: "building", exam: "file", event: "star", important: "alert" };
 const NOTICE_LABEL = { general: "General circular", department: "Department", exam: "Examination", event: "Event", important: "Important" };
-function noticeItem(n, read) { return `<button class="notice" data-act="open-notice" data-id="${n.id}"><span class="ic ${n.category}">${icon(NOTICE_IC[n.category])}</span><span style="flex:1;min-width:0"><span class="row" style="gap:6px"><span class="eyebrow">${NOTICE_LABEL[n.category]}</span><span class="faint" style="font-size:.74rem">· ${fmtShort(n.published_at.slice(0, 10))}</span></span><h4 style="margin-top:2px">${esc(n.title)}</h4><span class="muted" style="font-size:.8rem">${esc(n.issued_by)}</span></span>${read ? "" : '<span class="unread" title="Unread"></span>'}</button>`; }
+function noticeItem(n, read) { return `<button class="notice" data-act="open-notice" data-id="${n.id}"><span class="ic ${n.category}">${icon(NOTICE_IC[n.category])}</span><span style="flex:1;min-width:0"><span class="row" style="gap:6px"><span class="eyebrow">${NOTICE_LABEL[n.category]}</span><span class="faint" style="font-size:.74rem">· ${fmtShort(istDay(n.published_at))}</span></span><h4 style="margin-top:2px">${esc(n.title)}</h4><span class="muted" style="font-size:.8rem">${esc(n.issued_by)}</span></span>${read ? "" : '<span class="unread" title="Unread"></span>'}</button>`; }
 ACT["open-notice"] = t => {
   const n = (S.data.notices || []).find(x => x.id === t.dataset.id); if (!n) return;
   markRead([n.id]);
-  openModal({ title: esc(n.title), body: `<div class="row">${badge(NOTICE_LABEL[n.category], n.category === "important" ? "bad" : n.category === "exam" ? "warn" : "info")}<span class="muted">${esc(n.issued_by)} · ${fmtDate(n.published_at.slice(0, 10))}</span></div><p style="font-size:.95rem;line-height:1.65;white-space:pre-wrap">${esc(n.body)}</p><p class="muted">Audience: ${esc(n.audience)}${(n.department_ids || []).length ? " · " + n.department_ids.map(d => esc(deptName(d))).join(", ") : n.department_id ? " · " + esc(deptName(n.department_id)) : ""}</p>`, foot: `<button class="btn btn-primary" data-act="close-modal">Done</button>` });
+  openModal({ title: esc(n.title), body: `<div class="row">${badge(NOTICE_LABEL[n.category], n.category === "important" ? "bad" : n.category === "exam" ? "warn" : "info")}<span class="muted">${esc(n.issued_by)} · ${fmtDate(istDay(n.published_at))}</span></div><p style="font-size:.95rem;line-height:1.65;white-space:pre-wrap">${esc(n.body)}</p><p class="muted">Audience: ${esc(n.audience)}${(n.department_ids || []).length ? " · " + n.department_ids.map(d => esc(deptName(d))).join(", ") : n.department_id ? " · " + esc(deptName(n.department_id)) : ""}</p>`, foot: `<button class="btn btn-primary" data-act="close-modal">Done</button>` });
   rerender();
 };
 const noProfile = () => `<section class="card">${empty("Your student record is not complete yet. Ask the college office to assign your class.", "info")}</section>`;
@@ -776,7 +777,7 @@ VIEWS.student.timetable = () => {
 /* ---------- Notices (all roles) ---------- */
 function viewNotices() {
   const cat = S.ui.nCat || "all", qq = (S.ui.nQ || "").toLowerCase(), read = readSet();
-  const all = S.data.notices || [];
+  const all = (S.data.notices || []).filter(n => noteForMe(n) && !(S.me.role === "student" && n.audience === "Staff"));
   const list = all.filter(n => (cat === "all" || n.category === cat) && (!qq || (n.title + n.body + n.issued_by).toLowerCase().includes(qq)));
   const unread = all.filter(n => !read.has(n.id)).length;
   return `${pageHead("Notices", `${all.length} notices · ${unread} unread`, unread ? `<button class="btn btn-ghost btn-sm" data-act="read-all">${icon("ok", "sm")} Mark all as read</button>` : "")}
@@ -855,7 +856,7 @@ VIEWS.student.academics = () => {
   } else {
     const isPapers = tab === "papers";
     const list = (S.data.materials || []).filter(m => (m.material_type === "Question paper") === isPapers);
-    body = list.length ? `<div class="list">${list.map(m => `<div class="row" style="flex-wrap:nowrap"><div class="stat"><div class="ic">${icon("file")}</div></div><div style="flex:1;min-width:0"><b>${esc(m.title)}</b><div class="muted" style="font-size:.78rem">${esc(subjectOf(byId(L.allocations, m.class_subject_id))?.name || "")} · ${esc(staffName(m.uploaded_by))} · ${fmtShort(m.created_at.slice(0, 10))} · ${esc(m.material_type)}</div></div><button class="btn btn-ghost btn-sm" data-act="open-stored" data-bucket="study-materials" data-path="${esc(m.file_path)}">${icon("eye", "sm")} Open</button></div>`).join("")}</div>` : empty(isPapers ? "No question papers uploaded yet." : "No study materials uploaded yet.");
+    body = list.length ? `<div class="list">${list.map(m => `<div class="row" style="flex-wrap:nowrap"><div class="stat"><div class="ic">${icon("file")}</div></div><div style="flex:1;min-width:0"><b>${esc(m.title)}</b><div class="muted" style="font-size:.78rem">${esc(subjectOf(byId(L.allocations, m.class_subject_id))?.name || "")} · ${esc(staffName(m.uploaded_by))} · ${fmtShort(istDay(m.created_at))} · ${esc(m.material_type)}</div></div><button class="btn btn-ghost btn-sm" data-act="open-stored" data-bucket="study-materials" data-path="${esc(m.file_path)}">${icon("eye", "sm")} Open</button></div>`).join("")}</div>` : empty(isPapers ? "No question papers uploaded yet." : "No study materials uploaded yet.");
   }
   return `${pageHead("Academics", "Internal marks, assignments, exam timetable, study materials and previous question papers.")}
   <section class="card stack">${tabs("acadTab", [["marks", "Internal marks"], ["assign", "Assignments"], ["exams", "Exam timetable"], ["materials", "Study materials"], ["papers", "Question papers"]], tab)}${body}</section>`;
@@ -880,7 +881,7 @@ VIEWS.student.helpdesk = () => {
     <button class="card stat" style="text-align:left" data-act="new-req" data-type="query"><div class="ic">${icon("mail")}</div><div><b style="font-size:1rem">Contact the office</b><small>Send a query to any section</small></div></button>
   </div>
   ${card("My requests", list.length ? `<div class="list">${list.map(r => { const flow = REQ_FLOW[r.request_type], idx = r.status === "rejected" ? 1 : flow.indexOf(r.status);
-    return `<div><div class="row between"><div style="min-width:0"><span class="eyebrow">${esc(r.request_type)} · <span class="mono">${esc(r.ref_no)}</span></span><h4 style="margin-top:2px">${esc(r.subject)}</h4><div class="muted" style="font-size:.78rem">${r.assigned_to ? "To " + esc(r.assigned_to) + " · " : ""}${fmtDate(r.created_at.slice(0, 10))}</div></div>${sbadge(stLabel(r.status))}</div>
+    return `<div><div class="row between"><div style="min-width:0"><span class="eyebrow">${esc(r.request_type)} · <span class="mono">${esc(r.ref_no)}</span></span><h4 style="margin-top:2px">${esc(r.subject)}</h4><div class="muted" style="font-size:.78rem">${r.assigned_to ? "To " + esc(r.assigned_to) + " · " : ""}${fmtDate(istDay(r.created_at))}</div></div>${sbadge(stLabel(r.status))}</div>
     ${r.status === "rejected" ? "" : `<div class="steps">${flow.map((f, i) => `${i ? `<span class="ln ${i <= idx ? "done" : ""}"></span>` : ""}<span class="s ${i <= idx ? "done" : ""}"><i>${i <= idx ? "✓" : i + 1}</i>${f === "ready" ? "Ready to collect" : stLabel(f)}</span>`).join("")}</div>`}
     ${r.response ? `<p style="font-size:.82rem;margin-top:8px"><b>Office reply:</b> ${esc(r.response)}</p>` : ""}</div>`; }).join("")}</div>` : empty("No requests yet."))}`;
 };
@@ -1076,7 +1077,7 @@ VIEWS.faculty.materials = () => {
   const ids = new Set(mine.map(a => a.id)), list = (S.data.materials || []).filter(m => ids.has(m.class_subject_id));
   return `${pageHead("Study materials", "Upload notes, slides, question banks and previous question papers for your classes.")}
   <div class="grid g-main">
-    ${card("Your uploads", table(["Title", "Class · Subject", "Type", "Uploaded", ""], list.map(m => `<tr><td><b>${esc(m.title)}</b>${m.file_size ? `<div class="faint" style="font-size:.74rem">${(m.file_size / 1048576).toFixed(1)} MB</div>` : ""}</td><td>${esc(csLabel(m.class_subject_id))}</td><td>${badge(m.material_type, m.material_type === "Question paper" ? "navy" : "info")}</td><td class="num">${fmtShort(m.created_at.slice(0, 10))}</td><td class="r"><div class="row" style="justify-content:flex-end"><button class="btn btn-ghost btn-sm" data-act="open-stored" data-bucket="study-materials" data-path="${esc(m.file_path)}">${icon("eye", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="del-mat" data-id="${m.id}" aria-label="Delete">${icon("trash", "sm")}</button></div></td></tr>`), "Nothing uploaded yet."))}
+    ${card("Your uploads", table(["Title", "Class · Subject", "Type", "Uploaded", ""], list.map(m => `<tr><td><b>${esc(m.title)}</b>${m.file_size ? `<div class="faint" style="font-size:.74rem">${(m.file_size / 1048576).toFixed(1)} MB</div>` : ""}</td><td>${esc(csLabel(m.class_subject_id))}</td><td>${badge(m.material_type, m.material_type === "Question paper" ? "navy" : "info")}</td><td class="num">${fmtShort(istDay(m.created_at))}</td><td class="r"><div class="row" style="justify-content:flex-end"><button class="btn btn-ghost btn-sm" data-act="open-stored" data-bucket="study-materials" data-path="${esc(m.file_path)}">${icon("eye", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="del-mat" data-id="${m.id}" aria-label="Delete">${icon("trash", "sm")}</button></div></td></tr>`), "Nothing uploaded yet."))}
     ${card("Upload", `<form id="mat-form" data-form="mat" novalidate class="stack">
       ${fld({ n: "cs", l: "Class and subject", req: true, opts: allocOpts(mine) })}
       ${fld({ n: "title", l: "Title", req: true, attrs: 'minlength="3" maxlength="120"', ph: "e.g. Unit 2 – Normalisation notes" })}
@@ -1258,7 +1259,7 @@ LOAD.hod.deptnotices = () => need(["notices"]);
 VIEWS.hod.deptnotices = () => {
   const list = (S.data.notices || []).filter(n => n.department_id === S.me.department_id);
   return `${pageHead("Department notices", `Visible to students and staff of ${esc(deptName(S.me.department_id))}`)}
-  <div class="grid g-main">${card("Published", list.length ? `<div class="list">${list.map(n => `<div class="row between" style="flex-wrap:nowrap"><div style="min-width:0"><b>${esc(n.title)}</b><div class="muted" style="font-size:.78rem">${fmtDate(n.published_at.slice(0, 10))} · ${esc(n.audience)}</div></div><button class="btn btn-ghost btn-sm" data-act="del-notice" data-id="${n.id}" aria-label="Delete">${icon("trash", "sm")}</button></div>`).join("")}</div>` : empty("No department notices yet."))}
+  <div class="grid g-main">${card("Published", list.length ? `<div class="list">${list.map(n => `<div class="row between" style="flex-wrap:nowrap"><div style="min-width:0"><b>${esc(n.title)}</b><div class="muted" style="font-size:.78rem">${fmtDate(istDay(n.published_at))} · ${esc(n.audience)}</div></div><button class="btn btn-ghost btn-sm" data-act="del-notice" data-id="${n.id}" aria-label="Delete">${icon("trash", "sm")}</button></div>`).join("")}</div>` : empty("No department notices yet."))}
   ${card("Post a notice", `<form id="dn-form" data-form="deptnotice" novalidate class="stack">
     ${fld({ n: "title", l: "Title", req: true, attrs: 'minlength="5" maxlength="160"' })}
     ${fld({ n: "audience", l: "Audience", req: true, opts: ["All department", "Students", "Faculty"] })}
@@ -1578,7 +1579,7 @@ LOAD.admin.circulars = () => need(["notices"]);
 VIEWS.admin.circulars = () => {
   const list = S.data.notices || [];
   return `${pageHead("Circulars and notices", "Published notices appear on every user's Notices page.")}
-  <div class="grid g-main">${card("Published", list.length ? `<div class="list">${list.map(n => `<div class="row between" style="flex-wrap:nowrap"><div style="min-width:0"><span class="eyebrow">${NOTICE_LABEL[n.category]}${n.department_id ? " · " + esc(deptName(n.department_id)) : ""}</span><b style="display:block">${esc(n.title)}</b><div class="muted" style="font-size:.78rem">${esc(n.issued_by)} · ${fmtDate(n.published_at.slice(0, 10))}</div></div><button class="btn btn-ghost btn-sm" data-act="del-notice" data-id="${n.id}" aria-label="Delete">${icon("trash", "sm")}</button></div>`).join("")}</div>` : empty("No circulars yet."))}
+  <div class="grid g-main">${card("Published", list.length ? `<div class="list">${list.map(n => `<div class="row between" style="flex-wrap:nowrap"><div style="min-width:0"><span class="eyebrow">${NOTICE_LABEL[n.category]}${n.department_id ? " · " + esc(deptName(n.department_id)) : ""}</span><b style="display:block">${esc(n.title)}</b><div class="muted" style="font-size:.78rem">${esc(n.issued_by)} · ${fmtDate(istDay(n.published_at))}</div></div><button class="btn btn-ghost btn-sm" data-act="del-notice" data-id="${n.id}" aria-label="Delete">${icon("trash", "sm")}</button></div>`).join("")}</div>` : empty("No circulars yet."))}
   ${card("New circular", `<form id="circ-form" data-form="circular" novalidate class="stack">
     ${fld({ n: "title", l: "Title", attrs: 'maxlength="160"' })}
     ${fld({ n: "category", l: "Category", val: "general", opts: [["general", "General circular"], ["important", "Important"], ["exam", "Examination"], ["event", "Event"], ["department", "Department only"]] })}
@@ -1628,7 +1629,7 @@ ACT["fee-new"] = () => { openModal({ title: "Add fee", wide: true, body: `<form 
   ${fld({ n: "due_date", l: "Due date", type: "date", req: true })}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="fee-form" data-busy="Saving…">Add</button>` }); feeToggle(); };
 FORM.fee = async (v, btn) => {
   let ids, label;
-  if (v.target === "one") { if (!v.register_no) throw new Error("Enter the register number."); const r = await q(sb.from("student_profiles").select("person_id").ilike("register_no", v.register_no.trim()).maybeSingle()); if (!r) throw new Error("No student has that register number."); ids = [r.person_id]; label = "1 student"; }
+  if (v.target === "one") { if (!v.register_no) throw new Error("Enter the register number."); const r = await q(sb.from("student_profiles").select("person_id").ilike("register_no", likeEsc(v.register_no.trim())).maybeSingle()); if (!r) throw new Error("No student has that register number."); ids = [r.person_id]; label = "1 student"; }
   else {
     if (v.target === "class" && !v.section_id) throw new Error("Choose a class.");
     if (["dept", "deptyear"].includes(v.target) && !v.department_id) throw new Error("Choose a department.");
@@ -1638,7 +1639,7 @@ FORM.fee = async (v, btn) => {
     ids = [...new Set(rows.map(r => r.person_id))]; if (!ids.length) throw new Error("There are no active students in that choice.");
     label = `${ids.length} student${ids.length > 1 ? "s" : ""} in ${secs.length} class${secs.length > 1 ? "es" : ""}`;
   }
-  const go = async () => { for (let i = 0; i < ids.length; i += 400) await q(sb.from("fee_records").insert(ids.slice(i, i + 400).map(id => ({ student_id: id, fee_head: v.fee_head, amount: Number(v.amount), due_date: v.due_date })))); closeModal(); toast(`Fee added for ${ids.length} student${ids.length > 1 ? "s" : ""}`); refresh(); };
+  const go = async () => { await q(sb.rpc("fees_bulk_insert", { p_rows: ids.map(id => ({ student_id: id, fee_head: v.fee_head, amount: Number(v.amount), due_date: v.due_date })) })); closeModal(); toast(`Fee added for ${ids.length} student${ids.length > 1 ? "s" : ""}`); refresh(); };
   if (ids.length > 1) { closeModal(); confirmBox("Add this fee?", `${esc(v.fee_head)} · ${inr(Number(v.amount))} each · due ${fmtDate(v.due_date)}<br>For ${label}. Total ${inr(Number(v.amount) * ids.length)}.`, "Add fee", go, false); return; }
   const done = await busyBtn(btn); try { await go(); } finally { done(); }
 };
@@ -1665,7 +1666,7 @@ VIEWS.admin.helpdesk = () => {
   const f = S.ui.hdSt || "open", all = S.data.requests || [], list = all.filter(r => f === "all" || (f === "open" ? ["submitted", "in_progress"].includes(r.status) : !["submitted", "in_progress"].includes(r.status)));
   return `${pageHead("Help desk", "Student complaints, certificate requests and queries.")}
   <section class="card stack">${chips("hdSt", [["open", `Open (${all.filter(r => ["submitted", "in_progress"].includes(r.status)).length})`], ["closed", "Closed"], ["all", "All"]], f)}
-  ${table(["Ref", "Student", "Request", "Sent to", "Date", "Status", ""], list.map(r => { const st = one(r.student); return `<tr><td class="mono" style="font-size:.78rem">${esc(r.ref_no)}</td><td><b>${esc(st?.full_name || "")}</b><div class="faint mono" style="font-size:.74rem">${esc(one(st?.student_profiles)?.register_no || "")}</div></td><td><span class="eyebrow">${esc(r.request_type)}</span><div><b>${esc(r.subject)}</b></div><div class="muted" style="font-size:.78rem;max-width:340px">${esc(r.details)}</div></td><td>${esc(r.assigned_to || "")}</td><td class="num">${fmtShort(r.created_at.slice(0, 10))}</td><td>${sbadge(stLabel(r.status))}</td><td class="r"><button class="btn btn-ghost btn-sm" data-act="hd-update" data-id="${r.id}">Update</button></td></tr>`; }), "No requests here.")}</section>`;
+  ${table(["Ref", "Student", "Request", "Sent to", "Date", "Status", ""], list.map(r => { const st = one(r.student); return `<tr><td class="mono" style="font-size:.78rem">${esc(r.ref_no)}</td><td><b>${esc(st?.full_name || "")}</b><div class="faint mono" style="font-size:.74rem">${esc(one(st?.student_profiles)?.register_no || "")}</div></td><td><span class="eyebrow">${esc(r.request_type)}</span><div><b>${esc(r.subject)}</b></div><div class="muted" style="font-size:.78rem;max-width:340px">${esc(r.details)}</div></td><td>${esc(r.assigned_to || "")}</td><td class="num">${fmtShort(istDay(r.created_at))}</td><td>${sbadge(stLabel(r.status))}</td><td class="r"><button class="btn btn-ghost btn-sm" data-act="hd-update" data-id="${r.id}">Update</button></td></tr>`; }), "No requests here.")}</section>`;
 };
 ACT["hd-update"] = t => {
   const r = S.data.requests.find(x => x.id === t.dataset.id), opts = r.request_type === "certificate" ? ["submitted", "in_progress", "ready", "rejected"] : ["submitted", "in_progress", "resolved", "rejected"];
@@ -1843,7 +1844,7 @@ async function readSheet(file, colMap) {
 }
 function saveXlsx(name, aoa, sheet = "Sheet1") {
   if (!XL_OK()) { downloadText(name.replace(/\.xlsx$/, ".csv"), toCSV(aoa)); return; }
-  const ws = XLSX.utils.aoa_to_sheet(aoa); ws["!cols"] = aoa[0].map((h, i) => ({ wch: Math.min(40, Math.max(String(h).length, ...aoa.slice(1, 50).map(r => String(r[i] ?? "").length)) + 2) }));
+  const ws = XLSX.utils.aoa_to_sheet(aoa.map(r => r.map(xlSafe))); ws["!cols"] = aoa[0].map((h, i) => ({ wch: Math.min(40, Math.max(String(h).length, ...aoa.slice(1, 50).map(r => String(r[i] ?? "").length)) + 2) }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, sheet); XLSX.writeFile(wb, name);
 }
 async function allPeople() { return fetchAll(() => sb.from("people").select("id,email,role,full_name,auth_user_id,is_active").order("email")); }
@@ -2176,9 +2177,9 @@ document.addEventListener("change", async e => {
   try {
     const { rows } = await readSheet(f, PW_COLS); const people = await allPeople(); const byEmail = Object.fromEntries(people.filter(p => p.email).map(p => [p.email.toLowerCase(), p]));
     const items = [], errs = [];
-    rows.forEach(r => { const em = (r.email || "").toLowerCase(), p = byEmail[em]; if (!p) errs.push(`Row ${r._n}: ${em || "(no email)"} is not registered.`); else if (!r.password || String(r.password).length < 8) errs.push(`Row ${r._n}: password for ${em} is shorter than 8 characters.`); else if (p.id === S.me.id) errs.push(`Row ${r._n}: skip your own account here.`); else items.push({ person_id: p.id, name: p.full_name, email: p.email, role: p.role, idno: "", password: String(r.password) }); });
+    rows.forEach(r => { const em = (r.email || "").toLowerCase(), p = byEmail[em]; if (!p) errs.push(`Row ${r._n}: ${esc(em) || "(no email)"} is not registered.`); else if (!r.password || String(r.password).length < 8) errs.push(`Row ${r._n}: password for ${esc(em)} is shorter than 8 characters.`); else if (p.id === S.me.id) errs.push(`Row ${r._n}: skip your own account here.`); else items.push({ person_id: p.id, name: p.full_name, email: p.email, role: p.role, idno: "", password: String(r.password) }); });
     if (!items.length) throw new Error(errs[0] || "No valid rows found.");
-    confirmBox(`Set ${items.length} passwords from ${f.name}?`, errs.length ? `${errs.length} row(s) will be skipped: ${errs.slice(0, 3).join(" ")}` : "Existing passwords for these people will be replaced.", "Set passwords", async () => {
+    confirmBox(`Set ${items.length} passwords from ${esc(f.name)}?`, errs.length ? `${errs.length} row(s) will be skipped: ${errs.slice(0, 3).join(" ")}` : "Existing passwords for these people will be replaced.", "Set passwords", async () => {
       const res = await setPasswords(items, (d, tt) => progress(d, tt, "Setting passwords"));
       const out = items.map((x, i) => ({ ...x, ...res[i] })); S.data.pwResult = { items: out, ok: out.filter(x => x.ok).length };
       toast(`${S.data.pwResult.ok} passwords set`); if (S.data.pwResult.ok) confetti(); const keep = S.data.pwResult; S.data.students = null; await refresh(); S.data.pwResult = keep; rerender();
@@ -2532,7 +2533,7 @@ function feedTop() {
   const read = role === "student" && typeof readSet === "function" ? readSet() : new Set();
   const noteCard = n => { const m = mediaOf(n)[0]; return `<button class="f-note ${read.has(n.id) ? "" : "unread"}" data-act="open-notice" data-id="${n.id}">
       ${m ? `<span class="f-thumb">${mediaEl(m)}${m.type === "video" ? `<span class="m-play">${icon("right", "sm")}</span>` : ""}${mediaOf(n).length > 1 ? `<span class="m-more">+${mediaOf(n).length - 1}</span>` : ""}</span>` : `<span class="ic ${n.category}">${icon(NOTICE_IC[n.category])}</span>`}
-      <span class="f-txt"><span class="eyebrow">${NOTICE_LABEL[n.category]} · ${fmtShort(n.published_at.slice(0, 10))}</span><b>${esc(n.title)}</b><span class="muted">${esc(n.body.slice(0, 110))}${n.body.length > 110 ? "…" : ""}</span></span></button>`; };
+      <span class="f-txt"><span class="eyebrow">${NOTICE_LABEL[n.category]} · ${fmtShort(istDay(n.published_at))}</span><b>${esc(n.title)}</b><span class="muted">${esc(n.body.slice(0, 110))}${n.body.length > 110 ? "…" : ""}</span></span></button>`; };
   const evCard = e => { const m = mediaOf(e)[0], d = parseISO(e.event_date); return `<button class="f-event" data-act="feed-event" data-id="${e.id}">
       <span class="f-cover">${m ? mediaEl(m) : `<span class="f-cover-blank">${icon("star", "lg")}</span>`}${m && m.type === "video" ? `<span class="m-play">${icon("right", "sm")}</span>` : ""}
         <span class="f-date"><b>${d.getDate()}</b>${d.toLocaleDateString("en-IN", { month: "short" })}</span></span>
@@ -2745,7 +2746,7 @@ const REDUCED = () => matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const read = role === "student" && typeof readSet === "function" ? readSet() : new Set();
     const noteCard = (n, i) => { const m = mediaOf(n)[0]; return `<button class="nt-card ${read.has(n.id) ? "" : "unread"} c-${n.category}" style="--i:${i}" data-act="open-notice" data-id="${n.id}">
       ${m ? `<span class="nt-thumb">${mediaEl(m)}${m.type === "video" ? `<span class="m-play">${icon("right", "sm")}</span>` : ""}</span>` : `<span class="nt-ic">${icon(NOTICE_IC[n.category])}</span>`}
-      <span class="f-txt"><span class="eyebrow">${NOTICE_LABEL[n.category]} · ${fmtShort(n.published_at.slice(0, 10))}</span><b>${esc(n.title)}</b><span class="muted">${esc(n.body.slice(0, 90))}${n.body.length > 90 ? "…" : ""}</span></span>
+      <span class="f-txt"><span class="eyebrow">${NOTICE_LABEL[n.category]} · ${fmtShort(istDay(n.published_at))}</span><b>${esc(n.title)}</b><span class="muted">${esc(n.body.slice(0, 90))}${n.body.length > 90 ? "…" : ""}</span></span>
       ${read.has(n.id) || role !== "student" ? "" : `<span class="nt-new">New</span>`}</button>`; };
     const scroll = notes.length > 3;
     const noteHref = role === "admin" ? "#circulars" : "#notices", evHref = role === "admin" || role === "student" ? "#events" : "";
@@ -2923,7 +2924,7 @@ function slSteps(l) {
   const hodState = l.status === "pending_hod" ? "now" : l.hod_at ? (l.status === "rejected" && !l.final_at ? "bad" : "ok") : "skip";
   const priState = l.status === "pending_principal" ? "now" : l.final_at ? (l.status === "approved" ? "ok" : "bad") : l.status === "withdrawn" || hodState === "bad" ? "off" : "wait";
   const step = (st, t, s) => `<li class="sl-st ${st}"><i>${st === "ok" ? icon("check", "sm") : st === "bad" ? "✕" : st === "now" ? "" : st === "skip" ? "–" : ""}</i><b>${t}</b><span>${s}</span></li>`;
-  return `<ol class="sl-steps">${step("ok", "Applied", fmtShort(l.created_at.slice(0, 10)))}
+  return `<ol class="sl-steps">${step("ok", "Applied", fmtShort(istDay(l.created_at)))}
     ${step(hodState, "HOD", hodState === "skip" ? (person.role === "hod" ? "Applicant is HOD" : "No HOD") : hodState === "now" ? "Waiting" : `${hodState === "ok" ? "Approved" : "Rejected"} · ${esc(staffName(l.hod_by) || "HOD")}`)}
     ${step(priState, "Principal", priState === "now" ? "Waiting" : priState === "ok" || priState === "bad" ? `${priState === "ok" ? "Approved" : "Rejected"} · ${esc(staffName(l.final_by) || "Office")}` : priState === "off" ? "—" : "Next")}</ol>`;
 }
@@ -3335,7 +3336,7 @@ ACT["sa-notify"] = () => {
   const ck = (name, on, title, sub) => `<label class="san-o"><input type="checkbox" name="${name}" ${on ? "checked" : ""}><span><b>${title}</b><small>${sub}</small></span></label>`;
   openModal({ title: "Message staff about attendance", body: `<form id="san-form" data-form="sanotify" novalidate class="stack"><input type="hidden" name="date" value="${d}">
     <p style="margin:0" class="muted">Every person gets their own message for <b>${fmtDate(d)}</b>.</p>
-    <div class="stack san-grp"><b>Who</b>${ck("k_absent", true, "Absent", n.absent + " staff")}${ck("k_late", true, "Late", n.late + " staff · came at or after " + fmtT(hhmm(lateMin())))}${ck("k_present", false, "Present", n.present + " staff · on time")}</div>
+    <div class="stack san-grp"><b>Who</b>${ck("k_absent", true, "Absent", n.absent + " staff")}${ck("k_late", true, "Late", n.late + " staff · came at or after " + fmtT(hhmm(lateMin(d))))}${ck("k_present", false, "Present", n.present + " staff · on time")}</div>
     <div class="stack san-grp"><b>How</b>${ck("c_push", true, "App notification", "to staff who turned notifications on")}${ck("c_whatsapp", true, "WhatsApp", "needs the staff phone number")}${ck("c_sms", false, "SMS", "needs the staff phone number")}</div>
     <div class="alert info">${icon("info")}<div><p>Automatic WhatsApp and SMS need the college's provider account. Until then use <b>Send from my phone</b>: your own WhatsApp opens for each person with the message ready. Only staff with a phone number saved can be reached.</p></div></div></form>`,
     foot: `<button class="btn btn-ghost" data-act="close-modal" style="margin-right:auto">Cancel</button><button class="btn btn-ghost" type="button" data-act="sa-manual" data-busy="Preparing…">${icon("phone", "sm")} Send from my phone</button><button class="btn btn-primary" type="submit" form="san-form" data-busy="Sending…">${icon("send", "sm")} Send now</button>` });
@@ -3345,7 +3346,7 @@ FORM.sanotify = async (v, btn) => {
   if (!kinds.length) throw new Error("Tick at least one of Absent, Late or Present."); if (!channels.length) throw new Error("Choose how to send: app notification, WhatsApp or SMS.");
   const done = await busyBtn(btn);
   try {
-    const { data, error } = await sb.functions.invoke("send-alert", { body: { action: "attendance", date: v.date, kinds, channels, late_after: hhmm(lateMin() - 1) } });
+    const { data, error } = await sb.functions.invoke("send-alert", { body: { action: "attendance", date: v.date, kinds, channels, late_after: hhmm(lateMin(v.date) - 1) } });
     let msg = data?.error; if (error && !msg) { try { msg = (await error.context.json()).error; } catch {} msg = msg || error.message; } if (msg) throw new Error(msg);
     const lab = { push: "App notification", whatsapp: "WhatsApp", sms: "SMS" };
     openModal({ title: "Messages sent", body: `<div class="stack"><p style="margin:0"><b>${data.recipients}</b> staff were messaged for ${fmtDate(data.date)} (${data.absent} absent, ${data.late} late, ${data.present} present).</p>${channels.map(c => `<p style="margin:0">${lab[c]}: ${esc(RES_TXT(c, data[c]))}</p>`).join("")}</div>`, foot: `<button class="btn btn-primary" data-act="close-modal">Done</button>` });
@@ -3680,7 +3681,7 @@ function saveXlsxSheets(name, sheets) {
   if (!XL_OK()) { const hd = sheets[0].aoa[0]; downloadText(name.replace(/\.xlsx$/, ".csv"), toCSV([["Department", ...hd], ...sheets.flatMap(s => s.aoa.slice(1).map(r => [s.name, ...r]))])); return; }
   const wb = XLSX.utils.book_new(), used = new Set();
   sheets.forEach(s => { let n = String(s.name || "Sheet").replace(/[\[\]:*?\/\\]/g, " ").trim().slice(0, 31) || "Sheet", k = 2; while (used.has(n.toLowerCase())) n = n.slice(0, 28) + " " + k++; used.add(n.toLowerCase());
-    const ws = XLSX.utils.aoa_to_sheet(s.aoa); ws["!cols"] = s.aoa[0].map((h, i) => ({ wch: Math.min(40, Math.max(String(h).length, ...s.aoa.slice(1, 60).map(r => String(r[i] ?? "").length)) + 2) })); XLSX.utils.book_append_sheet(wb, ws, n); });
+    const ws = XLSX.utils.aoa_to_sheet(s.aoa.map(r => r.map(xlSafe))); ws["!cols"] = s.aoa[0].map((h, i) => ({ wch: Math.min(40, Math.max(String(h).length, ...s.aoa.slice(1, 60).map(r => String(r[i] ?? "").length)) + 2) })); XLSX.utils.book_append_sheet(wb, ws, n); });
   XLSX.writeFile(wb, name);
 }
 
@@ -3716,7 +3717,7 @@ ACT["lx-export"] = async () => {
   confirmBox(`Set new passwords for ${items.length} people?`, "Their current passwords are replaced, then the Excel is downloaded with the new ones.", "Set passwords and download", async () => {
     const res = await setPasswords(items, (d, tt) => progress(d, tt, "Setting passwords"));
     const out = items.map((x, i) => ({ ...x, ...res[i] })); S.data.pwResult = { items: out, ok: out.filter(x => x.ok).length };
-    saveXlsxSheets(`logins-${TODAY}.xlsx`, loginSheets(out, true)); toast(`${S.data.pwResult.ok} passwords set. Excel downloaded.`, S.data.pwResult.ok === out.length ? "ok" : "info");
+    saveXlsxSheets(`logins-${TODAY}.xlsx`, loginSheets(out, true)); toast(`${S.data.pwResult.ok} passwords set. Excel downloaded - it holds passwords, so delete it after handing out the logins.`, S.data.pwResult.ok === out.length ? "ok" : "info");
     const keep = S.data.pwResult; S.data.students = null; await refresh(); S.data.pwResult = keep; await loadLookups(); rerender();
   }, true);
 };
@@ -3797,7 +3798,7 @@ LOAD.hod.attreports = async () => {};
 NAV.hod[0][1].push(["attreports", "Attendance Reports", "download"]);
 /* ================= Whole-software backup and restore (admin only) ================= */
 /* dependency order: parents before children. Secrets, push subscriptions, live sessions and the login log are never included. */
-const BK_TABLES = ["departments", "people", "courses", "class_sections", "subjects", "class_subjects", "faculty_profiles", "student_profiles", "settings", "holidays", "exam_halls", "events", "exams", "timetables", "day_orders", "announcements", "assignments", "assignment_submissions", "attendance", "internal_marks", "fee_records", "leave_requests", "library_books", "library_issues", "lab_items", "lab_logs", "staff_att_requests", "staff_attendance", "staff_leaves", "student_requests", "study_materials", "event_registrations", "alerts"];
+const BK_TABLES = ["departments", "people", "courses", "class_sections", "subjects", "class_subjects", "faculty_profiles", "student_profiles", "settings", "holidays", "staff_day_hours", "exam_halls", "events", "exams", "timetables", "day_orders", "announcements", "assignments", "assignment_submissions", "attendance", "internal_marks", "fee_records", "leave_requests", "library_books", "library_issues", "lab_items", "lab_logs", "staff_att_requests", "staff_attendance", "staff_leaves", "student_requests", "study_materials", "event_registrations", "alerts"];
 const BK_PK = { faculty_profiles: "person_id", student_profiles: "person_id", day_orders: "date" };
 const BK_KEEP = ["people", "departments", "settings"]; /* never deleted by "remove newer records" */
 const bkPk = t => BK_PK[t] || "id";
@@ -4006,9 +4007,9 @@ FORM.libissue = async (v, btn) => {
     const bk = byId(S.data.libBooks, v.book_id), taken = libOut().filter(x => x.book_id === v.book_id).length;
     if (!bk || bk.copies - taken < 1) throw new Error("No copy of this book is free.");
     let pid = null;
-    const sp = await q(sb.from("student_profiles").select("person_id").ilike("register_no", key));
+    const sp = await q(sb.from("student_profiles").select("person_id").ilike("register_no", likeEsc(key)));
     if (sp.length) pid = sp[0].person_id;
-    else { const pp = await q(sb.from("people").select("id").ilike("email", key.toLowerCase())); if (pp.length) pid = pp[0].id; }
+    else { const pp = await q(sb.from("people").select("id").ilike("email", likeEsc(key.toLowerCase()))); if (pp.length) pid = pp[0].id; }
     if (!pid) throw new Error("No student or staff member found for that register number or email.");
     if (v.due_on < TODAY) throw new Error("The due date cannot be in the past.");
     await q(sb.from("library_issues").insert({ book_id: v.book_id, borrower_id: pid, issued_on: TODAY, due_on: v.due_on }));
@@ -4045,7 +4046,7 @@ VIEWS.admin.lab = VIEWS.office.lab = () => {
   const body = tab === "items"
     ? `<div class="row between">${labs.length > 1 ? chips("labF", [["all", "All"], ...labs.slice(0, 8).map(l => [l, l])], lf) : "<span></span>"}${searchBox("Search item or lab")}</div>` + table(["Item", "Lab / store", ">In stock", "Condition", ""], list.slice(0, 400).map(x => { const lw = x.min_qty > 0 && x.qty <= x.min_qty;
         return `<tr><td><b>${esc(x.item)}</b><div class="faint" style="font-size:.74rem">${esc(x.kind === "consumable" ? "Consumable" : "Equipment")}${x.location ? " · " + esc(x.location) : ""}</div></td><td>${esc(x.lab_name)}<div class="faint" style="font-size:.74rem">${esc(deptName(x.department_id) || "")}</div></td><td class="r num">${x.qty}${lw ? ` ${badge("Low", "warn")}` : ""}</td><td>${x.condition ? badge(x.condition, x.condition === "Good" ? "ok" : x.condition === "Needs repair" ? "warn" : "bad") : ""}</td><td class="r">${mg ? `<div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn btn-primary btn-sm" data-act="lab-adj" data-id="${x.id}">Change stock</button><button class="btn btn-ghost btn-sm" data-act="lab-item" data-id="${x.id}">Edit</button><button class="btn btn-ghost btn-sm" data-act="lab-del" data-id="${x.id}" aria-label="Delete">${icon("trash", "sm")}</button></div>` : ""}</td></tr>`; }), "No items yet.")
-    : table(["When", "Item", ">Change", "Reason", "By"], (S.data.labLogs || []).map(l => `<tr><td class="num">${fmtDate(String(l.created_at).slice(0, 10))}</td><td><b>${esc(l.item?.item || "")}</b><div class="faint" style="font-size:.74rem">${esc(l.item?.lab_name || "")}</div></td><td class="r num">${l.change > 0 ? "+" : ""}${l.change}</td><td>${esc(l.reason || "")}</td><td>${esc(l.by?.full_name || "")}</td></tr>`), "No stock changes recorded yet.");
+    : table(["When", "Item", ">Change", "Reason", "By"], (S.data.labLogs || []).map(l => `<tr><td class="num">${fmtDate(istDay(l.created_at))}</td><td><b>${esc(l.item?.item || "")}</b><div class="faint" style="font-size:.74rem">${esc(l.item?.lab_name || "")}</div></td><td class="r num">${l.change > 0 ? "+" : ""}${l.change}</td><td>${esc(l.reason || "")}</td><td>${esc(l.by?.full_name || "")}</td></tr>`), "No stock changes recorded yet.");
   return `${head}${stats}<section class="card stack">${tabs("labTab", [["items", "Items"], ["log", "Stock history"]], tab)}${body}</section>`;
 };
 ACT["lab-item"] = t => { const x = t.dataset.id ? byId(S.data.labItems, t.dataset.id) : {};
@@ -4079,7 +4080,7 @@ FORM.labadj = async (v, btn) => {
   const x = byId(S.data.labItems, v.id), ch = parseInt(v.change, 10); if (!x || !ch) throw new Error("Enter how many to add or take out.");
   if (x.qty + ch < 0) throw new Error(`Only ${x.qty} in stock. You cannot take out ${-ch}.`);
   const done = await busyBtn(btn);
-  try { await q(sb.from("lab_items").update({ qty: x.qty + ch }).eq("id", x.id)); await q(sb.from("lab_logs").insert({ item_id: x.id, change: ch, reason: v.reason.trim(), by_person: S.me.id })); } finally { done(); }
+  try { await q(sb.rpc("lab_adjust", { p_item: x.id, p_delta: ch })); await q(sb.from("lab_logs").insert({ item_id: x.id, change: ch, reason: v.reason.trim(), by_person: S.me.id })); } finally { done(); }
   closeModal(); toast("Stock updated", "ok"); await refresh();
 };
 ACT["lab-del"] = t => { const x = byId(S.data.labItems, t.dataset.id); if (!x) return;
@@ -4130,10 +4131,11 @@ officeNav(); extraNav();
 /* ================= Admin side menu: Academic, Staff, Events & Circulars ================= */
 {
   const items = NAV.admin.flatMap(g => g[1]), by = Object.fromEntries(items.map(x => [x[0], x])), used = new Set();
+  by.attedit = ["attedit", "Edit Attendance", "check"];
   const grp = (name, spec) => [name, spec.map(s => { const [k, label] = Array.isArray(s) ? s : [s]; const it = by[k]; if (!it) return null; used.add(k); return label ? [it[0], label, it[2]] : it; }).filter(Boolean)];
   const out = [
     grp("Overview", ["dashboard", "settings-page", "logins"]),
-    grp("Academic", ["departments", "courses", "sections", "subjects", "allocations", "timetables", "holidays", "fees", ["attendance", "Student Attendance"], "students", "exams"]),
+    grp("Academic", ["departments", "courses", "sections", "subjects", "allocations", "timetables", "holidays", "fees", ["attendance", "Student Attendance"], ["attedit", "Edit Attendance"], "students", "exams"]),
     grp("Staff", ["staff", "staffatt", "staffleave", "attreqs"]),
     grp("Events & Circulars", ["circulars", "events"]),
   ];
@@ -4143,6 +4145,25 @@ officeNav(); extraNav();
 }
 
 ACT["nav-g"] = t => { const g = t.dataset.g, box = t.closest(".nav-grp"), open = !box.classList.contains("open"); (S.ui.navOpen ||= {})[g] = open; box.classList.toggle("open", open); t.setAttribute("aria-expanded", open); };
+
+
+/* ===== v47 sidebar: one glowing pill that glides to the active page ===== */
+{
+  let q = 0;
+  const place = (animate = true) => {
+    const nav = document.querySelector(".side .nav"); if (!nav) return;
+    let ind = nav.querySelector(".nav-ind");
+    if (!ind) { ind = document.createElement("i"); ind.className = "nav-ind"; ind.setAttribute("aria-hidden", "true"); nav.prepend(ind); if (window.__navY != null) { ind.style.transition = "none"; ind.style.transform = `translate3d(0,${window.__navY}px,0)`; ind.style.opacity = "1"; void ind.offsetWidth; ind.style.transition = ""; } }
+    if (!window.__navSeen) { window.__navSeen = true; if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { nav.classList.add("nav-intro"); setTimeout(() => nav.classList.remove("nav-intro"), 900); } }
+    const a = nav.querySelector('a[aria-current="page"]'); const vis = a && a.offsetParent && a.getBoundingClientRect().height > 0 && !a.closest(".nav-grp:not(.open)");
+    if (!vis) { ind.style.opacity = "0"; return; }
+    const y = a.offsetTop + (a.offsetParent === nav ? 0 : (a.offsetParent?.offsetTop || 0)), h = a.offsetHeight + 4;
+    window.__navY = y - 2; ind.style.height = h + "px"; ind.style.opacity = "1"; ind.style.transform = `translate3d(0,${y - 2}px,0)`;
+  };
+  new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; place(); }); }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener("click", e => { if (e.target.closest?.(".nav-toggle")) { setTimeout(place, 120); setTimeout(place, 340); } });
+  addEventListener("resize", () => place(false), { passive: true });
+}
 /* ================= Multi-select on the Students and Staff lists: delete, move class, set status ================= */
 const selMap = () => (S.ui.sel ||= {});
 const selSet = kind => (selMap()[kind] ||= []);
@@ -4205,6 +4226,237 @@ FORM.selstatus = async (v, btn) => {
   try { await q(sb.from("student_profiles").update({ status: v.status }).in("person_id", ids)); } finally { done(); }
   closeModal(); toast(`${ids.length} updated`, "ok"); selMap().students = []; S.data.students = null; refresh();
 };
+
+/* ================= v44 safety: forced password change, day rollover, login-sheet warning ================= */
+function openMustChange() {
+  openModal({ title: "Choose your own password", body: `<form id="mcp-form" data-form="mustchange" novalidate class="stack">
+    <p class="muted">The college office gave you a temporary password. Please choose a new one that only you know before you continue.</p>
+    ${fld({ n: "password", l: "New password", type: "password", req: true, attrs: 'minlength="8" autocomplete="new-password"', hint: "At least 8 characters." })}
+    ${fld({ n: "password2", l: "Repeat new password", type: "password", req: true, attrs: 'minlength="8" autocomplete="new-password"' })}
+    <button class="btn btn-primary" type="submit" data-busy="Saving…">Save password</button></form>` });
+  const x = document.querySelector("#modal-root .modal-h .icon-btn"); if (x) x.remove();
+}
+FORM.mustchange = async (v, btn, form) => {
+  if (!samePw(v, form)) return;
+  if (/^tcas@/i.test(v.password)) return toast("Please choose a password that is different from the default one.", "bad");
+  const done = await busyBtn(btn);
+  try {
+    const { error } = await sb.auth.updateUser({ password: v.password }); if (error) throw error;
+    await q(sb.from("people").update({ must_change_password: false }).eq("id", S.me.id));
+    S.me.must_change_password = false; closeModal(); toast("Password changed", "ok");
+  } catch (e) { toast(errMsg(e), "bad"); } finally { done(); }
+};
+setInterval(() => {
+  try { if (S.me && S.me.must_change_password === true && !document.querySelector("#mcp-form")) openMustChange(); } catch {}
+}, 1200);
+/* the app stays open past midnight (installed on a phone): reload so the day, day order and date limits are right */
+{ const day0 = TODAY; document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && iso(new Date()) !== day0) location.reload(); }); }
+
+/* ================= v46 motion: lite mode + rest when hidden ================= */
+{
+  const root = document.documentElement, mm = q => { try { return matchMedia(q).matches; } catch { return false; } };
+  const lite = () => mm("(max-width: 900px)") || mm("(hover: none)") || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+  const apply = () => root.classList.toggle("lite", !!lite());
+  apply(); addEventListener("resize", apply, { passive: true });
+  document.addEventListener("visibilitychange", () => root.classList.toggle("paused", document.hidden));
+}
+/* ================= Admin: change or edit student attendance (any class, date and hour) ================= */
+LOAD.admin.attedit = async () => {
+  const ui = (S.ui.ae ||= {});
+  if (!ui.date) ui.date = TODAY;
+  if (!ui.sec || !byId(L.sections, ui.sec)) ui.sec = L.sections.find(x => L.allocations.some(a => a.section_id === x.id))?.id || L.sections[0]?.id;
+  const al = L.allocations.filter(a => a.section_id === ui.sec);
+  if (!al.some(a => a.id === ui.cs)) ui.cs = al[0]?.id;
+  if (!ui.period) ui.period = "1";
+  S.data.aeRoster = []; S.data.aeExisting = 0; ui.state = {};
+  if (!ui.cs) return;
+  const key = `${ui.cs}|${ui.date}`;
+  if (ui.pkey !== key) { const d = dayOrderFor(parseISO(ui.date)); const hit = d ? (await q(sb.from("timetables").select("period,day_order").eq("class_subject_id", ui.cs).eq("day_order", d).limit(1)))[0] : null; ui.period = String(hit?.period || ui.period || 1); ui.pkey = key; }
+  const [r, ex] = await Promise.all([roster(ui.sec), q(sb.from("attendance").select("student_id,status").eq("class_subject_id", ui.cs).eq("date", ui.date).eq("period", Number(ui.period)))]);
+  S.data.aeRoster = r; S.data.aeExisting = ex.length;
+  r.forEach(s => (ui.state[s.id] = "present")); ex.forEach(x => (ui.state[x.student_id] = x.status));
+};
+VIEWS.admin.attedit = () => {
+  const ui = S.ui.ae || {}, r = S.data.aeRoster || [], st = ui.state || {};
+  const al = L.allocations.filter(a => a.section_id === ui.sec), hol = hdName(ui.date), dOrd = dayOrderFor(parseISO(ui.date));
+  const A = r.filter(s => st[s.id] === "absent").length, OD = r.filter(s => st[s.id] === "on_duty").length, P = r.length - A - OD;
+  return `${pageHead("Edit attendance", "Correct or fill the attendance of any class, date and hour. Tap a student to change: present, absent, on duty.")}
+  <section class="card"><div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+    <div class="field"><label for="ae-sec">Class</label><select class="input" id="ae-sec" data-ui="aeSecSel" data-reload="1">${L.sections.filter(x => L.allocations.some(a => a.section_id === x.id)).map(x => `<option value="${x.id}" ${x.id === ui.sec ? "selected" : ""}>${esc(sectionLabel(x))}</option>`).join("")}</select></div>
+    <div class="field"><label for="ae-cs">Subject</label><select class="input" id="ae-cs" data-ui="aeCsSel" data-reload="1">${al.map(a => `<option value="${a.id}" ${a.id === ui.cs ? "selected" : ""}>${esc(subjectOf(a)?.name || "?")}</option>`).join("")}</select></div>
+    <div class="field"><label for="ae-d">Date</label><input class="input" type="date" id="ae-d" data-ui="aeDateSel" data-reload="1" value="${ui.date}" max="${TODAY}"><span class="hint">${dOrd ? `Day Order ${ROMAN[dOrd]}` : "No day order"}</span></div>
+    <div class="field"><label for="ae-p">Period</label><select class="input" id="ae-p" data-ui="aePeriodSel" data-reload="1">${PERIODS.map((p, i) => `<option value="${i + 1}" ${String(i + 1) === String(ui.period) ? "selected" : ""}>Period ${p[0]} (${p[1]}–${p[2]})</option>`).join("")}</select></div>
+  </div></section>
+  ${hol ? `<div class="alert warn">${icon("alert")}<div><p>${esc(hol)} is a holiday. As administrator you can still record attendance for it.</p></div></div>` : ""}
+  ${S.data.aeExisting ? `<div class="alert info">${icon("info")}<div><p>Attendance for this hour is already recorded. Saving will change it.</p></div></div>` : `<div class="alert info">${icon("info")}<div><p>Nothing is recorded for this hour yet. Saving will add it.</p></div></div>`}
+  <section class="card stack"><div class="row between"><div><b>${P}</b> present · <b>${A}</b> absent · <b>${OD}</b> on duty · ${r.length} students</div>
+    <div class="row"><button class="btn btn-ghost btn-sm" data-act="ae-all" data-v="present">All present</button><button class="btn btn-ghost btn-sm" data-act="ae-all" data-v="absent">All absent</button></div></div>
+    ${r.length ? `<div class="att-grid">${r.map(s => { const v = st[s.id] || "present"; return `<button class="att-st ${v === "absent" ? "a" : v === "on_duty" ? "od" : "p"}" data-act="ae-cycle" data-id="${s.id}" aria-label="${esc(s.name)}: ${stLabel(v)}"><b>${esc(s.roll || s.reg.slice(-3))}</b><span>${esc(s.name)}</span><small>${stLabel(v)}</small></button>`; }).join("")}</div>
+    <div class="row" style="justify-content:flex-end">${S.data.aeExisting ? `<button class="btn btn-ghost" data-act="ae-clear">${icon("trash", "sm")} Remove this hour</button>` : ""}<button class="btn btn-primary" data-act="ae-save">${icon("ok", "sm")} Save attendance</button></div>` : empty("No active students in this class yet.")}
+  </section>`;
+};
+/* the filters write into S.ui.ae */
+document.addEventListener("change", e => {
+  const t = e.target.closest?.("[data-ui^='ae']"); if (!t) return;
+  const ui = (S.ui.ae ||= {}), k = t.dataset.ui;
+  if (k === "aeSecSel") { ui.sec = t.value; ui.cs = null; } else if (k === "aeCsSel") ui.cs = t.value; else if (k === "aeDateSel") { ui.date = t.value || TODAY; ui.pkey = null; } else if (k === "aePeriodSel") ui.period = t.value;
+  S.ui[k] = undefined;
+}, true);
+ACT["ae-cycle"] = t => { const ui = S.ui.ae, order = ["present", "absent", "on_duty"], cur = ui.state[t.dataset.id] || "present"; ui.state[t.dataset.id] = order[(order.indexOf(cur) + 1) % 3]; rerender(); };
+ACT["ae-all"] = t => { const ui = S.ui.ae; (S.data.aeRoster || []).forEach(s => (ui.state[s.id] = t.dataset.v)); rerender(); };
+ACT["ae-save"] = async t => {
+  const ui = S.ui.ae, rows = (S.data.aeRoster || []).map(s => ({ student_id: s.id, class_subject_id: ui.cs, date: ui.date, period: Number(ui.period), status: ui.state[s.id] || "present", marked_by: S.me.id }));
+  const done = await busyBtn(t);
+  try { await q(sb.from("attendance").upsert(rows, { onConflict: "student_id,class_subject_id,date,period" })); S.data.aeExisting = rows.length; toast(`Attendance saved for ${rows.length} students`, "ok"); }
+  catch (e) { toast(errMsg(e), "bad"); } finally { done(); }
+  rerender();
+};
+ACT["ae-clear"] = () => {
+  const ui = S.ui.ae;
+  confirmBox("Remove this hour's attendance?", `All attendance recorded for <b>${esc(csLabel(ui.cs))}</b> on <b>${esc(ui.date)}</b>, period ${esc(ui.period)} will be deleted. This cannot be undone.`, "Remove", async () => {
+    await q(sb.from("attendance").delete().eq("class_subject_id", ui.cs).eq("date", ui.date).eq("period", Number(ui.period)));
+    S.data.aeExisting = 0; toast("Attendance removed", "ok"); refresh();
+  }, true);
+};
+/* a shortcut on the attendance overview */
+{ const _av = VIEWS.admin.attendance; VIEWS.admin.attendance = () => _av().replace(/(<section class="card stack"><div class="field")/, `<div class="alert info">${icon("info")}<div><p>To change or fill in attendance, use <a href="#attedit"><b>Edit Attendance</b></a>.</p></div></div>$1`); }
+/* ---------- v51: login — methods (password / email code), human check, lockout ---------- */
+S.cap = S.cap || {}; S.lock = S.lock || { n: 0, until: 0 };
+const CODE_LEN = 6, OTP_WAIT = 45;
+const LOCK_AFTER = 5;
+function lockLeft() { return Math.max(0, Math.ceil((S.lock.until - Date.now()) / 1000)); }
+function lockFail() { S.lock.n++; if (S.lock.n >= LOCK_AFTER) { S.lock.until = Date.now() + Math.min(300, 15 * 2 ** (S.lock.n - LOCK_AFTER)) * 1000; } }
+function lockCheck() { const s = lockLeft(); if (s) { loginMsg(`Too many attempts. Please wait ${s} seconds and try again.`); return true; } return false; }
+
+/* ----- human check: Cloudflare Turnstile when a site key is configured, otherwise a simple on-page check ----- */
+const hasTs = () => !!CFG.turnstileSiteKey;
+function capNew() { const a = 3 + Math.floor(Math.random() * 7), b = 2 + Math.floor(Math.random() * 7), r = a + b; const o = new Set([r]); while (o.size < 4) o.add(Math.max(2, r + Math.floor(Math.random() * 9) - 4)); S.cap.q = `${a} + ${b}`; S.cap.ans = r; S.cap.opts = [...o].sort(() => Math.random() - .5); }
+const capOk = () => hasTs() ? !!S.cap.token : (S.cap.until || 0) > Date.now();
+function capInner() {
+  if (hasTs()) return "";
+  if (capOk()) return `<div class="cap-row ok"><span class="cap-box"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg></span><b>Verified, you are human</b></div>`;
+  if (S.cap.open) return `<div class="cap-q"><span>Quick check: what is <b>${S.cap.q}</b> ?</span><div class="cap-opts">${S.cap.opts.map(o => `<button type="button" data-act="cap-pick" data-v="${o}">${o}</button>`).join("")}</div></div>`;
+  return `<button type="button" class="cap-row" data-act="cap-open"><span class="cap-box"></span><b>I am not a robot</b><span class="cap-hint">Tap to verify</span></button>`;
+}
+function capHtml() { return `<div class="cap ${capOk() ? "is-ok" : ""}" id="cap" ${hasTs() ? "data-ts" : ""}>${capInner()}</div>`; }
+function capRefresh() { const el = document.getElementById("cap"); if (!el || hasTs()) return; el.classList.toggle("is-ok", capOk()); el.innerHTML = capInner(); }
+ACT["cap-open"] = () => { capNew(); S.cap.open = true; capRefresh(); };
+ACT["cap-pick"] = t => {
+  if (+t.dataset.v === S.cap.ans) { S.cap.until = Date.now() + 5 * 60000; S.cap.open = false; capRefresh(); }
+  else { const el = document.getElementById("cap"); capNew(); capRefresh(); el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
+};
+function capReset() { if (hasTs()) { S.cap.token = ""; try { window.turnstile && S.cap.wid != null && window.turnstile.reset(S.cap.wid); } catch (_) { } } }
+function capGate() {
+  if (capOk()) return { token: hasTs() ? S.cap.token : null };
+  loginMsg(hasTs() ? "Please wait for the security check to finish, then try again." : "Please tick “I am not a robot” first.");
+  const el = document.getElementById("cap"); if (el) { el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
+  return null;
+}
+let tsLoading;
+function loadTs() { return tsLoading ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; s.async = true; s.onload = res; s.onerror = () => { tsLoading = null; rej(new Error("captcha")); }; document.head.appendChild(s); }); }
+function capMount() {
+  const el = document.getElementById("cap"); if (!el || !hasTs() || el.dataset.m) return; el.dataset.m = 1;
+  el.innerHTML = `<div class="cap-wait">Loading security check…</div>`;
+  loadTs().then(() => {
+    if (!el.isConnected) return; el.innerHTML = "";
+    S.cap.wid = window.turnstile.render(el, { sitekey: CFG.turnstileSiteKey, theme: "auto", callback: t => { S.cap.token = t; }, "expired-callback": () => { S.cap.token = ""; }, "error-callback": () => { S.cap.token = ""; } });
+  }).catch(() => { if (el.isConnected) el.innerHTML = `<div class="cap-wait bad">Security check could not load. Check your internet and refresh.</div>`; });
+}
+
+/* ----- sign-in body (method switch, password, email code) ----- */
+const eyeBtn = `<button type="button" class="pw-eye" data-act="pw-eye" aria-label="Show or hide password">Show</button>`;
+const honey = `<input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">`;
+function signinBody() {
+  const m = S.ui.signMethod || "pw", step = S.ui.otpStep || 1;
+  const seg = `<div class="lg-seg" data-m="${m}" role="group" aria-label="Sign-in method"><i></i>
+    <button type="button" aria-pressed="${m === "pw"}" data-act="sign-method" data-v="pw">${icon("shield", "sm")} Password</button>
+    <button type="button" aria-pressed="${m === "otp"}" data-act="sign-method" data-v="otp">${icon("mail", "sm")} Email code</button></div>`;
+  let form;
+  if (m === "pw") form = `<form class="stack" data-form="signin" id="signin-form" novalidate>${honey}
+      ${fld({ n: "email", l: "College email", type: "email", req: true, val: S.ui.lastEmail || "", attrs: 'autocomplete="username" inputmode="email" autocapitalize="none"' })}
+      <div class="field" data-f="password"><label for="f-password">Password <span class="req">*</span></label><div class="pw-wrap"><input class="input" id="f-password" name="password" type="password" required autocomplete="current-password">${eyeBtn}</div><span class="msg"></span></div>
+      <div class="row between"><span class="muted" style="font-size:.78rem">Default? Ask the college office.</span><button type="button" class="link" data-act="forgot">Forgot password?</button></div>
+      ${capHtml()}
+      <button class="btn btn-primary btn-block" type="submit">Sign in ${icon("right", "sm")}</button></form>`;
+  else if (step === 1) form = `<form class="stack" data-form="otp-send" id="otp-form" novalidate>${honey}
+      <p class="muted" style="font-size:.86rem">We will email you a ${CODE_LEN}-digit code. No password needed.</p>
+      ${fld({ n: "email", l: "Email address", type: "email", req: true, val: S.ui.lastEmail || "", attrs: 'autocomplete="username" inputmode="email" autocapitalize="none"' })}
+      ${capHtml()}
+      <button class="btn btn-primary btn-block" type="submit">Send me a code ${icon("right", "sm")}</button>
+      <p class="muted" style="font-size:.76rem">Students with a college ID login (no real email) should use the Password tab.</p></form>`;
+  else form = `<form class="stack" data-form="otp-verify" id="otp-form" novalidate>${honey}
+      <div class="otp-to">Code sent to <b>${esc(S.ui.otpEmail || "")}</b> <button type="button" class="link" data-act="otp-back">Change</button></div>
+      <div class="field" data-f="code"><div class="otp-boxes" id="otp-boxes">${Array.from({ length: CODE_LEN }, (_, i) => `<input class="otp-box" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="${i === 0 ? CODE_LEN : 1}" ${i === 0 ? 'autocomplete="one-time-code"' : 'autocomplete="off"'} aria-label="Digit ${i + 1}">`).join("")}</div>
+        <input type="hidden" name="code" required data-pattern="^\\d{${CODE_LEN}}$" data-msg="Enter the ${CODE_LEN}-digit code."><span class="msg"></span></div>
+      ${hasTs() ? capHtml() : ""}
+      <button class="btn btn-primary btn-block" type="submit">Verify and sign in ${icon("right", "sm")}</button>
+      <div class="otp-resend"><span id="otp-count"></span><button type="button" class="link" id="otp-resend" data-act="otp-resend" hidden>Send a new code</button></div></form>`;
+  return `${seg}${form}<div class="lg-trust">${icon("shield", "sm")}<span>Encrypted sign-in · Protected by a human check</span></div>`;
+}
+ACT["sign-method"] = t => { S.ui.signMethod = t.dataset.v; S.ui.otpStep = 1; S.ui.loginError = ""; S.ui.loginInfo = ""; render(); };
+ACT["otp-back"] = () => { S.ui.otpStep = 1; S.ui.loginInfo = ""; render(); };
+ACT["pw-eye"] = t => { const i = t.parentElement.querySelector("input"); const show = i.type === "password"; i.type = show ? "text" : "password"; t.textContent = show ? "Hide" : "Show"; };
+ACT["otp-resend"] = async t => {
+  if (lockCheck()) return; if (!S.ui.otpEmail) return; const done = await busyBtn(t);
+  await sendOtp(S.ui.otpEmail, true); done();
+};
+
+FORM.signin = async (v, btn) => {
+  if (v.website) return; if (lockCheck()) return;
+  const g = capGate(); if (!g) return;
+  const done = await busyBtn(btn); S.ui.loginError = ""; S.ui.lastEmail = v.email;
+  const { error } = await sb.auth.signInWithPassword({ email: v.email, password: v.password, ...(g.token ? { options: { captchaToken: g.token } } : {}) });
+  done(); capReset();
+  if (error) { lockFail(); const l = lockLeft(); loginMsg(l ? `Too many attempts. Please wait ${l} seconds.` : errMsg(error)); }
+  else S.lock.n = 0;
+};
+async function sendOtp(email, again) {
+  const g = capGate(); if (!g) return false;
+  S.ui.lastEmail = email;
+  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, ...(g.token ? { captchaToken: g.token } : {}) } });
+  capReset();
+  if (error && !/not allowed|not found|signups|no user/i.test(error.message || "")) { loginMsg(errMsg(error)); return false; }
+  S.ui.otpEmail = email; S.ui.otpStep = 2; S.ui.otpAt = Date.now(); S.ui.loginError = "";
+  S.ui.loginInfo = `If ${email} has an account, a ${CODE_LEN}-digit code is on its way. It stays valid for a few minutes.`; render(); return true;
+}
+FORM["otp-send"] = async (v, btn) => { if (v.website) return; if (lockCheck()) return; const done = await busyBtn(btn); await sendOtp(v.email); done(); };
+FORM["otp-verify"] = async (v, btn) => {
+  if (v.website) return; if (lockCheck()) return;
+  const done = await busyBtn(btn);
+  const { error } = await sb.auth.verifyOtp({ email: S.ui.otpEmail, token: v.code, type: "email" });
+  done();
+  if (error) {
+    lockFail(); loginMsg(lockLeft() ? `Too many attempts. Please wait ${lockLeft()} seconds.` : "That code is wrong or has expired. Check the latest email or request a new code.");
+    const bx = $("#otp-boxes"); if (bx) { bx.classList.remove("shake"); void bx.offsetWidth; bx.classList.add("shake"); $$(".otp-box", bx).forEach(i => { i.value = ""; i.classList.remove("on"); }); $("#otp-form [name=code]").value = ""; $$(".otp-box", bx)[0].focus(); }
+  } else S.lock.n = 0;
+};
+
+/* code boxes: type, paste, backspace, auto-submit */
+function otpSync(bx) { const bs = $$(".otp-box", bx); const code = bs.map(i => i.value).join(""); bs.forEach(i => i.classList.toggle("on", !!i.value)); const h = bx.closest("form").querySelector("[name=code]"); h.value = code; return code; }
+function otpFill(bx, digits) { const bs = $$(".otp-box", bx); digits.slice(0, CODE_LEN).split("").forEach((d, i) => bs[i].value = d); const code = otpSync(bx); (bs[Math.min(digits.length, CODE_LEN - 1)]).focus(); if (code.length === CODE_LEN) bx.closest("form").requestSubmit(); }
+document.addEventListener("input", e => {
+  const el = e.target; if (!el.classList?.contains("otp-box")) return; const bx = el.parentElement, bs = $$(".otp-box", bx), i = bs.indexOf(el);
+  const d = el.value.replace(/\D/g, "");
+  if (d.length > 1) { bs.forEach(b => b.value = ""); otpFill(bx, d); return; }
+  el.value = d; const code = otpSync(bx); if (d && bs[i + 1]) bs[i + 1].focus();
+  if (code.length === CODE_LEN) bx.closest("form").requestSubmit();
+});
+document.addEventListener("keydown", e => {
+  const el = e.target; if (!el.classList?.contains("otp-box")) return; const bs = $$(".otp-box", el.parentElement), i = bs.indexOf(el);
+  if (e.key === "Backspace" && !el.value && bs[i - 1]) { bs[i - 1].value = ""; bs[i - 1].focus(); otpSync(el.parentElement); e.preventDefault(); }
+  else if (e.key === "ArrowLeft" && bs[i - 1]) bs[i - 1].focus(); else if (e.key === "ArrowRight" && bs[i + 1]) bs[i + 1].focus();
+});
+document.addEventListener("paste", e => { const el = e.target; if (!el.classList?.contains("otp-box")) return; const d = (e.clipboardData?.getData("text") || "").replace(/\D/g, ""); if (!d) return; e.preventDefault(); $$(".otp-box", el.parentElement).forEach(b => b.value = ""); otpFill(el.parentElement, d); });
+
+/* mount helpers after each render: captcha widget, focus code box, resend countdown */
+let lgRaf = 0;
+function lgTick() {
+  lgRaf = 0; capMount();
+  const bx = $("#otp-boxes"); if (bx && !bx.dataset.f) { bx.dataset.f = 1; $(".otp-box", bx)?.focus({ preventScroll: true }); }
+  const c = $("#otp-count"); if (c) { const left = Math.max(0, OTP_WAIT - Math.floor((Date.now() - (S.ui.otpAt || 0)) / 1000)); c.textContent = left ? `Resend in ${left}s` : ""; const r = $("#otp-resend"); if (r) r.hidden = !!left; }
+}
+new MutationObserver(() => { if (!lgRaf) lgRaf = requestAnimationFrame(lgTick); }).observe(document.body, { childList: true, subtree: true });
+setInterval(() => { if ($("#otp-count")) lgTick(); }, 1000);
 
 /* =====================================================================
    Effects: page entrance, count-up numbers, growing bars, ripples

@@ -7,6 +7,10 @@ window.CAMPUS_CONFIG = {
   supabaseUrl: "https://azmqwtuwzymstalvtfce.supabase.co",
   supabaseAnonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF6bXF3dHV3enltc3RhbHZ0ZmNlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NDczNDksImV4cCI6MjExMTMyMzM0OX0.815ImkkNaPUbKCeBaUbD4IvURBWEkXUWMEyi9YnBWWQ",
 
+  /* Optional: Cloudflare Turnstile SITE key (public). Leave "" to use the built-in check.
+     The SECRET key goes only in Supabase dashboard → Authentication → Attack Protection. */
+  turnstileSiteKey: "",
+
   /* Shown on the sign-in page before the college settings are saved */
   collegeName: "Tagore College of Arts and Science",
   collegePlace: "Chromepet, Chennai – 44",
