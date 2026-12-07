@@ -514,7 +514,6 @@ function brandPanel() {
       <div class="crest">${CREST()}<div><div class="crest-name">${esc(name.toUpperCase())}</div><div class="crest-sub">${esc(CFG.collegePlace || "")}${CFG.affiliation ? " · " + esc(CFG.affiliation) : ""}</div></div></div>
       <div class="login-hero"><div class="eyebrow" style="color:#7DD3FC">Tagore Connect</div><h1 style="margin-top:8px">Your College. <br>Your Campus. <br><span>Your Future.</span></h1>
         <p>Attendance, timetables, notices, leave, marks, fees and your digital ID in one place, for students, faculty, HODs and the college office.</p></div>
-      <div class="login-facts"><div><b>4 roles</b><span>Student, Faculty, HOD, Admin</span></div><div><b>I–VI</b><span>Day Order timetable</span></div><div><b>Secure</b><span>Each person sees only their records</span></div></div>
     </section>`;
 }
 function viewLogin() {
@@ -3107,9 +3106,24 @@ function sessWatch() {
   SESS.timer = setInterval(sessCheck, 30000);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) sessCheck(); });
+/* Someone else is already signed in on this account: ask before taking over */
+function askTakeover(c) {
+  return new Promise(res => {
+    let done = false; const fin = v => { if (done) return; done = true; clearInterval(w); closeModal(); res(v); };
+    SESS.ask = fin;
+    openModal({ title: "Already signed in on another device", body: `<div class="stack"><div class="alert warn">${icon("alert")}<div><p>This account is already signed in${c.device ? " on <b>" + esc(c.device) + "</b>" : " on another device"}${c.at ? " (since " + esc(new Date(c.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })) + ")" : ""}.</p></div></div><p>Only one sign-in is allowed at a time. Do you want to sign out the other device and continue here?</p></div>`,
+      foot: `<button class="btn btn-ghost" data-act="take-no">No, cancel</button><button class="btn btn-primary" data-act="take-yes">Yes, sign in here</button>` });
+    const w = setInterval(() => { if (!document.querySelector("[data-act=take-yes]")) fin(false); }, 400);
+  });
+}
+ACT["take-yes"] = () => SESS.ask?.(true);
+ACT["take-no"] = () => SESS.ask?.(false);
 async function sessionGate() {
   const sid = jwtSid(); if (!sid) return;
-  if (SESS.fresh) { SESS.fresh = false; try { await q(sb.rpc("claim_session", { p_device: deviceName() })); } catch (e) { console.warn("claim", e); } try { await sb.auth.signOut({ scope: "others" }); } catch {} }
+  if (SESS.fresh) { SESS.fresh = false;
+    let c = null; try { const r = await q(sb.rpc("session_conflict")); c = Array.isArray(r) ? r[0] : r; } catch (e) { console.warn("conflict", e); }
+    if (c && !(await askTakeover(c))) { sessUnwatch(); await signOutNow(); S.ui = { loginInfo: "Sign-in cancelled. Your account is still signed in on the other device." }; render(); return; }
+    try { await q(sb.rpc("claim_session", { p_device: deviceName() })); } catch (e) { console.warn("claim", e); } try { await sb.auth.signOut({ scope: "others" }); } catch {} }
   else { let row = null; try { row = await q(sb.from("active_sessions").select("session_id").eq("person_id", S.me.id).maybeSingle()); } catch {}
     if (!row) { try { await q(sb.rpc("claim_session", { p_device: deviceName() })); } catch {} }
     else if (row.session_id !== sid) { await sessKicked(); return; } }
@@ -4401,9 +4415,10 @@ ACT["otp-resend"] = async t => {
   await sendOtp(S.ui.otpEmail, true); done();
 };
 
+const markFresh = () => { SESS.fresh = true; setTimeout(() => { SESS.fresh = false; }, 15000); };
 FORM.signin = async (v, btn) => {
   if (v.website) return; if (lockCheck()) return;
-  const g = capGate(); if (!g) return;
+  const g = capGate(); if (!g) return; markFresh();
   const done = await busyBtn(btn); S.ui.loginError = ""; S.ui.lastEmail = v.email;
   const { error } = await sb.auth.signInWithPassword({ email: v.email, password: v.password, ...(g.token ? { options: { captchaToken: g.token } } : {}) });
   done(); capReset();
@@ -4422,7 +4437,7 @@ async function sendOtp(email, again) {
 FORM["otp-send"] = async (v, btn) => { if (v.website) return; if (lockCheck()) return; const done = await busyBtn(btn); await sendOtp(v.email); done(); };
 FORM["otp-verify"] = async (v, btn) => {
   if (v.website) return; if (lockCheck()) return;
-  const done = await busyBtn(btn);
+  const done = await busyBtn(btn); markFresh();
   const { error } = await sb.auth.verifyOtp({ email: S.ui.otpEmail, token: v.code, type: "email" });
   done();
   if (error) {
@@ -4457,6 +4472,55 @@ function lgTick() {
 }
 new MutationObserver(() => { if (!lgRaf) lgRaf = requestAnimationFrame(lgTick); }).observe(document.body, { childList: true, subtree: true });
 setInterval(() => { if ($("#otp-count")) lgTick(); }, 1000);
+
+/* ---------- v53: password reset by code (no email needed). The code is shown to the admin only ---------- */
+const forgotMail = ACT.forgot;
+const rsMsg = (m, ok) => { const e = $("#rs-msg"); if (e) e.innerHTML = m ? `<div class="alert ${ok ? "ok" : "bad"}">${icon(ok ? "ok" : "alert")}<div><p>${esc(m)}</p></div></div>` : ""; };
+function rsStep1() {
+  openModal({ title: "Reset your password", body: `<form id="rs-form" data-form="forgot-req" novalidate class="stack"><div id="rs-msg"></div>
+    <p class="muted">Enter your college ID or email. The college office will get a one-time code for you. Show your ID card to the office to receive it, then come back here and enter it.</p>
+    ${fld({ n: "email", l: "College ID or email", req: true, val: S.ui.lastEmail || "", attrs: 'autocomplete="username" autocapitalize="none"' })}
+    <div class="row between"><button type="button" class="link" data-act="forgot-have">I already have a code</button><button type="button" class="link" data-act="forgot-mail">Email me a link instead</button></div></form>`,
+    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="rs-form">Request code</button>` });
+}
+function rsStep2(id) {
+  openModal({ title: "Enter your reset code", body: `<form id="rs-form2" data-form="forgot-do" novalidate class="stack"><div id="rs-msg"></div>
+    <p class="muted">Ask the college office for the 8-digit code. It works for 15 minutes.</p>
+    ${fld({ n: "email", l: "College ID or email", req: true, val: id || "", attrs: 'autocomplete="username" autocapitalize="none"' })}
+    ${fld({ n: "code", l: "Reset code", req: true, attrs: 'inputmode="numeric" maxlength="8" autocomplete="one-time-code" data-pattern="^\\d{8}$" data-msg="Enter the 8-digit code."' })}
+    ${fld({ n: "password", l: "New password", type: "password", req: true, attrs: 'minlength="8" autocomplete="new-password"', hint: "At least 8 characters." })}
+    ${fld({ n: "password2", l: "Confirm new password", type: "password", req: true, attrs: 'autocomplete="new-password"' })}</form>`,
+    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="rs-form2">Set new password</button>` });
+}
+ACT.forgot = rsStep1;
+ACT["forgot-have"] = () => { const v = $("#f-email")?.value || ""; closeModal(); rsStep2(v); };
+ACT["forgot-mail"] = () => { closeModal(); forgotMail(); };
+FORM["forgot-req"] = async (v, btn) => {
+  const done = await busyBtn(btn); S.ui.lastEmail = v.email;
+  try { await q(sb.rpc("request_password_reset", { p_identifier: v.email })); } finally { done(); }
+  closeModal(); rsStep2(v.email); toast("Request sent. Ask the college office for your code.", "info");
+};
+FORM["forgot-do"] = async (v, btn, form) => {
+  if (!samePw(v, form)) return;
+  const done = await busyBtn(btn); let r;
+  try { r = await q(sb.rpc("reset_password_with_code", { p_identifier: v.email, p_code: v.code, p_password: v.password })); } finally { done(); }
+  if (r === "ok") { closeModal(); S.ui.loginMode = "signin"; S.ui.signMethod = "pw"; S.ui.lastEmail = v.email; S.ui.loginError = ""; S.ui.loginInfo = "Password changed. Sign in with your new password."; S.lock.n = 0; render(); }
+  else rsMsg(r === "weak" ? "Choose a password of 8 to 72 characters." : "That code is wrong or has expired. Check the code with the college office, or request a new one.");
+};
+
+/* admin dashboard card */
+{ const l0 = LOAD.admin.dashboard, v0 = VIEWS.admin.dashboard;
+  const loadResets = async () => { try { S.data.resets = await q(sb.from("password_resets").select("id,code,created_at,expires_at,attempts,people(full_name,role,email)").is("used_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false })) || []; } catch (e) { console.warn(e); S.data.resets = S.data.resets || []; } };
+  LOAD.admin.dashboard = async () => { await Promise.all([l0(), loadResets()]); };
+  const card = () => { const rs = S.data.resets || [];
+    return `<section class="card stack" id="rs-card"><div class="row between"><div class="row"><h3 style="margin:0">Password reset requests</h3>${rs.length ? `<span class="badge bad">${rs.length} waiting</span>` : ""}</div><button class="btn btn-ghost btn-sm" data-act="rs-refresh">Refresh</button></div>
+      ${rs.length ? rs.map(x => { const left = Math.max(1, Math.round((new Date(x.expires_at) - Date.now()) / 60000)); const c = String(x.code);
+        return `<div class="rs-row"><div class="rs-who"><b>${esc(x.people?.full_name || "Unknown")}</b><span class="muted">${esc(x.people?.role || "")} · ${esc(x.people?.email || "")}</span></div><div class="rs-code" aria-label="Reset code">${esc(c.slice(0, 4))} ${esc(c.slice(4))}</div><div class="rs-act"><span class="muted">${left} min left</span><button class="btn btn-ghost btn-sm" data-act="rs-done" data-id="${esc(x.id)}">Done</button></div></div>`; }).join("") : `<p class="muted" style="margin:0">No pending requests.</p>`}
+      <p class="muted" style="font-size:.78rem;margin:0">Give a code only to the person it belongs to, after checking their ID card. Codes expire in 15 minutes and work once.</p></section>`; };
+  VIEWS.admin.dashboard = () => { const h = v0(), k = h.indexOf("</section>"); return k < 0 ? card() + h : h.slice(0, k + 10) + card() + h.slice(k + 10); };
+  ACT["rs-refresh"] = () => refresh();
+  ACT["rs-done"] = async t => { try { await q(sb.from("password_resets").update({ used_at: new Date().toISOString() }).eq("id", t.dataset.id)); } catch (e) { toast(errMsg(e), "bad"); } refresh(); };
+  setInterval(() => { if (document.getElementById("rs-card") && !document.hidden && !document.querySelector(".modal, #modal-root .sheet")) refresh(); }, 30000); }
 
 /* =====================================================================
    Effects: page entrance, count-up numbers, growing bars, ripples

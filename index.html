@@ -1429,6 +1429,11 @@ html.lite .lg-blob{filter:none;opacity:.25}
 html.lite .login-hero h1 span{animation:none}
 html.paused .lg-blob,html.paused .login-form .btn-primary::after{animation-play-state:paused}
 @media (prefers-reduced-motion:reduce){.lg-blob,.login-form .btn-primary::after,.login-hero h1 span,.login-brand .crest-img{animation:none!important}}
+.rs-row{display:grid;grid-template-columns:1fr auto;gap:6px 14px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.rs-who{display:flex;flex-direction:column;min-width:0}.rs-who b,.rs-who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-code{font:800 1.6rem var(--f-mono);letter-spacing:.12em;color:var(--brand-ink);grid-row:1/3;grid-column:2;text-align:right}
+.rs-act{display:flex;gap:10px;align-items:center;font-size:.8rem}
+@media (max-width:640px){.rs-row{grid-template-columns:1fr}.rs-code{grid-row:auto;grid-column:auto;text-align:left;font-size:1.5rem}}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style>
 </head>
