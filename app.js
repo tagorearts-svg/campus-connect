@@ -267,7 +267,7 @@ function dayOrderFor(date) {
 }
 const todayDO = () => dayOrderFor(NOW);
 function nextWorkingDO() { const d = new Date(NOW); for (let i = 0; i < 14; i++) { const x = dayOrderFor(d); if (x) return x; d.setDate(d.getDate() + 1); } return 1; }
-function currentPeriodIdx() { const m = NOW.getHours() * 60 + NOW.getMinutes(); return PERIOD_MIN.findIndex(([a, b]) => m >= a && m < b); }
+function currentPeriodIdx(y) { const m = NOW.getHours() * 60 + NOW.getMinutes(); return (y ? periodMinOf(y) : PERIOD_MIN).findIndex(([a, b]) => m >= a && m < b); }
 const minAtt = () => S.settings?.min_attendance ?? 75;
 const toneAtt = p => (p >= minAtt() + 10 ? "ok" : p >= minAtt() ? "warn" : "bad");
 
@@ -346,11 +346,12 @@ const NAV = {
     ["Office", [["circulars", "Circulars", "mega"], ["exams", "Examinations", "file"], ["events", "Events", "star"], ["fees", "Fees", "wallet"], ["helpdesk", "Help Desk", "buoy"], ["attendance", "Attendance", "check"]]]],
 };
 NAV.office = [["Overview", [["dashboard", "Dashboard", "home"]]]];
-const BOTTOM = { office: ["dashboard"], student: ["dashboard", "attendance", "timetable", "notices"], faculty: ["dashboard", "mark", "approvals", "timetable"], hod: ["dashboard", "students", "mark", "approvals"], admin: ["dashboard", "students", "staff", "circulars"] };
+NAV.security = [["Gate", [["dashboard", "Gate", "shield"], ["visitors", "Visitors", "users"]]]];
+const BOTTOM = { security: ["dashboard", "visitors"], office: ["dashboard"], student: ["dashboard", "attendance", "timetable", "notices"], faculty: ["dashboard", "mark", "approvals", "timetable"], hod: ["dashboard", "students", "mark", "approvals"], admin: ["dashboard", "students", "staff", "circulars"] };
 const navItems = role => NAV[role].flatMap(g => g[1]);
 const navLabel = (role, r) => (navItems(role).find(x => x[0] === r) || [r, "Page"])[1];
-const VIEWS = { student: {}, faculty: {}, hod: {}, admin: {}, office: {} };
-const LOAD = { student: {}, faculty: {}, hod: {}, admin: {}, office: {} };
+const VIEWS = { student: {}, faculty: {}, hod: {}, admin: {}, office: {}, security: {} };
+const LOAD = { student: {}, faculty: {}, hod: {}, admin: {}, office: {}, security: {} };
 const AFTER = [];
 
 /* sidebar: long menus (admin) fold into groups that open and close */
@@ -373,7 +374,7 @@ function render() {
   if (!items.some(i => i[0] === S.route)) S.route = "dashboard";
   const view = VIEWS[role][S.route];
   const initials = S.me.full_name.split(/\s+/).filter(w => /^[A-Za-z]/.test(w) && !/^(Dr|Mr|Mrs|Ms|Prof)\.?$/i.test(w)).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "U";
-  const roleLabel = { student: "Student", faculty: "Faculty", hod: "Head of Department", admin: "Administrator", office: "Office" }[role]; const roleTitle = role === "office" && S.me.permissions?._title ? S.me.permissions._title : roleLabel;
+  const roleLabel = { student: "Student", faculty: "Faculty", hod: "Head of Department", admin: "Administrator", office: "Office", security: "Gate Security" }[role]; const roleTitle = role === "office" && S.me.permissions?._title ? S.me.permissions._title : roleLabel;
   const avatar = S.ui.photoUrl ? `<img src="${esc(S.ui.photoUrl)}" alt="">` : esc(initials);
   root.innerHTML = `<div class="app glass">
     <aside class="side" aria-label="Main navigation">
@@ -534,7 +535,9 @@ function viewLogin() {
       ${fld({ n: "password", l: "Password", type: "password", req: true, attrs: 'minlength="8" autocomplete="new-password"', hint: "At least 8 characters." })}
       ${fld({ n: "password2", l: "Confirm password", type: "password", req: true, attrs: 'autocomplete="new-password"' })}
       <button class="btn btn-primary btn-block" type="submit" style="padding:12px">Create administrator account</button></form>`;
-  return `<div class="login">${brandPanel()}<section class="login-form-wrap"><div class="login-form">
+  const nm = S.settings?.college_name || CFG.collegeName || "Your College";
+  return `<div class="login lg-glass"><i class="lg-sph s1"></i><i class="lg-sph s2"></i><i class="lg-sph s3"></i><i class="lg-sph s4"></i><section class="login-form-wrap"><div class="login-form lg-card">
+    <div class="lg-head"><div class="lg-logo">${CREST()}</div><div style="min-width:0"><div class="lg-app">Tagore Connect</div><div class="lg-col">${esc(nm)}${CFG.collegePlace ? " · " + esc(CFG.collegePlace) : ""}</div></div></div>
     <div><h2 style="font-size:1.6rem">${mode === "signin" ? "Welcome back" : mode === "activate" ? "Activate your account" : "First-time setup"}</h2><p class="muted" style="margin-top:4px">${mode === "signin" ? "Sign in to your campus. Use your password or a one-time code." : mode === "activate" ? "First time here? Set up your password." : "Create the administrator account."}</p></div>
     ${tabsHtml}<div id="login-msg">${S.ui.loginError ? `<div class="alert bad">${icon("alert")}<div><p>${esc(S.ui.loginError)}</p></div></div>` : S.ui.loginInfo ? `<div class="alert ok">${icon("ok")}<div><p>${esc(S.ui.loginInfo)}</p></div></div>` : ""}</div>
     ${body}</div></section></div>`;
@@ -606,6 +609,7 @@ FORM.settings = async (v, btn) => {
    STUDENT
    ===================================================================== */
 const mySection = () => byId(L.sections, S.sp?.section_id);
+const myYear = () => mySection()?.year || 1;
 const myCS = () => L.allocations.filter(a => a.section_id === S.sp?.section_id);
 const needFor = (a, t) => minAtt() >= 100 ? (a >= t ? 0 : 999) : Math.max(0, Math.ceil((minAtt() / 100 * t - a) / (1 - minAtt() / 100)));
 const canMiss = (a, t) => Math.max(0, Math.floor((a - minAtt() / 100 * t) / (minAtt() / 100)));
@@ -638,7 +642,7 @@ const noProfile = () => `<section class="card">${empty("Your student record is n
 /* ---------- Dashboard ---------- */
 LOAD.student.dashboard = () => need(["myAtt", "myTT", "notices", "exams", "assignments", "submissions", "fees"]);
 VIEWS.student.dashboard = () => {
-  const st = attStats(), d = nextWorkingDO(), tdo = todayDO(), cur = tdo ? currentPeriodIdx() : -1, sec = mySection();
+  const st = attStats(), d = nextWorkingDO(), tdo = todayDO(), cur = tdo ? currentPeriodIdx(myYear()) : -1, sec = mySection();
   const myCourse = courseOf(sec);
   const exams = (S.data.exams || []).filter(e => e.exam_date >= TODAY && byId(L.subjects, e.subject_id)?.course_id === myCourse?.id);
   const subs = new Set((S.data.submissions || []).filter(x => x.student_id === S.me.id).map(x => x.assignment_id));
@@ -660,7 +664,7 @@ VIEWS.student.dashboard = () => {
     ${stat("Fee dues", inr(due), due ? "See Fees for details" : "No dues", "wallet", due ? "bad" : "ok")}
   </div>
   <div class="grid g-main">
-    ${card(`${tdo ? "Today's" : "Next working day's"} timetable <span class="faint" style="font-weight:500">· Day Order ${ROMAN[d]}</span>`, sec ? `<div class="list">${PERIODS.map((p, i) => { const e = ttEntry(S.data.myTT, d, i); return `<div class="period ${i === cur && d === tdo ? "now" : ""}"><div class="pno">${p[0]}<small>${p[1]}</small></div><div style="min-width:0">${subjLine(e)}</div>${i === cur && d === tdo ? badge("Now", "info") : ""}</div>`; }).join("")}</div>` : empty("Your class has not been assigned yet."), `<a href="#timetable">Full timetable</a>`)}
+    ${card(`${tdo ? "Today's" : "Next working day's"} timetable <span class="faint" style="font-weight:500">· Day Order ${ROMAN[d]}</span>`, sec ? `<div class="list">${periodsOf(myYear()).map((p, i) => { const e = ttEntry(S.data.myTT, d, i); return `<div class="period ${i === cur && d === tdo ? "now" : ""}"><div class="pno">${p[0]}<small>${p[1]}</small></div><div style="min-width:0">${subjLine(e)}</div>${i === cur && d === tdo ? badge("Now", "info") : ""}</div>`; }).join("")}</div>` : empty("Your class has not been assigned yet."), `<a href="#timetable">Full timetable</a>`)}
     ${card("Latest announcements", (S.data.notices || []).length ? `<div class="list">${S.data.notices.slice(0, 5).map(n => noticeItem(n, read.has(n.id))).join("")}</div>` : empty("No announcements yet."), `<a href="#notices">View all</a>`)}
   </div>
   <div class="grid g2">
@@ -758,19 +762,21 @@ function monthCal(m, rows) {
 }
 
 /* ---------- Timetable ---------- */
-function ttGrid(rows, cellFn) {
-  return `<div class="tbl-wrap"><table class="tt-grid"><thead><tr><th>Day Order</th>${PERIODS.map(p => `<th>Period ${p[0]}<div style="font-weight:500;text-transform:none;letter-spacing:0">${p[1]}–${p[2]}</div></th>`).join("")}</tr></thead><tbody>
-  ${[1, 2, 3, 4, 5, 6].map(n => `<tr class="${n === todayDO() ? "today" : ""}"><td><b>${ROMAN[n]}</b>${n === todayDO() ? `<div>${badge("Today", "info")}</div>` : ""}</td>${PERIODS.map((_, p) => `<td>${cellFn(n, p)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+function ttGrid(rows, cellFn, year) {
+  const same = yearsList().every(y => JSON.stringify(timesFor(y)) === JSON.stringify(timesFor(1)));
+  const P = year ? periodsOf(year) : PERIODS, showT = year || same;
+  return `<div class="tbl-wrap"><table class="tt-grid"><thead><tr><th>Day Order</th>${P.map(p => `<th>Period ${p[0]}${showT ? `<div style="font-weight:500;text-transform:none;letter-spacing:0">${p[1]}–${p[2]}</div>` : ""}</th>`).join("")}</tr></thead><tbody>
+  ${[1, 2, 3, 4, 5, 6].map(n => `<tr class="${n === todayDO() ? "today" : ""}"><td><b>${ROMAN[n]}</b>${n === todayDO() ? `<div>${badge("Today", "info")}</div>` : ""}</td>${P.map((_, p) => `<td>${cellFn(n, p)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 LOAD.student.timetable = () => need(["myTT"]);
 VIEWS.student.timetable = () => {
   if (!S.sp?.section_id) return noProfile();
-  const d = Number(S.ui.ttDay || nextWorkingDO()), tdo = todayDO(), cur = d === tdo ? currentPeriodIdx() : -1, rows = S.data.myTT;
+  const d = Number(S.ui.ttDay || nextWorkingDO()), tdo = todayDO(), cur = d === tdo ? currentPeriodIdx(myYear()) : -1, rows = S.data.myTT;
   return `${pageHead("Timetable", `${esc(sectionLabel(mySection()))} · Today is ${tdo ? `Day Order ${ROMAN[tdo]}` : "a holiday"}`)}
   <section class="card stack">${chips("ttDay", [1, 2, 3, 4, 5, 6].map(n => [String(n), `Day Order ${ROMAN[n]}${n === tdo ? " · Today" : ""}`]), String(d))}
-    ${rows.length ? `<div class="list">${PERIODS.map((p, i) => `<div class="period ${i === cur ? "now" : ""}"><div class="pno">${p[0]}<small>${p[1]}–${p[2]}</small></div><div style="min-width:0">${subjLine(ttEntry(rows, d, i))}</div>${i === cur ? badge("Now", "info") : ""}</div>`).join("")}</div>` : empty("The timetable for your class has not been published yet.")}
+    ${rows.length ? `<div class="list">${periodsOf(myYear()).map((p, i) => `<div class="period ${i === cur ? "now" : ""}"><div class="pno">${p[0]}<small>${p[1]}–${p[2]}</small></div><div style="min-width:0">${subjLine(ttEntry(rows, d, i))}</div>${i === cur ? badge("Now", "info") : ""}</div>`).join("")}</div>` : empty("The timetable for your class has not been published yet.")}
   </section>
-  ${rows.length ? card("Full week (all Day Orders)", ttGrid(rows, (n, p) => { const e = ttEntry(rows, n, p); return e ? `<div class="tt-cell ${e.sub?.subject_type === "Practical" ? "lab" : ""}"><b>${esc(e.sub?.name || "")}</b><span>${esc(e.fac)}</span><span>${esc(e.room)}</span></div>` : `<div class="tt-cell free">–</div>`; })) : ""}`;
+  ${rows.length ? card("Full week (all Day Orders)", ttGrid(rows, (n, p) => { const e = ttEntry(rows, n, p); return e ? `<div class="tt-cell ${e.sub?.subject_type === "Practical" ? "lab" : ""}"><b>${esc(e.sub?.name || "")}</b><span>${esc(e.fac)}</span><span>${esc(e.room)}</span></div>` : `<div class="tt-cell free">–</div>`; }, myYear())) : ""}`;
 };
 
 /* ---------- Notices (all roles) ---------- */
@@ -947,24 +953,24 @@ VIEWS.student.idcard = () => {
   const s = S.sp || {}, sec = mySection(), st = S.settings;
   AFTER.push(() => {
     const box = $("#qr-box"); if (!box) return;
-    const data = `CAMPUS-CONNECT|${st.college_name}|${s.register_no || ""}|${S.me.full_name}|${sectionLabel(sec)}|${st.academic_year}`;
+    const data = `CAMPUS-CONNECT|${st.college_name}|${(s.roll_no || s.register_no || "").toUpperCase()}|${S.me.full_name}|${sectionLabel(sec)}|${st.academic_year}`;
     if (window.QRCode) { box.innerHTML = ""; new QRCode(box, { text: data, width: 130, height: 130, colorDark: "#0B2545", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M }); }
     else box.innerHTML = `<span class="mono" style="font-size:.6rem;word-break:break-all;color:#0B2545">${esc(data)}</span>`;
   });
-  return `${pageHead("Digital student ID", "Show this card at the gate, library and examination hall.")}
+  return `${pageHead("Digital student ID", "Show this card at the gate, library and examination hall. For digital use inside the college only.")}
   <div class="idc-wrap" id="idcard-print">
-    <article class="idc" aria-label="Student ID card front">
+    <article class="idc" aria-label="Student ID card front"><div class="idc-wm"></div>
       <div class="idc-top">${CREST("crest-mark")}<div><b>${esc(st.college_name.toUpperCase())}</b><span>${esc(st.college_place)}</span></div></div>
-      <div class="idc-body"><div class="idc-photo">${S.ui.photoUrl ? `<img src="${esc(S.ui.photoUrl)}" alt="">` : esc(S.me.full_name[0] || "?")}</div><div class="idc-name">${esc(S.me.full_name)}</div><div class="idc-reg">${esc(s.register_no || "")}</div>
-        <dl class="idc-dl"><dt>Programme</dt><dd>${esc(courseOf(sec)?.name || "–")}</dd><dt>Class</dt><dd>${sec ? esc(sectionLabel(sec)) : "–"}</dd><dt>Batch</dt><dd>${esc(s.batch || "–")}</dd><dt>Blood group</dt><dd>${esc(s.blood_group || "–")}</dd></dl></div>
+      <div class="idc-body"><div class="idc-photo">${S.ui.photoUrl ? `<img src="${esc(S.ui.photoUrl)}" alt="">` : esc(S.me.full_name[0] || "?")}</div><div class="idc-name">${esc(S.me.full_name)}</div><div class="idc-reg">${esc((s.roll_no || s.register_no || "").toUpperCase())}</div>
+        <dl class="idc-dl">${s.roll_no && s.register_no ? `<dt>Register no.</dt><dd>${esc(s.register_no)}</dd>` : ""}<dt>Programme</dt><dd>${esc(courseOf(sec)?.name || "–")}</dd><dt>Class</dt><dd>${sec ? esc(sectionLabel(sec)) : "–"}</dd><dt>Batch</dt><dd>${esc(s.batch || "–")}</dd><dt>Blood group</dt><dd>${esc(s.blood_group || "–")}</dd></dl></div>
       <div class="idc-foot"><span>STUDENT</span><span>${esc(st.academic_year.replace("-", "–"))}</span></div>
     </article>
-    <article class="idc" aria-label="Student ID card back">
+    <article class="idc" aria-label="Student ID card back"><div class="idc-wm"></div>
       <div class="idc-top"><div><b>VERIFICATION</b><span>Scan to read the student's details</span></div></div>
       <div class="idc-body"><div class="qr" id="qr-box"></div>
         <dl class="idc-dl"><dt>Address</dt><dd>${esc(s.address || "–")}</dd><dt>Emergency</dt><dd>${esc(s.parent_phone || "–")}</dd></dl>
         <p style="font-size:.66rem;color:#5A6A80">If found, please return to the Principal, ${esc(st.college_name)}${st.college_place ? ", " + esc(st.college_place) : ""}.</p></div>
-      <div class="idc-foot"><span class="mono">${esc(s.roll_no || "")}</span><span>Principal</span></div>
+      <div class="idc-note">Digital ID for college use only · Not valid for external use</div><div class="idc-foot"><span class="mono">${esc((s.roll_no || s.register_no || "").toUpperCase())}</span><span>Principal</span></div>
     </article>
   </div>
   <div class="row" style="justify-content:center"><label class="btn btn-ghost" for="photo-in2">${icon("upload")} Update photo</label><input type="file" id="photo-in2" accept=".jpg,.jpeg,.png" hidden data-change="photo"><button class="btn btn-primary" data-act="print-id">${icon("download")} Print ID card</button></div>`;
@@ -977,7 +983,7 @@ ACT["print-id"] = () => { const el = $("#idcard-print"); printHTML("Student ID",
 const allocOpts = list => list.map(a => [a.id, csLabel(a)]);
 const noAlloc = () => `<section class="card">${empty("No classes are allocated to you yet. The college office assigns subjects under Teaching Allocation.", "book")}</section>`;
 const myDeptSections = () => L.sections.filter(s => deptOfSection(s) === S.me.department_id);
-function scheduleFor(rows, d) { return PERIODS.map((p, i) => { const r = (rows || []).find(x => x.day_order === d && x.period === i + 1); const cs = r && byId(L.allocations, r.class_subject_id); return cs ? { i, p, cs, room: r.room || byId(L.sections, cs.section_id)?.room || "" } : null; }).filter(Boolean); }
+function scheduleFor(rows, d) { return PERIODS.map((p0, i) => { const r = (rows || []).find(x => x.day_order === d && x.period === i + 1); const cs = r && byId(L.allocations, r.class_subject_id); const yr = cs ? byId(L.sections, cs.section_id)?.year || 1 : 1; const p = periodsOf(yr)[i]; return cs && p ? { i, p, now: currentPeriodIdx(yr) === i, cs, room: r.room || byId(L.sections, cs.section_id)?.room || "" } : null; }).filter(Boolean); }
 function leavesInScope() {
   const role = S.me.role, adv = new Set(myAdvised().map(s => s.id)), dsec = new Set(myDeptSections().map(s => s.id));
   return (S.data.leaves || []).filter(l => { const sec = one(one(l.student)?.student_profiles)?.section_id; return role === "admin" || adv.has(sec) || (role === "hod" && dsec.has(sec)); });
@@ -996,7 +1002,7 @@ VIEWS.faculty.dashboard = () => {
     <div class="quick"><a href="#mark">${icon("check")}Mark attendance</a><a href="#approvals">${icon("ok")}Leave approvals</a><a href="#materials">${icon("upload")}Upload material</a><a href="#marks">${icon("pencil")}Internal marks</a></div></section>
   <div class="grid g4">${stat("Classes allocated", mine.length, `${new Set(mine.map(m => m.section_id)).size} class sections`, "book", "")}${stat(tdo ? "Hours today" : "Hours next working day", sched.length, `Day Order ${ROMAN[d]}`, "clock", "")}${stat("Pending leave requests", pend.length, myAdvised().length || S.me.role === "hod" ? "Awaiting your review" : "You are not a class advisor", "file", pend.length ? "warn" : "ok")}${stat("Average attendance", T ? pct(A, T) + "%" : "–", T ? `Across your subjects` : "No classes marked yet", "chart", T ? toneAtt(pct(A, T)) : "")}</div>
   <div class="grid g-main">
-    ${card(`${tdo ? "Today's" : "Next working day's"} classes · Day Order ${ROMAN[d]}`, sched.length ? `<div class="list">${sched.map(x => `<div class="period ${x.i === cur ? "now" : ""}"><div class="pno">${x.p[0]}<small>${x.p[1]}</small></div><div style="min-width:0;flex:1"><b>${esc(subjectOf(x.cs)?.name || "")}</b><div class="muted" style="font-size:.78rem">${esc(sectionLabel(x.cs.section_id))}${x.room ? " · " + esc(x.room) : ""}</div></div>${d === tdo ? `<a class="btn btn-ghost btn-sm" href="#mark" data-act="mark-go" data-cs="${x.cs.id}" data-p="${x.i + 1}">Mark</a>` : ""}</div>`).join("")}</div>` : empty(mine.length ? "No classes in the timetable for this day." : "No classes allocated yet."), `<a href="#timetable">Full timetable</a>`)}
+    ${card(`${tdo ? "Today's" : "Next working day's"} classes · Day Order ${ROMAN[d]}`, sched.length ? `<div class="list">${sched.map(x => `<div class="period ${d === tdo && x.now ? "now" : ""}"><div class="pno">${x.p[0]}<small>${x.p[1]}</small></div><div style="min-width:0;flex:1"><b>${esc(subjectOf(x.cs)?.name || "")}</b><div class="muted" style="font-size:.78rem">${esc(sectionLabel(x.cs.section_id))}${x.room ? " · " + esc(x.room) : ""}</div></div>${d === tdo ? `<a class="btn btn-ghost btn-sm" href="#mark" data-act="mark-go" data-cs="${x.cs.id}" data-p="${x.i + 1}">Mark</a>` : ""}</div>`).join("")}</div>` : empty(mine.length ? "No classes in the timetable for this day." : "No classes allocated yet."), `<a href="#timetable">Full timetable</a>`)}
     ${card("Pending leave requests", pend.length ? `<div class="list">${pend.slice(0, 5).map(l => `<div class="row between"><div style="min-width:0"><b>${esc(one(l.student)?.full_name || "")}</b><div class="muted" style="font-size:.78rem">${esc(l.leave_type)} · ${fmtShort(l.from_date)}${l.to_date !== l.from_date ? " – " + fmtShort(l.to_date) : ""}</div></div>${sbadge("Pending")}</div>`).join("")}</div>` : empty("Nothing waiting for review.", "ok"), `<a href="#approvals">Review</a>`)}
   </div>`;
 };
@@ -1032,7 +1038,7 @@ LOAD.faculty.mark = async () => {
   await need(["facTT"]);
   const mine = myAllocations(); if (!mine.length) return;
   if (!S.ui.mDate) S.ui.mDate = TODAY;
-  if (!mine.some(a => a.id === S.ui.mCs)) { const now = scheduleFor(S.data.facTT, todayDO()).find(x => x.i === currentPeriodIdx()) || scheduleFor(S.data.facTT, todayDO())[0]; S.ui.mCs = now?.cs.id || mine[0].id; }
+  if (!mine.some(a => a.id === S.ui.mCs)) { const now = scheduleFor(S.data.facTT, todayDO()).find(x => x.now) || scheduleFor(S.data.facTT, todayDO())[0]; S.ui.mCs = now?.cs.id || mine[0].id; }
   const key = `${S.ui.mCs}|${S.ui.mDate}`;
   if (S.ui.mPeriodKey !== key) { const d = dayOrderFor(parseISO(S.ui.mDate)); const hit = (S.data.facTT || []).find(x => x.class_subject_id === S.ui.mCs && x.day_order === d); S.ui.mPeriod = String(hit?.period || 1); S.ui.mPeriodKey = key; }
   const cs = byId(L.allocations, S.ui.mCs);
@@ -1049,7 +1055,7 @@ VIEWS.faculty.mark = () => {
   <section class="card"><div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
     <div class="field"><label for="m-cs">Class and subject</label><select class="input" id="m-cs" data-ui="mCs" data-reload="1">${allocOpts(mine).map(([v, l]) => `<option value="${v}" ${v === S.ui.mCs ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
     <div class="field"><label for="m-date">Date</label><input class="input" type="date" id="m-date" data-ui="mDate" data-reload="1" value="${S.ui.mDate}" max="${TODAY}"><span class="hint">${dOrd ? `Day Order ${ROMAN[dOrd]}` : "No day order"}</span></div>
-    <div class="field"><label for="m-p">Period</label><select class="input" id="m-p" data-ui="mPeriod" data-reload="1">${PERIODS.map((p, i) => `<option value="${i + 1}" ${String(i + 1) === String(S.ui.mPeriod) ? "selected" : ""}>Period ${p[0]} (${p[1]}–${p[2]})</option>`).join("")}</select></div>
+    <div class="field"><label for="m-p">Period</label><select class="input" id="m-p" data-ui="mPeriod" data-reload="1">${periodsOf(byId(L.sections, byId(L.allocations, S.ui.mCs)?.section_id)?.year || 1).map((p, i) => `<option value="${i + 1}" ${String(i + 1) === String(S.ui.mPeriod) ? "selected" : ""}>Period ${p[0]} (${p[1]}–${p[2]})</option>`).join("")}</select></div>
   </div></section>
   ${warn ? `<div class="alert warn">${icon("alert")}<div><p>${warn}</p></div></div>` : ""}
   ${S.data.mExisting ? `<div class="alert info">${icon("info")}<div><p>Attendance for this hour was already marked. Saving will update it.</p></div></div>` : ""}
@@ -1395,7 +1401,7 @@ ACT["ev-list"] = async t => {
 ACT["ev-csv"] = t => downloadText(`registrations-${safeName(t.dataset.name)}.csv`, toCSV([["Register No", "Name", "Class", "Details"], ...S.data.evList]));
 
 /* ---------- Staff ---------- */
-const ROLE_LABEL = { faculty: "Faculty", hod: "HOD", admin: "Administrator", student: "Student", office: "Office" };
+const ROLE_LABEL = { faculty: "Faculty", hod: "HOD", admin: "Administrator", student: "Student", office: "Office", security: "Gate Security" };
 VIEWS.admin.staff = () => {
   const qq = (S.ui.crudQ || "").toLowerCase(), list = L.staff.filter(p => !qq || (p.full_name + p.email + (byId(L.fprofiles, p.id)?.employee_id || "")).toLowerCase().includes(qq));
   return `${pageHead("Staff", "HODs, faculty and administrators. Set each person's sign-in email and password here.", `<a class="btn btn-ghost" href="#bulk" data-act="ui-go" data-k="bulkTab" data-v="staff">${icon("upload", "sm")} Excel upload</a><a class="btn btn-ghost" href="#passwords">${icon("shield", "sm")} Passwords</a><button class="btn btn-primary" data-act="staff-edit">${icon("plus", "sm")} Add staff member</button>`)}
@@ -1412,7 +1418,7 @@ ACT["staff-edit"] = t => {
     ${fld({ n: "full_name", l: "Full name", req: true, val: p.full_name || "", ph: "e.g. Dr. R. Lakshmi", attrs: 'minlength="2"' })}
     ${fld({ n: "email", l: "Email (used to sign in)", type: "email", req: false, val: p.email || "", hint: p.auth_user_id ? "Changing it also changes the email they sign in with." : "Needed to sign in. You can add it later." })}
     ${pwField(p)}
-    ${fld({ n: "role", l: "Role", req: true, val: p.role || "faculty", opts: [["faculty", "Faculty"], ["hod", "Head of Department (HOD)"], ["admin", "Administrator"], ["office", "Office staff (Accounts, Librarian, Lab, Stores, Placement…)"]], attrs: 'data-rolesel="1"' })}
+    ${fld({ n: "role", l: "Role", req: true, val: p.role || "faculty", opts: [["faculty", "Faculty"], ["hod", "Head of Department (HOD)"], ["admin", "Administrator"], ["office", "Office staff (Accounts, Librarian, Lab, Stores, Placement…)"], ["security", "Gate security (visitors and gate passes only)"]], attrs: 'data-rolesel="1"' })}
     <div class="field full" id="perm-box" ${["office", "faculty", "hod"].includes(p.role || "faculty") ? "" : "hidden"}><div class="note-box"><b>What can this person open?</b><span class="hint">Pick the extra pages this person can open, on top of what their role already has. An Office user sees only the pages you allow. "View only" hides every add, edit and delete button.</span><div class="stack" style="margin-top:10px"><div class="perm-row" id="title-row" ${p.role === "office" ? "" : "hidden"}><div><b>Job title</b><small>Picking a title fills in the usual pages. You can still change them.</small></div><select class="input" name="office_title" data-titlesel="1" aria-label="Job title">${[["", "Choose…"], ...OFFICE_PRESETS.map(x => [x[0], x[0]])].map(([k, l]) => `<option value="${esc(k)}" ${(p.permissions?._title || "") === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>${OFFICE_MODULES.map(m => { const cur = p.permissions?.[m.key] || ""; return `<div class="perm-row"><div><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" name="perm_${m.key}" data-permchk="${m.key}" ${cur ? "checked" : ""}><b>${m.label}</b></label><small>${m.desc}</small></div>${m.viewOnly ? `<span class="faint" style="font-size:.78rem">View only</span>` : `<label style="display:flex;gap:6px;align-items:center;font-size:.82rem;white-space:nowrap"><input type="checkbox" name="permfull_${m.key}" ${cur === "manage" ? "checked" : ""} ${cur ? "" : "disabled"}>Can add / change</label>`}</div>`; }).join("")}</div></div></div>
     ${fld({ n: "department_id", l: "Department", val: p.department_id || (L.departments.length ? "" : "__new"), opts: [...deptOpts(), ["__new", "+ Add a new department…"]], hint: "Required for HOD and faculty.", attrs: 'data-newdept="1"' })}
     <div class="field full" id="newdept" ${p.department_id || L.departments.length ? "hidden" : ""}><div class="note-box"><b>New department</b><span class="hint">It is created when you click Save.</span><div class="form-grid" style="margin-top:8px">
@@ -1426,7 +1432,7 @@ ACT["staff-edit"] = t => {
 };
 document.addEventListener("change", e => { if (e.target.dataset?.rolesel) { const bx = document.getElementById("perm-box"); if (bx) bx.hidden = !["office", "faculty", "hod"].includes(e.target.value); const tr = document.getElementById("title-row"); if (tr) tr.hidden = e.target.value !== "office"; } if (e.target.dataset?.newdept) { const box = document.getElementById("newdept"); if (box) box.hidden = e.target.value !== "__new"; } });
 FORM.staff = async (v, btn) => {
-  const teach = v.role !== "admin" && v.role !== "office";
+  const teach = v.role !== "admin" && v.role !== "office" && v.role !== "security";
   const perms = ["office", "faculty", "hod"].includes(v.role) ? Object.fromEntries(OFFICE_MODULES.filter(m => v["perm_" + m.key]).map(m => [m.key, !m.viewOnly && v["permfull_" + m.key] ? "manage" : "view"])) : {};
   const needPages = v.role === "office" && !/Placement|Class in-charge/.test(v.office_title || "");
   if (v.role === "office" && v.office_title) perms._title = v.office_title;
@@ -1557,7 +1563,7 @@ VIEWS.admin.timetables = () => {
   return `${pageHead("Timetables", "Day Order I–VI × Periods I–VI. Click a cell to set the subject.")}
   <section class="card stack"><div class="field" style="max-width:360px"><label for="t-sec">Class</label><select class="input" id="t-sec" data-ui="tSec">${L.sections.map(s => `<option value="${s.id}" ${s.id === sec ? "selected" : ""}>${esc(sectionLabel(s))}</option>`).join("")}</select></div>
   ${!allocs.length ? `<div class="alert warn">${icon("alert")}<div><p>No subjects are allocated to this class yet. Add them under Teaching Allocation.</p></div></div>` : ""}
-  ${ttGrid(rows, (n, p) => { const r = rows.find(x => x.day_order === n && x.period === p + 1), cs = r && byId(L.allocations, r.class_subject_id); return `<button class="tt-cell ${cs ? "" : "free"}" style="width:100%;text-align:left;cursor:pointer" data-act="tt-cell" data-sec="${sec}" data-d="${n}" data-p="${p + 1}" ${allocs.length ? "" : "disabled"}>${cs ? `<b>${esc(subjectOf(cs)?.name || "")}</b><span>${esc(staffName(cs.faculty_id))}</span>${r.room ? `<span>${esc(r.room)}</span>` : ""}` : "+ Add"}</button>`; })}</section>`;
+  ${ttGrid(rows, (n, p) => { const r = rows.find(x => x.day_order === n && x.period === p + 1), cs = r && byId(L.allocations, r.class_subject_id); return `<button class="tt-cell ${cs ? "" : "free"}" style="width:100%;text-align:left;cursor:pointer" data-act="tt-cell" data-sec="${sec}" data-d="${n}" data-p="${p + 1}" ${allocs.length ? "" : "disabled"}>${cs ? `<b>${esc(subjectOf(cs)?.name || "")}</b><span>${esc(staffName(cs.faculty_id))}</span>${r.room ? `<span>${esc(r.room)}</span>` : ""}` : "+ Add"}</button>`; }, byId(L.sections, sec)?.year)}</section>`;
 };
 ACT["tt-cell"] = t => {
   const { sec, d, p } = t.dataset, r = (S.data.allTT || []).find(x => x.section_id === sec && x.day_order === Number(d) && x.period === Number(p)) || {};
@@ -1993,6 +1999,7 @@ document.addEventListener("change", async e => {
       if (r.password && String(r.password).length < 8) return err("Password must be at least 8 characters.");
       if (kind === "students") {
         if (ex && ex.role !== "student") return err(`This email belongs to a staff member (${ROLE_LABEL[ex.role]}).`);
+        if (!r.register_no && !ex && r.roll_no) { r.register_no = String(r.roll_no).replace(/\s/g, "").toUpperCase(); r._regFromRoll = true; }
         if (r.register_no) { r.register_no = r.register_no.replace(/\s/g, "").toUpperCase(); if (!/^[A-Z0-9]{4,20}$/.test(r.register_no)) return err("Register number must be 4–20 letters or digits."); const own = regOwner[r.register_no]; if (own && own !== ex?.id) return err("Register number already belongs to another student."); if (seenID.has(r.register_no)) return err("Register number appears twice in the file."); seenID.add(r.register_no); }
         if (!ex) { if (!r.register_no) return err("Register number is required for a new student."); if (!r.full_name || r.full_name.length < 2) return err("Name is required."); }
         const sec = findSection(r, S.ui.bulkSec);
@@ -3006,25 +3013,37 @@ for (const role of ["hod", "admin"]) {
 const to12 = t => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")}`; };
 const toMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const DEFAULT_TIMES = [["09:00", "09:50"], ["09:50", "10:40"], ["10:55", "11:45"], ["11:45", "12:35"], ["13:30", "14:20"], ["14:20", "15:10"]];
-const periodTimes = () => Array.isArray(S.settings?.period_times) && S.settings.period_times.length === 6 ? S.settings.period_times : DEFAULT_TIMES;
-function applyPeriods() { periodTimes().forEach(([a, b], i) => { PERIODS[i] = [ROMAN[i + 1], to12(a), to12(b)]; PERIOD_MIN[i] = [toMin(a), toMin(b)]; }); }
+const yearsList = () => { const mx = Math.max(3, ...(L.sections || []).map(x => x.year || 0)); return Array.from({ length: mx }, (_, i) => i + 1); };
+const okTimes = a => Array.isArray(a) && (a.length === 5 || a.length === 6) && a.every(p => Array.isArray(p) && p[0] && p[1]);
+function timesFor(y) { const pt = S.settings?.period_times; if (Array.isArray(pt) && pt.length === 6 && okTimes(pt)) return pt.slice(0, 5); if (pt && typeof pt === "object" && !Array.isArray(pt)) { const a = pt[String(y)] || pt["1"]; if (okTimes(a)) return a; } return DEFAULT_TIMES.slice(0, 5); }
+const periodTimes = (y = 1) => timesFor(y);
+const periodsOf = y => timesFor(y).map(([a, b], i) => [ROMAN[i + 1], to12(a), to12(b)]);
+const periodMinOf = y => timesFor(y).map(([a, b]) => [toMin(a), toMin(b)]);
+function applyPeriods() { const n = periodTimes(1).length; PERIODS.length = n; PERIOD_MIN.length = n; periodTimes(1).forEach(([a, b], i) => { PERIODS[i] = [ROMAN[i + 1], to12(a), to12(b)]; PERIOD_MIN[i] = [toMin(a), toMin(b)]; }); }
 { const _ll = loadLookups; loadLookups = async () => { await _ll(); applyPeriods(); }; }
-const periodCard = () => `<section class="card pt-card"><div class="row between"><div><h2 style="margin:0">${icon("clock")} Period timings</h2><span class="muted" style="font-size:.82rem">Shown on every timetable and used to highlight the current period.</span></div>${S.me.role === "admin" ? `<button class="btn btn-primary btn-sm" data-act="pt-edit">${icon("pencil", "sm")} Edit timings</button>` : ""}</div>
-  <div class="pt-row">${PERIODS.map(([r, a, b], i) => `<div class="pt-chip" style="--i:${i}"><b>Period ${r}</b><span>${a} – ${b}</span></div>`).join("")}</div></section>`;
+const periodCard = () => `<section class="card pt-card"><div class="row between"><div><h2 style="margin:0">${icon("clock")} Period timings</h2><span class="muted" style="font-size:.82rem">Each year can have its own timings. Shown on every timetable and used to highlight the current period.</span></div>${S.me.role === "admin" ? `<button class="btn btn-primary btn-sm" data-act="pt-edit">${icon("pencil", "sm")} Edit timings</button>` : ""}</div>
+  ${yearsList().map(y => `<div class="pt-year"><b class="pt-yl">${ROMAN[y]} year</b><div class="pt-row">${periodsOf(y).map(([r, a, b], i) => `<div class="pt-chip" style="--i:${i}"><b>Period ${r}</b><span>${a} – ${b}</span></div>`).join("")}</div></div>`).join("")}</section>`;
 ACT["pt-edit"] = () => {
-  const t = periodTimes();
-  openModal({ title: "Edit period timings", wide: true, body: `<form id="pt-form" data-form="periods" novalidate class="stack"><div class="pt-grid"><span></span><b>Starts</b><b>Ends</b>
-    ${t.map(([a, b], i) => `<b>Period ${ROMAN[i + 1]}</b><input class="input" type="time" name="s${i}" value="${a}" required><input class="input" type="time" name="e${i}" value="${b}" required>`).join("")}</div>
-    <span class="hint">Leave a gap between periods for the break and lunch. Times are in 24-hour format here and shown as 9:00, 1:30 etc. in the app.</span></form>`,
+  S.ui.ptYear = 1;
+  openModal({ title: "Edit period timings", wide: true, body: `<form id="pt-form" data-form="periods" novalidate class="stack">
+    <div class="lg-seg pt-tabs" style="grid-template-columns:repeat(${yearsList().length},1fr);--n:${yearsList().length}" data-y="1">${yearsList().map(y => `<button type="button" aria-pressed="${y === 1}" data-act="pt-year" data-v="${y}">${ROMAN[y]} year</button>`).join("")}</div>
+    ${yearsList().map(y => `<div class="pt-grid" data-ptg="${y}" ${y === 1 ? "" : "hidden"}><span></span><b>Starts</b><b>Ends</b>${Array.from({ length: 6 }, (_, i) => { const [a, b] = timesFor(y)[i] || ["13:30", "14:20"], off = i >= timesFor(y).length; return `<div class="pt-r" data-pr="${i}" ${off ? "hidden" : ""}><b>Period ${ROMAN[i + 1]}</b><input class="input" type="time" name="y${y}s${i}" value="${a}" ${off ? "" : "required"}><input class="input" type="time" name="y${y}e${i}" value="${b}" ${off ? "" : "required"}></div>`; }).join("")}<div class="pt-n" style="grid-column:1/-1"><span class="muted">Periods per day:</span> ${[5, 6].map(n => `<button type="button" class="chip ${timesFor(y).length === n ? "on" : ""}" data-act="pt-n" data-y="${y}" data-v="${n}">${n} periods</button>`).join("")}<input type="hidden" name="y${y}n" value="${timesFor(y).length}"></div></div>`).join("")}
+    <button type="button" class="btn btn-ghost btn-sm" data-act="pt-copy">Copy this year's timings to all years</button>
+    <span class="hint">Set a different timetable for each year. Leave a gap between periods for the break and lunch. Times are in 24-hour format here and shown as 9:00, 1:30 etc. in the app.</span></form>`,
     foot: `<button class="btn btn-ghost" data-act="pt-reset" style="margin-right:auto">Use default timings</button><button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="pt-form" data-busy="Saving…">Save timings</button>` });
 };
-ACT["pt-reset"] = () => DEFAULT_TIMES.forEach(([a, b], i) => { const f = document.getElementById("pt-form"); f[`s${i}`].value = a; f[`e${i}`].value = b; });
+ACT["pt-year"] = t => { const y = t.dataset.v; S.ui.ptYear = Number(y); document.querySelectorAll("[data-ptg]").forEach(g => { g.hidden = g.dataset.ptg !== y; }); document.querySelectorAll(".pt-tabs [data-act=pt-year]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === y))); const tb = document.querySelector(".pt-tabs"); if (tb) tb.dataset.y = y; };
+ACT["pt-n"] = t => { const y = t.dataset.y, n = Number(t.dataset.v), f = document.getElementById("pt-form"); f[`y${y}n`].value = n; const g = document.querySelector(`[data-ptg="${y}"]`); g.querySelectorAll(".pt-r").forEach(r => { const off = Number(r.dataset.pr) >= n; r.hidden = off; r.querySelectorAll("input").forEach(i => { i.required = !off; }); }); g.querySelectorAll("[data-act=pt-n]").forEach(b => b.classList.toggle("on", b === t)); };
+ACT["pt-copy"] = () => { const f = document.getElementById("pt-form"), y = S.ui.ptYear || 1; yearsList().forEach(o => { if (o !== y) for (let i = 0; i < 6; i++) { f[`y${o}s${i}`].value = f[`y${y}s${i}`].value; f[`y${o}e${i}`].value = f[`y${y}e${i}`].value; } if (o !== y) { const b = document.querySelector(`[data-act=pt-n][data-y="${o}"][data-v="${f[`y${y}n`].value}"]`); b && ACT["pt-n"](b); } }); toast("Copied to all years. Press Save to keep.", "info"); };
+ACT["pt-reset"] = () => { const f = document.getElementById("pt-form"); yearsList().forEach(y => { DEFAULT_TIMES.forEach(([a, b], i) => { f[`y${y}s${i}`].value = a; f[`y${y}e${i}`].value = b; }); ACT["pt-n"](document.querySelector(`[data-act=pt-n][data-y="${y}"][data-v="5"]`)); }); };
 FORM.periods = async (v, btn) => {
-  const t = [0, 1, 2, 3, 4, 5].map(i => [v["s" + i], v["e" + i]]);
-  t.forEach(([a, b], i) => { if (!a || !b) throw new Error(`Enter both times for Period ${ROMAN[i + 1]}.`); if (toMin(b) <= toMin(a)) throw new Error(`Period ${ROMAN[i + 1]} must end after it starts.`); if (i && toMin(a) < toMin(t[i - 1][1])) throw new Error(`Period ${ROMAN[i + 1]} starts before Period ${ROMAN[i]} ends.`); });
+  const obj = {};
+  yearsList().forEach(y => { const nn = Number(v[`y${y}n`]) === 5 ? 5 : 6; const t = Array.from({ length: nn }, (_, i) => [v[`y${y}s${i}`], v[`y${y}e${i}`]]); const W = `${ROMAN[y]} year`;
+    t.forEach(([a, b], i) => { if (!a || !b) throw new Error(`${W}: enter both times for Period ${ROMAN[i + 1]}.`); if (toMin(b) <= toMin(a)) throw new Error(`${W}: Period ${ROMAN[i + 1]} must end after it starts.`); if (i && toMin(a) < toMin(t[i - 1][1])) throw new Error(`${W}: Period ${ROMAN[i + 1]} starts before Period ${ROMAN[i]} ends.`); });
+    obj[String(y)] = t; });
   const done = await busyBtn(btn);
-  try { S.settings = await q(sb.from("settings").update({ period_times: t }).eq("id", S.settings.id).select().single()); } finally { done(); }
-  applyPeriods(); closeModal(); toast("Period timings saved"); rerender();
+  try { S.settings = await q(sb.from("settings").update({ period_times: obj }).eq("id", S.settings.id).select().single()); } finally { done(); }
+  applyPeriods(); closeModal(); toast("Period timings saved for every year"); rerender();
 };
 
 /* ---------- HOD: subjects and teaching allocation for their department ---------- */
@@ -3057,7 +3076,7 @@ function ttEditor() {
   ${mineOnly ? `<div class="alert info">${icon("info")}<div><p>You can fill free periods and change your own periods in this class. The class advisor or HOD manages the rest.</p></div></div>` : ""}
   ${!allocs.length ? `<div class="alert warn">${icon("alert")}<div><p>No subjects are allocated to this class yet. Add them under Teaching Allocation.</p></div></div>` : ""}
   ${ttGrid(rows, (n, p) => { const r = rows.find(x => x.day_order === n && x.period === p + 1), cs = r && byId(L.allocations, r.class_subject_id), can = allocs.length && ttCanCell(sec, r);
-    return `<button class="tt-cell ${cs ? "" : "free"} ${can ? "" : "locked"}" style="width:100%;text-align:left;cursor:${can ? "pointer" : "default"}" data-act="tt-cell" data-sec="${sec}" data-d="${n}" data-p="${p + 1}" ${can ? "" : "disabled"}>${cs ? `<b>${esc(subjectOf(cs)?.name || "")}</b><span>${esc(staffName(cs.faculty_id))}</span>${r.room ? `<span>${esc(r.room)}</span>` : ""}` : can ? "+ Add" : "Free"}</button>`; })}</section>`;
+    return `<button class="tt-cell ${cs ? "" : "free"} ${can ? "" : "locked"}" style="width:100%;text-align:left;cursor:${can ? "pointer" : "default"}" data-act="tt-cell" data-sec="${sec}" data-d="${n}" data-p="${p + 1}" ${can ? "" : "disabled"}>${cs ? `<b>${esc(subjectOf(cs)?.name || "")}</b><span>${esc(staffName(cs.faculty_id))}</span>${r.room ? `<span>${esc(r.room)}</span>` : ""}` : can ? "+ Add" : "Free"}</button>`; }, byId(L.sections, sec?.id || sec)?.year)}</section>`;
 }
 VIEWS.admin.timetables = ttEditor;
 LOAD.hod.timetables = () => need(["allTT"]); VIEWS.hod.timetables = ttEditor;
@@ -4299,7 +4318,7 @@ VIEWS.admin.attedit = () => {
     <div class="field"><label for="ae-sec">Class</label><select class="input" id="ae-sec" data-ui="aeSecSel" data-reload="1">${L.sections.filter(x => L.allocations.some(a => a.section_id === x.id)).map(x => `<option value="${x.id}" ${x.id === ui.sec ? "selected" : ""}>${esc(sectionLabel(x))}</option>`).join("")}</select></div>
     <div class="field"><label for="ae-cs">Subject</label><select class="input" id="ae-cs" data-ui="aeCsSel" data-reload="1">${al.map(a => `<option value="${a.id}" ${a.id === ui.cs ? "selected" : ""}>${esc(subjectOf(a)?.name || "?")}</option>`).join("")}</select></div>
     <div class="field"><label for="ae-d">Date</label><input class="input" type="date" id="ae-d" data-ui="aeDateSel" data-reload="1" value="${ui.date}" max="${TODAY}"><span class="hint">${dOrd ? `Day Order ${ROMAN[dOrd]}` : "No day order"}</span></div>
-    <div class="field"><label for="ae-p">Period</label><select class="input" id="ae-p" data-ui="aePeriodSel" data-reload="1">${PERIODS.map((p, i) => `<option value="${i + 1}" ${String(i + 1) === String(ui.period) ? "selected" : ""}>Period ${p[0]} (${p[1]}–${p[2]})</option>`).join("")}</select></div>
+    <div class="field"><label for="ae-p">Period</label><select class="input" id="ae-p" data-ui="aePeriodSel" data-reload="1">${periodsOf(byId(L.sections, byId(L.allocations, ui.cs)?.section_id)?.year || 1).map((p, i) => `<option value="${i + 1}" ${String(i + 1) === String(ui.period) ? "selected" : ""}>Period ${p[0]} (${p[1]}–${p[2]})</option>`).join("")}</select></div>
   </div></section>
   ${hol ? `<div class="alert warn">${icon("alert")}<div><p>${esc(hol)} is a holiday. As administrator you can still record attendance for it.</p></div></div>` : ""}
   ${S.data.aeExisting ? `<div class="alert info">${icon("info")}<div><p>Attendance for this hour is already recorded. Saving will change it.</p></div></div>` : `<div class="alert info">${icon("info")}<div><p>Nothing is recorded for this hour yet. Saving will add it.</p></div></div>`}
@@ -4378,7 +4397,7 @@ function capMount() {
 }
 
 /* ----- sign-in body (method switch, password, email code) ----- */
-const eyeBtn = `<button type="button" class="pw-eye" data-act="pw-eye" aria-label="Show or hide password">Show</button>`;
+const eyeBtn = `<button type="button" class="pw-eye" data-act="pw-eye" aria-label="Show or hide password"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="sl" d="M4 4l16 16"/></svg></button>`;
 const honey = `<input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">`;
 function signinBody() {
   const m = S.ui.signMethod || "pw", step = S.ui.otpStep || 1;
@@ -4388,7 +4407,7 @@ function signinBody() {
   let form;
   if (m === "pw") form = `<form class="stack" data-form="signin" id="signin-form" novalidate>${honey}
       ${fld({ n: "email", l: "College email", type: "email", req: true, val: S.ui.lastEmail || "", attrs: 'autocomplete="username" inputmode="email" autocapitalize="none"' })}
-      <div class="field" data-f="password"><label for="f-password">Password <span class="req">*</span></label><div class="pw-wrap"><input class="input" id="f-password" name="password" type="password" required autocomplete="current-password">${eyeBtn}</div><span class="msg"></span></div>
+      <div class="field" data-f="password"><label for="f-password">Password <span class="req">*</span></label><div class="pw-wrap"><input class="input" id="f-password" name="password" type="password" required autocomplete="current-password">${eyeBtn}</div><div class="lg-str" data-l="0" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span class="msg"></span></div>
       <div class="row between"><span class="muted" style="font-size:.78rem">Default? Ask the college office.</span><button type="button" class="link" data-act="forgot">Forgot password?</button></div>
       ${capHtml()}
       <button class="btn btn-primary btn-block" type="submit">Sign in ${icon("right", "sm")}</button></form>`;
@@ -4409,7 +4428,7 @@ function signinBody() {
 }
 ACT["sign-method"] = t => { S.ui.signMethod = t.dataset.v; S.ui.otpStep = 1; S.ui.loginError = ""; S.ui.loginInfo = ""; render(); };
 ACT["otp-back"] = () => { S.ui.otpStep = 1; S.ui.loginInfo = ""; render(); };
-ACT["pw-eye"] = t => { const i = t.parentElement.querySelector("input"); const show = i.type === "password"; i.type = show ? "text" : "password"; t.textContent = show ? "Hide" : "Show"; };
+ACT["pw-eye"] = t => { const i = t.parentElement.querySelector("input"); const show = i.type === "password"; i.type = show ? "text" : "password"; t.classList.toggle("open", show); };
 ACT["otp-resend"] = async t => {
   if (lockCheck()) return; if (!S.ui.otpEmail) return; const done = await busyBtn(t);
   await sendOtp(S.ui.otpEmail, true); done();
@@ -4419,11 +4438,11 @@ const markFresh = () => { SESS.fresh = true; setTimeout(() => { SESS.fresh = fal
 FORM.signin = async (v, btn) => {
   if (v.website) return; if (lockCheck()) return;
   const g = capGate(); if (!g) return; markFresh();
-  const done = await busyBtn(btn); S.ui.loginError = ""; S.ui.lastEmail = v.email;
+  const done = await busyBtn(btn); btn.classList.add("lg-load"); S.ui.loginError = ""; S.ui.lastEmail = v.email;
   const { error } = await sb.auth.signInWithPassword({ email: v.email, password: v.password, ...(g.token ? { options: { captchaToken: g.token } } : {}) });
-  done(); capReset();
-  if (error) { lockFail(); const l = lockLeft(); loginMsg(l ? `Too many attempts. Please wait ${l} seconds.` : errMsg(error)); }
-  else S.lock.n = 0;
+  capReset(); btn.classList.remove("lg-load");
+  if (error) { done(); lockFail(); const l = lockLeft(); loginMsg(l ? `Too many attempts. Please wait ${l} seconds.` : errMsg(error)); }
+  else { S.lock.n = 0; btn.classList.add("lg-ok"); lgHi(v.email); }
 };
 async function sendOtp(email, again) {
   const g = capGate(); if (!g) return false;
@@ -4437,13 +4456,13 @@ async function sendOtp(email, again) {
 FORM["otp-send"] = async (v, btn) => { if (v.website) return; if (lockCheck()) return; const done = await busyBtn(btn); await sendOtp(v.email); done(); };
 FORM["otp-verify"] = async (v, btn) => {
   if (v.website) return; if (lockCheck()) return;
-  const done = await busyBtn(btn); markFresh();
+  const done = await busyBtn(btn); markFresh(); btn.classList.add("lg-load");
   const { error } = await sb.auth.verifyOtp({ email: S.ui.otpEmail, token: v.code, type: "email" });
-  done();
-  if (error) {
+  btn.classList.remove("lg-load");
+  if (error) { done();
     lockFail(); loginMsg(lockLeft() ? `Too many attempts. Please wait ${lockLeft()} seconds.` : "That code is wrong or has expired. Check the latest email or request a new code.");
     const bx = $("#otp-boxes"); if (bx) { bx.classList.remove("shake"); void bx.offsetWidth; bx.classList.add("shake"); $$(".otp-box", bx).forEach(i => { i.value = ""; i.classList.remove("on"); }); $("#otp-form [name=code]").value = ""; $$(".otp-box", bx)[0].focus(); }
-  } else S.lock.n = 0;
+  } else { S.lock.n = 0; btn.classList.add("lg-ok"); lgHi(S.ui.otpEmail); }
 };
 
 /* code boxes: type, paste, backspace, auto-submit */
@@ -4465,8 +4484,20 @@ document.addEventListener("paste", e => { const el = e.target; if (!el.classList
 
 /* mount helpers after each render: captcha widget, focus code box, resend countdown */
 let lgRaf = 0;
+const lgFirst = e => { const n = (e || "").split("@")[0].replace(/[._\d]+/g, " ").trim().split(" ")[0] || ""; return n ? n[0].toUpperCase() + n.slice(1) : ""; };
+function lgHi(email) {
+  if (document.getElementById("lg-hi")) return; const el = document.createElement("div"); el.id = "lg-hi"; el.className = "lg-hi";
+  const conf = Array.from({ length: 16 }, (_, i) => `<i style="--a:${i * 22.5}deg;--d:${50 + Math.round(Math.random() * 60)}px;--c:${["#38BDF8", "#F7E24B", "#fff", "#A5B4FC", "#34D399"][i % 5]};--t:${(Math.random() * .2).toFixed(2)}s"></i>`).join("");
+  el.innerHTML = `<div class="lg-hi-card"><div class="lg-av"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg><span class="lg-conf">${conf}</span></div><h2 id="lg-hi-t">Welcome back</h2><p id="lg-hi-s">Signing you in…</p></div>`;
+  document.body.appendChild(el); const t0 = Date.now();
+  const iv = setInterval(() => { const n = S.me?.full_name; if (n) { const t = document.getElementById("lg-hi-t"); if (t) t.textContent = "Hi " + n.split(" ")[0] + "!"; const s = document.getElementById("lg-hi-s"); if (s) s.textContent = "Opening your campus…"; } else if (!document.getElementById("lg-hi-t").dataset.s) { const f = lgFirst(email); if (f) document.getElementById("lg-hi-t").textContent = "Hi " + f + "!"; }
+    if ((n && Date.now() - t0 > 1300) || Date.now() - t0 > 7000) { clearInterval(iv); el.classList.add("out"); setTimeout(() => el.remove(), 500); } }, 150);
+}
+const pwScore = p => { let s = 0; if (p.length >= 8) s++; if (/[a-z]/.test(p) && /[A-Z]/.test(p)) s++; if (/\d/.test(p)) s++; if (/[^A-Za-z0-9]/.test(p) || p.length >= 12) s++; return p ? Math.max(1, s) : 0; };
+document.addEventListener("input", e => { if (e.target.id === "f-password") { const b = e.target.closest(".field")?.querySelector(".lg-str"); if (b) b.dataset.l = pwScore(e.target.value); } });
+document.addEventListener("pointermove", e => { if (e.pointerType === "touch" || document.documentElement.classList.contains("lite")) return; const r = document.querySelector(".lg-glass"); if (!r || r._p) return; r._p = requestAnimationFrame(() => { r._p = 0; r.style.setProperty("--px", (e.clientX / innerWidth - .5).toFixed(3)); r.style.setProperty("--py", (e.clientY / innerHeight - .5).toFixed(3)); }); });
 function lgTick() {
-  lgRaf = 0; capMount();
+  lgRaf = 0; capMount(); document.querySelectorAll(".lg-glass .field input.input:not([placeholder])").forEach(i => { i.placeholder = " "; });
   const bx = $("#otp-boxes"); if (bx && !bx.dataset.f) { bx.dataset.f = 1; $(".otp-box", bx)?.focus({ preventScroll: true }); }
   const c = $("#otp-count"); if (c) { const left = Math.max(0, OTP_WAIT - Math.floor((Date.now() - (S.ui.otpAt || 0)) / 1000)); c.textContent = left ? `Resend in ${left}s` : ""; const r = $("#otp-resend"); if (r) r.hidden = !!left; }
 }
@@ -4521,6 +4552,163 @@ FORM["forgot-do"] = async (v, btn, form) => {
   ACT["rs-refresh"] = () => refresh();
   ACT["rs-done"] = async t => { try { await q(sb.from("password_resets").update({ used_at: new Date().toISOString() }).eq("id", t.dataset.id)); } catch (e) { toast(errMsg(e), "bad"); } refresh(); };
   setInterval(() => { if (document.getElementById("rs-card") && !document.hidden && !document.querySelector(".modal, #modal-root .sheet")) refresh(); }, 30000); }
+/* ================= v60: gate passes (students + staff) and visitor log (gate security) ================= */
+const GP_STATUS = { pending_hod: ["Waiting for HOD", "warn"], pending_principal: ["Waiting for Principal", "warn"], approved: ["Approved", "ok"], rejected: ["Rejected", "bad"], cancelled: ["Cancelled", ""] };
+const gpFmtD = d => d ? new Date(d + "T00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
+const gpT = t => { if (!t) return "–"; const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "pm" : "am"}`; };
+const gpAt = ts => ts ? new Date(ts).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "";
+const gpAtD = ts => ts ? new Date(ts).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+const gpNo = g => "GP-" + String(g.id).slice(0, 6).toUpperCase();
+const gpWho = id => byId(L.staff, id)?.full_name || "";
+const isPrincipalMe = () => S.me?.role === "admin" || /^principal/i.test(byId(L.fprofiles, S.me?.id)?.designation || "");
+const gpIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+
+FETCH.gatepasses = () => q(sb.from("gate_passes").select("*").order("created_at", { ascending: false }).limit(300));
+FETCH.visitors = async () => {
+  const rows = await q(sb.from("visitors").select("*").order("in_at", { ascending: false }).limit(300)); S.data.vph = {};
+  const paths = rows.map(r => r.photo_path).filter(Boolean);
+  if (paths.length && sb.storage?.from("visitor-photos")?.createSignedUrls) { try { const { data } = await sb.storage.from("visitor-photos").createSignedUrls(paths, 3600); (data || []).forEach(d => { if (d.signedUrl) S.data.vph[d.path] = d.signedUrl; }); } catch (e) { console.warn(e); } }
+  return rows;
+};
+
+/* ----- navigation, per role ----- */
+function gateNav() {
+  const r = S.me?.role, pr = isPrincipalMe();
+  const drop = a => a.map(g => [g[0], g[1].filter(x => x[0] !== "gatepass" && x[0] !== "visitors")]).filter(g => g[1].length || !/^Gate/.test(g[0]));
+  ["student", "faculty", "hod", "office", "admin"].forEach(k => { NAV[k] = drop(NAV[k]); });
+  if (r === "student") NAV.student.find(g => g[0] === "Services")?.[1].push(["gatepass", "Gate Pass", "id"]);
+  else if (r === "faculty" || r === "hod" || r === "office") NAV[r].push(["Gate", [["gatepass", "Gate Pass", "id"], ...(pr || r === "office" ? [["visitors", "Visitors", "users"]] : [])]]);
+  else if (r === "admin") (NAV.admin.find(g => g[0] === "Office") || NAV.admin[NAV.admin.length - 1])[1].push(["gatepass", "Gate Passes", "id"], ["visitors", "Visitors", "users"]);
+  if (r === "faculty" || r === "hod") { const b = BOTTOM[r]; if (b && !b.includes("gatepass") && b.length > 4) b.length = 4; }
+}
+{ const _lm = loadMe; loadMe = async () => { await _lm(); gateNav(); }; }
+
+/* ----- pass cards ----- */
+function gpTrail(g) {
+  const bits = [];
+  if (g.kind === "student") bits.push(g.hod_at ? (g.status === "rejected" && !g.final_at ? `HOD: rejected` : `HOD: approved${gpWho(g.hod_by) ? " · " + esc(gpWho(g.hod_by)) : ""}`) : (g.status === "pending_hod" ? "HOD: waiting" : ""));
+  bits.push(g.final_at ? (g.status === "rejected" ? "Principal: rejected" : `Principal: approved${gpWho(g.final_by) ? " · " + esc(gpWho(g.final_by)) : ""}`) : (g.status === "pending_principal" ? "Principal: waiting" : ""));
+  const rem = g.final_remark || g.hod_remark;
+  return `<div class="muted" style="font-size:.78rem">${bits.filter(Boolean).join(" → ")}${rem && g.status === "rejected" ? `<br>Reason: ${esc(rem)}` : ""}</div>`;
+}
+function gpUse(g) { if (g.return_at) return `<div class="gp-use ok">Returned ${gpAt(g.return_at)} (left ${gpAt(g.exit_at)})</div>`; if (g.exit_at) return `<div class="gp-use warn">Left the gate at ${gpAt(g.exit_at)}. Not yet returned.</div>`; return ""; }
+function gpCard(g, o = {}) {
+  const st = GP_STATUS[g.status] || [g.status, ""];
+  const mine = g.person_id === S.me.id;
+  return `<div class="gp-card"><div class="row between"><div style="min-width:0"><b>${esc(o.who ? g.person_name : gpFmtD(g.pass_date))}</b><div class="muted" style="font-size:.8rem">${o.who ? `${esc(g.class_label || "")}${g.person_ref ? " · " + esc(g.person_ref) : ""} · ${gpFmtD(g.pass_date)}` : `${esc(gpNo(g))}${g.shift ? " · " + esc(g.shift) : ""}`}</div></div>${badge(st[0], st[1])}</div>
+    <p style="margin:6px 0">${esc(g.reason)}</p><div class="gp-meta"><span>Out ${gpT(g.out_time)}</span><span>In ${gpT(g.in_time)}</span>${o.who && g.shift ? `<span>${esc(g.shift)}</span>` : ""}</div>${gpTrail(g)}${gpUse(g)}
+    <div class="row" style="margin-top:8px;flex-wrap:wrap">${o.actions || ""}${g.status === "approved" && mine ? `<button class="btn btn-ghost btn-sm" data-act="gp-print" data-id="${g.id}">${icon("download", "sm")} Print pass</button>` : ""}${mine && !g.exit_at && ["pending_hod", "pending_principal", "approved"].includes(g.status) ? `<button class="btn btn-ghost btn-sm" data-act="gp-cancel" data-id="${g.id}">Cancel</button>` : ""}</div></div>`;
+}
+const gpApproveBtns = g => `<button class="btn btn-primary btn-sm" data-act="gp-ok" data-id="${g.id}">Approve</button><button class="btn btn-ghost btn-sm" data-act="gp-no" data-id="${g.id}">Reject</button>`;
+
+/* ----- the page for students, staff, HOD, office, admin ----- */
+function gpView() {
+  const all = S.data.gatepasses || [], me = S.me, isStu = me.role === "student", sp = S.sp || {};
+  const mine = all.filter(g => g.person_id === me.id);
+  const forHod = me.role === "hod" ? all.filter(g => g.status === "pending_hod" && g.person_id !== me.id) : [];
+  const forPrin = isPrincipalMe() ? all.filter(g => g.status === "pending_principal" && g.person_id !== me.id) : [];
+  const ident = isStu ? `${esc(me.full_name)} · ${esc(sectionLabel(mySection()))}` : `${esc(me.full_name)} · ${esc(deptName(me.department_id) || "")}`;
+  const apprSec = (title, list) => list.length ? `<section class="card stack"><div class="row between"><h3 style="margin:0">${title}</h3>${badge(list.length + " waiting", "warn")}</div>${list.map(g => gpCard(g, { who: true, actions: gpApproveBtns(g) })).join("")}</section>` : "";
+  const form = me.role === "admin" ? "" : `<section class="card stack"><h3 style="margin:0">${icon("id")} New gate pass</h3><div class="muted" style="font-size:.85rem">${ident}</div>
+    <form data-form="gp-new" novalidate class="stack"><div class="form-grid">
+      ${fld({ n: "date", l: "Date", type: "date", req: true, val: gpIST(), attrs: `min="${gpIST()}" max="${new Date(Date.now() + (5.5 + 168) * 3600e3).toISOString().slice(0, 10)}"` })}
+      ${fld({ n: "shift", l: "Shift", opts: ["I Shift", "II Shift"], blank: "–" })}
+      ${fld({ n: "out_time", l: "Out time", type: "time", req: true })}
+      ${fld({ n: "in_time", l: "In time (if returning)", type: "time" })}
+      ${fld({ n: "reason", l: "Reason", type: "textarea", req: true, full: true, ph: "Why do you need to leave the campus?", attrs: 'maxlength="300" rows="2"' })}</div>
+      <div class="muted" style="font-size:.8rem">${isStu ? "Goes to your HOD, then the Principal." : "Goes to the Principal for approval."} Show the approved pass at the gate.</div>
+      <button class="btn btn-primary" type="submit" data-busy="Sending…">Request gate pass</button></form></section>`;
+  const adminAll = me.role === "admin" ? `<section class="card stack"><h3 style="margin:0">All gate passes</h3>${all.length ? all.slice(0, 60).map(g => gpCard(g, { who: true })).join("") : empty("No gate passes yet.", "id")}</section>` : "";
+  return `${pageHead("Gate pass", "Ask permission to go out during college hours. The Principal approves; gate security checks the approved pass.")}
+  ${apprSec("Student passes waiting for you (HOD)", forHod)}${apprSec("Waiting for Principal approval", forPrin)}${form}
+  ${me.role === "admin" ? adminAll : `<section class="card stack"><h3 style="margin:0">My gate passes</h3>${mine.length ? mine.map(g => gpCard(g)).join("") : empty("You have not asked for a gate pass yet.", "id")}</section>`}`;
+}
+["student", "faculty", "hod", "office", "admin"].forEach(r => { LOAD[r].gatepass = () => need(["gatepasses"]); VIEWS[r].gatepass = gpView; });
+
+FORM["gp-new"] = async (v, btn) => {
+  const done = await busyBtn(btn);
+  try { await q(sb.rpc("gate_pass_request", { p_reason: v.reason, p_date: v.date, p_out: v.out_time || null, p_in: v.in_time || null, p_shift: v.shift || null })); toast("Gate pass requested"); await refresh(); } finally { done(); }
+};
+ACT["gp-ok"] = async t => { const done = await busyBtn(t); try { await q(sb.rpc("gate_pass_decide", { p_id: t.dataset.id, p_ok: true, p_remark: null })); toast("Approved"); await refresh(); } catch (e) { toast(errMsg(e), "bad"); } finally { done(); } };
+ACT["gp-no"] = t => { S.ui.gpRej = t.dataset.id; openModal({ title: "Reject gate pass", body: `<form id="gp-rej" data-form="gp-rej" novalidate class="stack">${fld({ n: "remark", l: "Reason for rejecting", type: "textarea", req: true, attrs: 'maxlength="200" rows="3"' })}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-bad" type="submit" form="gp-rej" data-busy="Saving…">Reject</button>` }); };
+FORM["gp-rej"] = async (v, btn) => { const done = await busyBtn(btn); try { await q(sb.rpc("gate_pass_decide", { p_id: S.ui.gpRej, p_ok: false, p_remark: v.remark })); closeModal(); toast("Rejected"); await refresh(); } finally { done(); } };
+ACT["gp-cancel"] = t => confirmBox("Cancel this gate pass?", "The pass will no longer be valid.", "Cancel pass", async () => { await q(sb.rpc("gate_pass_cancel", { p_id: t.dataset.id })); toast("Gate pass cancelled"); await refresh(); });
+ACT["gp-print"] = t => {
+  const g = (S.data.gatepasses || []).find(x => x.id === t.dataset.id); if (!g) return; const st = S.settings || {}, stu = g.kind === "student";
+  const stamp = (id, at) => id || at ? `<div class="stp">Approved digitally${gpWho(id) ? "<br>" + esc(gpWho(id)) : ""}<br>${esc(gpAtD(at))}</div>` : "";
+  printHTML("Gate pass", `<style>.gpp{font-family:"Times New Roman",serif;max-width:720px;margin:30px auto;border:1px solid #888;padding:34px 40px;position:relative}.gpp h2{text-align:center;margin:0;font-size:20px}.gpp .pl{text-align:center;font-size:13px;margin:4px 0 14px}.gpp h3{text-align:center;text-decoration:underline;margin:0 0 18px}.gpp .r{text-align:right;font-weight:bold;margin-bottom:14px}.gpp p{margin:16px 0;font-size:15px}.gpp b{font-weight:bold}.gpp u{display:inline-block;max-width:100%;box-sizing:border-box;min-width:150px;border-bottom:1px solid #000;padding:0 8px;text-decoration:none}.gpp .two{display:flex;gap:30px}.gpp .two p{flex:1}.gpp .sig{display:flex;justify-content:space-between;margin-top:70px;font-weight:bold;font-size:14px}.gpp .stp{font-weight:normal;font-size:11px;color:#14532D;margin-bottom:6px}.gpp .no{margin-top:26px;font-size:11px;color:#555}</style>
+  <div class="gpp"><h2>${esc((st.college_name || "").toUpperCase())}</h2><div class="pl">${esc((st.college_place || "").toUpperCase())}</div><h3>GATE PASS</h3><div class="r">DATE: ${esc(gpFmtD(g.pass_date))}</div>
+  <p><b>Name of the ${stu ? "Student" : "Staff"} :</b> <u style="min-width:380px">${esc(g.person_name)}</u></p>
+  <div class="two"><p><b>${stu ? "Class &amp; Section" : "Department"}:</b> <u>${esc(g.class_label || "")}</u></p><p><b>Shift :</b> <u style="min-width:110px">${esc(g.shift || "")}</u></p></div>
+  <p><b>Reason:</b> <u style="min-width:420px">${esc(g.reason)}</u></p>
+  <div class="two"><p><b>Out Time:</b> <u>${g.out_time ? gpT(g.out_time) : ""}</u></p><p><b>In Time:</b> <u style="min-width:110px">${g.in_time ? gpT(g.in_time) : ""}</u></p></div>
+  <div class="sig"><div>${stu ? stamp(g.hod_by, g.hod_at) + "HOD" : "SIGNATURE OF THE STAFF"}</div><div style="text-align:right">${stamp(g.final_by, g.final_at)}PRINCIPAL</div></div>
+  <div class="no">Pass no. ${esc(gpNo(g))}${g.person_ref ? " · " + esc(g.person_ref) : ""} · Digitally approved in Tagore Connect. Valid only on the date shown.</div></div>`);
+};
+
+/* ----- gate security: today's passes ----- */
+const gpOutNow = all => all.filter(g => g.exit_at && !g.return_at);
+VIEWS.security.dashboard = () => {
+  const all = (S.data.gatepasses || []).filter(g => g.status === "approved"), today = gpIST();
+  const todays = all.filter(g => g.pass_date === today || (g.exit_at && !g.return_at)), out = gpOutNow(all);
+  const inside = (S.data.visitors || []).filter(v => !v.out_at).length;
+  const act = g => g.return_at ? "" : g.exit_at ? `<button class="btn btn-primary btn-sm" data-act="gp-mark" data-id="${g.id}" data-w="in">Mark IN (returned)</button>` : g.pass_date === today ? `<button class="btn btn-primary btn-sm" data-act="gp-mark" data-id="${g.id}" data-w="out">Mark OUT (leaving)</button>` : "";
+  const order = g => g.return_at ? 2 : g.exit_at ? 0 : 1;
+  return `${pageHead("Gate", `${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })} · approved gate passes and visitors`, `<a class="btn btn-primary" href="#visitors">${icon("users", "sm")} Register visitor</a>`)}
+  <div class="grid g4">${stat("Passes today", todays.length, "approved", "id", "")}${stat("Out of campus", out.length, "not yet returned", "clock", out.length ? "warn" : "")}${stat("Visitors inside", inside, "not yet left", "users", "")}</div>
+  <section class="card stack"><h3 style="margin:0">Approved gate passes</h3><span class="muted" style="font-size:.82rem">Check the person's ID card, then tap Mark OUT. Mark IN when they return.</span>
+    ${todays.length ? todays.sort((a, b) => order(a) - order(b)).map(g => gpCard(g, { who: true, actions: act(g) })).join("") : empty("No approved gate passes for today.", "id")}</section>`;
+};
+LOAD.security.dashboard = () => need(["gatepasses", "visitors"]);
+ACT["gp-mark"] = async t => { const done = await busyBtn(t); try { await q(sb.rpc("gate_pass_mark", { p_id: t.dataset.id, p_what: t.dataset.w })); toast(t.dataset.w === "out" ? "Marked out" : "Marked in"); await refresh(); } catch (e) { toast(errMsg(e), "bad"); } finally { done(); } };
+
+/* ----- visitors: register with photo (security) and the log (everyone allowed) ----- */
+async function vShrink(file, max = 900) {
+  let src, w, h; try { src = await createImageBitmap(file); w = src.width; h = src.height; } catch (_) { const u = URL.createObjectURL(file); src = await new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = u; }); w = src.naturalWidth; h = src.naturalHeight; }
+  const k = Math.min(1, max / Math.max(w, h)), c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+  return { blob: await new Promise(r => c.toBlob(r, "image/jpeg", .82)), url: c.toDataURL("image/jpeg", .7) };
+}
+document.addEventListener("change", async e => {
+  if (e.target.id !== "v-photo" || !e.target.files[0]) return;
+  try { const r = await vShrink(e.target.files[0]); S.ui.vBlob = r.blob; const p = document.getElementById("v-prev"); if (p) { p.src = r.url; p.hidden = false; } const l = document.getElementById("v-photo-lbl"); if (l) l.lastChild.textContent = " Retake photo"; } catch (err) { toast("Could not read that photo. Try again.", "bad"); }
+});
+const meetLabel = v => v.meet + (v.whom ? " · " + v.whom : "");
+function visitorCard(v, canAct) {
+  const img = S.data.vph?.[v.photo_path];
+  return `<div class="v-card"><button class="v-ph" ${img ? `data-act="v-zoom" data-id="${v.id}"` : "disabled"} aria-label="Photo">${img ? `<img src="${esc(img)}" alt="">` : icon("user")}</button>
+    <div style="min-width:0;flex:1"><div class="row between"><b>${esc(v.name)}</b>${v.out_at ? badge("Left " + gpAt(v.out_at), "") : badge("Inside", "warn")}</div>
+      <div class="muted" style="font-size:.8rem">To meet: ${esc(meetLabel(v))} · ${gpAtD(v.in_at)}</div><div style="font-size:.88rem;margin:3px 0">${esc(v.purpose)}</div>
+      <div class="muted" style="font-size:.76rem">${[v.phone, v.vehicle, v.id_proof ? "ID: " + v.id_proof : ""].filter(Boolean).map(esc).join(" · ")}</div>
+      ${canAct && !v.out_at ? `<button class="btn btn-ghost btn-sm" style="margin-top:6px" data-act="v-out" data-id="${v.id}">Mark left</button>` : ""}</div></div>`;
+}
+function visitorLog(canAct) {
+  const rng = S.ui.vRange || "today", today = gpIST(), rows = (S.data.visitors || []).filter(v => rng === "all" || (rng === "week" ? Date.now() - new Date(v.in_at) < 7 * 864e5 : new Date(new Date(v.in_at).getTime() + 5.5 * 3600e3).toISOString().slice(0, 10) === today));
+  return `<section class="card stack"><div class="row between"><h3 style="margin:0">Visitor log</h3>${chips("vRange", [["today", "Today"], ["week", "7 days"], ["all", "All"]], rng)}</div>${rows.length ? rows.map(v => visitorCard(v, canAct)).join("") : empty("No visitors in this period.", "users")}</section>`;
+}
+VIEWS.security.visitors = () => `${pageHead("Visitors", "Register anyone who comes to meet the Principal or the office. Take their photo at the gate.")}
+  <section class="card stack"><h3 style="margin:0">${icon("users")} New visitor</h3><form data-form="visitor-add" novalidate class="stack"><div class="form-grid">
+    <div class="field full"><label>Visitor photo <span class="req">*</span></label><div class="v-cam"><img id="v-prev" alt="" hidden><label class="btn btn-ghost" for="v-photo" id="v-photo-lbl">${icon("upload")} Take photo</label><input type="file" id="v-photo" accept="image/*" capture="environment" hidden></div></div>
+    ${fld({ n: "name", l: "Visitor name", req: true, attrs: 'maxlength="100" autocomplete="off"' })}
+    ${fld({ n: "phone", l: "Mobile number", type: "tel", attrs: 'inputmode="tel" maxlength="15" data-pattern="^[0-9+ -]{6,15}$" data-msg="Enter a valid mobile number."' })}
+    ${fld({ n: "meet", l: "Wants to meet", req: true, val: "Principal", opts: ["Principal", "Office", "Other"], blank: "Select…" })}
+    ${fld({ n: "whom", l: "Person / department (optional)", attrs: 'maxlength="100"' })}
+    ${fld({ n: "purpose", l: "Purpose of visit", type: "textarea", req: true, full: true, attrs: 'maxlength="300" rows="2"' })}
+    ${fld({ n: "vehicle", l: "Vehicle no. (optional)", attrs: 'maxlength="20" autocapitalize="characters"' })}
+    ${fld({ n: "id_proof", l: "ID checked", opts: ["Aadhaar", "Driving licence", "Voter ID", "PAN", "Other", "None shown"], blank: "Select…", hint: "Only note which ID was shown. Do not type the ID number." })}</div>
+    <button class="btn btn-primary" type="submit" data-busy="Saving…">Register visitor</button></form></section>${visitorLog(true)}`;
+LOAD.security.visitors = () => { S.ui.vBlob = null; return need(["visitors"]); };
+["faculty", "hod", "office", "admin"].forEach(r => { LOAD[r].visitors = () => need(["visitors"]); VIEWS[r].visitors = () => `${pageHead("Visitors", "People who came to meet the Principal or the office, registered by gate security.")}${visitorLog(r === "admin" || r === "office")}`; });
+FORM["visitor-add"] = async (v, btn) => {
+  if (!S.ui.vBlob) throw new Error("Take the visitor's photo first.");
+  const done = await busyBtn(btn);
+  try {
+    const path = `v/${Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, "0")).join("")}.jpg`, up = await sb.storage.from("visitor-photos").upload(path, S.ui.vBlob, { contentType: "image/jpeg" }); if (up.error) throw up.error;
+    await q(sb.from("visitors").insert({ name: v.name.trim(), phone: v.phone || null, purpose: v.purpose.trim(), meet: v.meet, whom: v.whom ? v.whom.trim() : null, vehicle: v.vehicle ? v.vehicle.trim().toUpperCase() : null, id_proof: v.id_proof || null, photo_path: path, logged_by: S.me.id }));
+    S.ui.vBlob = null; toast("Visitor registered"); await refresh();
+  } finally { done(); }
+};
+ACT["v-out"] = async t => { const done = await busyBtn(t); try { await q(sb.from("visitors").update({ out_at: new Date().toISOString() }).eq("id", t.dataset.id)); toast("Marked as left"); await refresh(); } catch (e) { toast(errMsg(e), "bad"); } finally { done(); } };
+ACT["v-zoom"] = t => { const v = (S.data.visitors || []).find(x => x.id === t.dataset.id), img = S.data.vph?.[v?.photo_path]; if (!v || !img) return; openModal({ title: v.name, body: `<img src="${esc(img)}" alt="" style="width:100%;border-radius:14px"><p class="muted" style="margin:8px 0 0">${esc(meetLabel(v))} · ${esc(gpAtD(v.in_at))}</p>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Close</button>` }); };
 
 /* =====================================================================
    Effects: page entrance, count-up numbers, growing bars, ripples
