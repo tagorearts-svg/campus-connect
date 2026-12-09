@@ -1,3 +1,11 @@
+function firstName(full) {
+  const T = /^(dr|mr|mrs|ms|miss|prof|er|sri|shri|smt|thiru|tmt|rev|fr)\.?$/i, I = /^[A-Za-z]\.?$/;
+  const parts = String(full || "").trim().split(/\s+/).filter(Boolean); let title = "";
+  while (parts.length && T.test(parts[0])) { const t = parts.shift().replace(/\./g, ""); if (/^(dr|prof)$/i.test(t)) title = t[0].toUpperCase() + t.slice(1).toLowerCase() + "."; }
+  const rest = parts.filter(p => !I.test(p)); let n = rest[0] || parts[0] || "";
+  if (n === n.toUpperCase()) n = n.charAt(0) + n.slice(1).toLowerCase();
+  return (title && n ? title + " " : "") + n || "there";
+}
 "use strict";
 /* ============ Utilities ============ */
 const $ = (s, r = document) => r.querySelector(s);
@@ -657,7 +665,7 @@ VIEWS.student.dashboard = () => {
   const read = readSet();
   return `<section class="hero">
     <div class="eyebrow" style="color:#7DD3FC">${NOW.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${tdo ? `Day Order ${ROMAN[tdo]}` : "Holiday"}</div>
-    <h1 style="margin-top:6px">${greet}, ${esc(S.me.full_name.split(" ")[0])}</h1>
+    <h1 style="margin-top:6px">${greet}, ${esc(firstName(S.me.full_name))}</h1>
     <div class="meta">${S.sp ? `<span class="mono">${esc(S.sp.register_no)}</span>` : ""}${sec ? `<span>${esc(myCourse?.name || "")}</span><span>${esc(sectionLabel(sec))}${S.sp?.semester ? " · Semester " + S.sp.semester : ""}</span>` : "<span>Class not assigned yet</span>"}</div>
     <div class="quick"><a href="#leave">${icon("file")}Apply leave</a><a href="#timetable">${icon("cal")}Timetable</a><a href="#idcard">${icon("id")}Digital ID</a><a href="#fees">${icon("wallet")}Fees</a><a href="#helpdesk">${icon("buoy")}Help desk</a><a href="#events">${icon("star")}Events</a></div>
   </section>
@@ -1363,7 +1371,7 @@ VIEWS.admin.dashboard = () => {
   const byDept = L.departments.map(d => { const rows = ca.filter(x => deptOfSection(byId(L.allocations, x.class_subject_id)?.section_id) === d.id); const a = rows.reduce((s, x) => s + Number(x.attended || 0), 0), t = rows.reduce((s, x) => s + Number(x.conducted || 0), 0); return [d.code, t ? pct(a, t) : 0, t && pct(a, t) < minAtt() ? "bar-w" : "bar-r", t]; }).filter(x => x[3]);
   const hr = new Date().getHours(), greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening", tdoA = dayOrderFor(new Date());
   return `<section class="hero hero-admin"><div class="eyebrow" style="color:#7DD3FC">${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })} · ${tdoA ? `Day Order ${ROMAN[tdoA]}` : "Holiday"} · Academic year ${esc(S.settings.academic_year.replace("-", "–"))}</div>
-    <h1 style="margin-top:6px">${greet}, ${esc(S.me.full_name.split(" ")[0])}</h1><div class="meta"><span>Administrator</span><span>${esc(S.settings.college_name)}</span></div>
+    <h1 style="margin-top:6px">${greet}, ${esc(firstName(S.me.full_name))}</h1><div class="meta"><span>Administrator</span><span>${esc(S.settings.college_name)}</span></div>
     <div class="quick"><a href="#bulk">${icon("upload")}Excel upload</a><a href="#passwords">${icon("shield")}Passwords</a><a href="#staff">${icon("users")}Staff</a><a href="#students">${icon("cap")}Students</a></div></section>
   <div class="grid g4">${stat("Students", c.student || 0, "", "cap", "")}${stat("Faculty", c.faculty || 0, `${c.hod || 0} HOD${c.hod === 1 ? "" : "s"}`, "shield", "")}${stat("Departments", L.departments.length, `${L.courses.length} courses · ${L.sections.length} classes`, "building", "")}${stat("Overall attendance", T ? pct(A, T) + "%" : "–", T ? "All classes" : "No classes marked yet", "chart", T ? toneAtt(pct(A, T)) : "")}</div>
   <div class="grid g-main">
@@ -3548,7 +3556,7 @@ const adGauge = p => { const R = 70, C = Math.PI * R, v = Math.max(0, Math.min(1
     const hr = new Date().getHours(), greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening", tdo = dayOrderFor(new Date()), minA = minAtt();
     const kp = [["Students", c.student || 0, "enrolled", "cap", null], ["Staff present", today.length ? presentN : "–", today.length ? `of ${staffN} today` : "no biometric data yet", "users", series], ["Student attendance", stuPct == null ? "–" : stuPct + "%", T ? "all classes" : "not marked yet", "chart", null], ["Signed in today", uniq, `${lg.length} visit${lg.length === 1 ? "" : "s"}`, "lock", null]];
     const hero = `<section class="ad-hero"><div class="ad-top"><div><span class="ad-live"><i></i>Live · ${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" })} · ${tdo ? `Day Order ${ROMAN[tdo]}` : "Holiday"}</span>
-      <h1>${greet}, ${esc(S.me.full_name.split(" ")[0])}</h1><p>${esc(S.settings.college_name)} · Academic year ${esc(S.settings.academic_year.replace("-", "–"))}</p></div>
+      <h1>${greet}, ${esc(firstName(S.me.full_name))}</h1><p>${esc(S.settings.college_name)} · Academic year ${esc(S.settings.academic_year.replace("-", "–"))}</p></div>
       <div class="ad-cta"><a class="ad-btn ghost" href="#alerts">${icon("send", "sm")} Send alert</a><a class="ad-btn" href="#staffatt">${icon("clock", "sm")} Staff attendance</a></div></div>
       <div class="ad-kpis">${kp.map(([l, v, s, ic, ser], i) => `<div class="ad-kpi" style="--i:${i}"><div class="ad-kh"><span class="ad-ki">${icon(ic)}</span><small>${l}</small></div><div class="ad-kv"><b>${v}</b>${ser && ser.some(x => x != null) ? adSpark(ser) : ""}</div><span class="ad-ks">${s}</span></div>`).join("")}</div></section>`;
     const bars = days.map((d, i) => { const v = series[i]; return `<div class="ad-bar" title="${fmtShort(d)}: ${v == null ? "no data" : v + "% present"}"><i style="height:${v == null ? 4 : Math.max(6, v)}%;${v == null ? "opacity:.25" : ""}"></i><small>${DOW1[dowOf(d)]}</small></div>`; }).join("");
@@ -3620,7 +3628,7 @@ LOAD.office.fees = LOAD.admin.fees;
 VIEWS.office.fees = () => { let h = VIEWS.admin.fees(); if (!canManage("fees")) { h = h.replace(/<button[^>]*data-act="fee-(?:new|pay|waive|del)"[^>]*>[\s\S]*?<\/button>/g, "").replace("Add fee demands, record payments and issue receipts.", "Fee records (view only)."); } return h; };
 VIEWS.office.dashboard = () => {
   const mods = OFFICE_MODULES.filter(m => canView(m.key)), hr = new Date().getHours(), greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
-  return `<section class="ad-hero"><div class="ad-top"><div><span class="ad-live"><i></i>Live · ${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" })}</span><h1>${greet}, ${esc(S.me.full_name.split(" ")[0])}</h1><p>${esc(S.settings.college_name)} · Office access</p></div></div>
+  return `<section class="ad-hero"><div class="ad-top"><div><span class="ad-live"><i></i>Live · ${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" })}</span><h1>${greet}, ${esc(firstName(S.me.full_name))}</h1><p>${esc(S.settings.college_name)} · Office access</p></div></div>
     <div class="ad-kpis">${mods.map((m, i) => `<a class="ad-kpi" style="--i:${i};text-decoration:none;color:inherit" href="#${m.pages[0][0]}"><div class="ad-kh"><span class="ad-ki">${icon(m.pages[0][2])}</span><small>${m.label}</small></div><div class="ad-kv"><b style="font-size:1.15rem">${PERM_LBL[permOf(m.key)]}</b></div><span class="ad-ks">Open ${m.pages[0][1]}</span></a>`).join("")}</div></section>
   ${mods.length ? "" : `<div class="alert warn">${icon("alert")}<div><p>No pages have been given to your account yet. Please ask the administrator.</p></div></div>`}
   ${typeof quickLinks === "function" ? quickLinks() : ""}`;
@@ -4495,7 +4503,7 @@ function lgHi(email) {
   const conf = Array.from({ length: 16 }, (_, i) => `<i style="--a:${i * 22.5}deg;--d:${50 + Math.round(Math.random() * 60)}px;--c:${["#38BDF8", "#F7E24B", "#fff", "#A5B4FC", "#34D399"][i % 5]};--t:${(Math.random() * .2).toFixed(2)}s"></i>`).join("");
   el.innerHTML = `<div class="lg-hi-card"><div class="lg-av"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg><span class="lg-conf">${conf}</span></div><h2 id="lg-hi-t">Welcome back</h2><p id="lg-hi-s">Signing you in…</p></div>`;
   document.body.appendChild(el); const t0 = Date.now();
-  const iv = setInterval(() => { const n = S.me?.full_name; if (n) { const t = document.getElementById("lg-hi-t"); if (t) t.textContent = "Hi " + n.split(" ")[0] + "!"; const s = document.getElementById("lg-hi-s"); if (s) s.textContent = "Opening your campus…"; } else if (!document.getElementById("lg-hi-t").dataset.s) { const f = lgFirst(email); if (f) document.getElementById("lg-hi-t").textContent = "Hi " + f + "!"; }
+  const iv = setInterval(() => { const n = S.me?.full_name; if (n) { const t = document.getElementById("lg-hi-t"); if (t) t.textContent = "Hi " + firstName(n) + "!"; const s = document.getElementById("lg-hi-s"); if (s) s.textContent = "Opening your campus…"; } else if (!document.getElementById("lg-hi-t").dataset.s) { const f = lgFirst(email); if (f && f.length > 3 && /^[A-Za-z]+$/.test(f) && !/@tcas\.net\.in$/.test(email || "")) document.getElementById("lg-hi-t").textContent = "Hi " + f + "!"; }
     if ((n && Date.now() - t0 > 1300) || Date.now() - t0 > 7000) { clearInterval(iv); el.classList.add("out"); setTimeout(() => el.remove(), 500); } }, 150);
 }
 const pwScore = p => { let s = 0; if (p.length >= 8) s++; if (/[a-z]/.test(p) && /[A-Z]/.test(p)) s++; if (/\d/.test(p)) s++; if (/[^A-Za-z0-9]/.test(p) || p.length >= 12) s++; return p ? Math.max(1, s) : 0; };
