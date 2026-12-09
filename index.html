@@ -1650,6 +1650,28 @@ html.lite .lg-edu>g{animation:none}
 }
 @media(max-height:620px){.lg-hero{display:none}.lg-card{border-radius:20px}}
 
+/* ===== v67 gate pass QR + scanner ===== */
+.gpq-qr{text-align:center;padding:6px 0 10px}
+.gpq-box{display:inline-block;padding:12px;background:#fff;border-radius:16px;border:1px solid var(--line);box-shadow:0 8px 24px -12px rgba(16,24,40,.3)}
+.gpq-box img,.gpq-box canvas{display:block}
+.gpq-no{font-family:ui-monospace,monospace;font-weight:800;letter-spacing:.08em;margin-top:8px;font-size:1.05rem}
+.gpq-rows{display:grid;gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:10px}
+.gpq-rows>div{display:flex;justify-content:space-between;gap:14px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:.86rem}
+.gpq-rows>div:last-child{border-bottom:0}
+.gpq-rows span{color:var(--muted);font-size:.7rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;flex:none;padding-top:2px}
+.gpq-rows b{text-align:right;min-width:0;overflow-wrap:anywhere}
+.gpq-verdict{display:grid;gap:2px;text-align:center;padding:16px 12px;border-radius:16px;color:#fff;margin-bottom:4px}
+.gpq-verdict b{font-size:1.35rem;letter-spacing:.02em}.gpq-verdict span{opacity:.92;font-size:.85rem}
+.gpq-verdict.ok{background:#12A150}.gpq-verdict.bad{background:#D92D20}.gpq-verdict.warn{background:#E8890C}.gpq-verdict.mute{background:#64748B}
+.gpq-cam{position:relative;border-radius:16px;overflow:hidden;background:#0B1550;aspect-ratio:1/1;max-height:60vh;margin:0 auto}
+.gpq-cam video{width:100%;height:100%;object-fit:cover}
+.gpq-frame{position:absolute;inset:18%;border:3px solid rgba(255,255,255,.9);border-radius:20px;box-shadow:0 0 0 999px rgba(5,15,60,.35)}
+.gp-scanbtn{width:100%;margin:2px 0 6px;min-height:48px;font-size:1rem}
+.gp-scanbig{width:100%;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:14px;align-items:center;text-align:left;padding:16px 18px;margin:4px 0 14px;border-radius:18px;min-height:76px;background:linear-gradient(90deg,#1B2A7A,#2D3FA8);box-shadow:0 10px 24px rgba(27,42,122,.35)}
+.gp-scanbig span{grid-row:1/3;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.18)}
+.gp-scanbig span svg{width:26px;height:26px}
+.gp-scanbig b{font-size:1.1rem;align-self:end}.gp-scanbig small{opacity:.8;font-size:.76rem;align-self:start;font-weight:400}
+
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style>
 </head>
 <body>

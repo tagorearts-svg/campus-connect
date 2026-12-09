@@ -4610,7 +4610,7 @@ function gpCard(g, o = {}) {
   const mine = g.person_id === S.me.id;
   return `<div class="gp-card"><div class="row between"><div style="min-width:0"><b>${esc(o.who ? g.person_name : gpFmtD(g.pass_date))}</b><div class="muted" style="font-size:.8rem">${o.who ? `${esc(g.class_label || "")}${g.person_ref ? " · " + esc(g.person_ref) : ""} · ${gpFmtD(g.pass_date)}` : `${esc(gpNo(g))}${g.shift ? " · " + esc(g.shift) : ""}`}</div></div>${badge(st[0], st[1])}</div>
     <p style="margin:6px 0">${esc(g.reason)}</p><div class="gp-meta"><span>Out ${gpT(g.out_time)}</span><span>In ${gpT(g.in_time)}</span>${o.who && g.shift ? `<span>${esc(g.shift)}</span>` : ""}</div>${gpTrail(g)}${gpUse(g)}
-    <div class="row" style="margin-top:8px;flex-wrap:wrap">${o.actions || ""}${g.status === "approved" && mine ? `<button class="btn btn-ghost btn-sm" data-act="gp-print" data-id="${g.id}">${icon("download", "sm")} Print pass</button>` : ""}${mine && !g.exit_at && ["pending_hod", "pending_principal", "approved"].includes(g.status) ? `<button class="btn btn-ghost btn-sm" data-act="gp-cancel" data-id="${g.id}">Cancel</button>` : ""}</div></div>`;
+    <div class="row" style="margin-top:8px;flex-wrap:wrap">${o.actions || ""}${g.status === "approved" && mine && !g.return_at ? `<button class="btn btn-primary btn-sm" data-act="gp-qr" data-id="${g.id}">${icon("id", "sm")} Show QR</button>` : ""}${g.status === "approved" && mine ? `<button class="btn btn-ghost btn-sm" data-act="gp-print" data-id="${g.id}">${icon("download", "sm")} Print pass</button>` : ""}${mine && !g.exit_at && ["pending_hod", "pending_principal", "approved"].includes(g.status) ? `<button class="btn btn-ghost btn-sm" data-act="gp-cancel" data-id="${g.id}">Cancel</button>` : ""}</div></div>`;
 }
 const gpApproveBtns = g => `<button class="btn btn-primary btn-sm" data-act="gp-ok" data-id="${g.id}">Approve</button><button class="btn btn-ghost btn-sm" data-act="gp-no" data-id="${g.id}">Reject</button>`;
 
@@ -4667,7 +4667,8 @@ VIEWS.security.dashboard = () => {
   const inside = (S.data.visitors || []).filter(v => !v.out_at).length;
   const act = g => g.return_at ? "" : g.exit_at ? `<button class="btn btn-primary btn-sm" data-act="gp-mark" data-id="${g.id}" data-w="in">Mark IN (returned)</button>` : g.pass_date === today ? `<button class="btn btn-primary btn-sm" data-act="gp-mark" data-id="${g.id}" data-w="out">Mark OUT (leaving)</button>` : "";
   const order = g => g.return_at ? 2 : g.exit_at ? 0 : 1;
-  return `${pageHead("Gate", `${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })} · approved gate passes and visitors`, `<a class="btn btn-primary" href="#visitors">${icon("users", "sm")} Register visitor</a>`)}
+  return `${pageHead("Gate", `${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })} · approved gate passes and visitors`, `<a class="btn btn-ghost" href="#visitors">${icon("users", "sm")} Register visitor</a>`)}
+  <button class="btn btn-primary gp-scanbig" data-act="gp-scan"><span>${icon("id")}</span><b>Scan gate pass QR</b><small>Student or staff shows the QR from their login</small></button>
   <div class="grid g4">${stat("Passes today", todays.length, "approved", "id", "")}${stat("Out of campus", out.length, "not yet returned", "clock", out.length ? "warn" : "")}${stat("Visitors inside", inside, "not yet left", "users", "")}</div>
   <section class="card stack"><h3 style="margin:0">Approved gate passes</h3><span class="muted" style="font-size:.82rem">Check the person's ID card, then tap Mark OUT. Mark IN when they return.</span>
     ${todays.length ? todays.sort((a, b) => order(a) - order(b)).map(g => gpCard(g, { who: true, actions: act(g) })).join("") : empty("No approved gate passes for today.", "id")}</section>`;
@@ -4722,6 +4723,69 @@ FORM["visitor-add"] = async (v, btn) => {
 };
 ACT["v-out"] = async t => { const done = await busyBtn(t); try { await q(sb.from("visitors").update({ out_at: new Date().toISOString() }).eq("id", t.dataset.id)); toast("Marked as left"); await refresh(); } catch (e) { toast(errMsg(e), "bad"); } finally { done(); } };
 ACT["v-zoom"] = t => { const v = (S.data.visitors || []).find(x => x.id === t.dataset.id), img = S.data.vph?.[v?.photo_path]; if (!v || !img) return; openModal({ title: v.name, body: `<img src="${esc(img)}" alt="" style="width:100%;border-radius:14px"><p class="muted" style="margin:8px 0 0">${esc(meetLabel(v))} · ${esc(gpAtD(v.in_at))}</p>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Close</button>` }); };
+
+
+/* ----- QR gate pass: the person shows it, security scans it and sees the live status ----- */
+const gpUrl = g => location.origin + location.pathname + "#gp=" + g.id;
+const gpVerify = key => q(sb.rpc("gate_pass_verify", { p_key: key }));
+const gpKeyOf = txt => { const t = String(txt || "").trim(); const m = t.match(/#gp=([0-9a-f-]{6,36})/i); if (m) return m[1]; if (/^(gp-)?[0-9a-f-]{6,36}$/i.test(t)) return t; return ""; };
+function gpDetail(g) {
+  const hod = g.hod_name || "", fin = g.final_name || "";
+  const appr = [g.kind === "student" && g.hod_at ? `HOD${hod ? " " + esc(hod) : ""} (${gpAtD(g.hod_at)})` : "", g.final_at ? `Principal${fin ? " " + esc(fin) : ""} (${gpAtD(g.final_at)})` : ""].filter(Boolean).join("<br>");
+  return `<div class="gpq-rows"><div><span>Name</span><b>${esc(g.person_name)}</b></div><div><span>${g.kind === "student" ? "Class · Reg no" : "Department"}</span><b>${esc([g.class_label, g.person_ref].filter(Boolean).join(" · ") || "–")}</b></div>
+  <div><span>Date</span><b>${gpFmtD(g.pass_date)}</b></div><div><span>Time</span><b>Out ${gpT(g.out_time)} · In ${gpT(g.in_time)}</b></div>
+  <div><span>Reason</span><b>${esc(g.reason)}</b></div><div><span>Approved by</span><b>${appr || "–"}</b></div><div><span>Pass no</span><b>${esc(gpNo(g))}</b></div></div>`;
+}
+ACT["gp-qr"] = async t => {
+  const id = t.dataset.id, g = (S.data.gatepasses || []).find(x => x.id === id); if (!g) return;
+  openModal({ title: "Gate pass QR", body: `<div class="gpq-qr"><div id="gp-qrbox" class="gpq-box"></div><div class="gpq-no">${esc(gpNo(g))}</div><p class="muted" style="font-size:.8rem;margin:4px 0 0">Show this QR to the gate security. They scan it and see your approved pass.</p></div><div id="gpq-det">${gpDetail(g)}</div>` });
+  setTimeout(() => { const b = document.getElementById("gp-qrbox"); if (!b) return; if (window.QRCode) new QRCode(b, { text: gpUrl(g), width: 220, height: 220, colorDark: "#0B2545", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M }); else b.innerHTML = `<b class="mono">${esc(gpNo(g))}</b>`; }, 40);
+  try { const v = await gpVerify(id); const d = document.getElementById("gpq-det"); if (d) d.innerHTML = gpDetail(v); } catch (_) { }
+};
+function gpVerdict(g) {
+  const today = g.today;
+  if (g.status !== "approved") return ["bad", "NOT APPROVED", (GP_STATUS[g.status] || [g.status])[0]];
+  if (g.return_at) return ["mute", "ALREADY RETURNED", `Left ${gpAt(g.exit_at)}, back ${gpAt(g.return_at)}`];
+  if (g.exit_at) return ["warn", "OUT OF CAMPUS", `Left at ${gpAt(g.exit_at)}. Mark IN when back.`];
+  if (g.pass_date < today) return ["bad", "EXPIRED", `This pass was for ${gpFmtD(g.pass_date)}`];
+  if (g.pass_date > today) return ["warn", "NOT TODAY", `Valid on ${gpFmtD(g.pass_date)}`];
+  return ["ok", "APPROVED · ALLOW", "Valid today"];
+}
+function gpStop() { const v = S.ui.gpStream; if (v) { v.getTracks().forEach(t => t.stop()); S.ui.gpStream = null; } S.ui.gpScan = false; }
+async function gpShow(key) {
+  gpStop(); openModal({ title: "Gate pass", body: `<div class="muted" style="padding:24px;text-align:center">Checking pass…</div>` });
+  try {
+    const g = await gpVerify(key), [cls, head, sub] = gpVerdict(g), canMark = ["security", "admin"].includes(S.me?.role) && g.status === "approved" && !g.return_at && (g.exit_at || g.pass_date === g.today);
+    const act = g.exit_at ? "in" : "out";
+    const body = document.querySelector(".modal-b") || document.querySelector(".modal");
+    body.innerHTML = `<div class="gpq-verdict ${cls}"><b>${head}</b><span>${esc(sub)}</span></div>${gpDetail(g)}${canMark ? `<button class="btn btn-primary" style="width:100%;margin-top:12px" data-act="gp-mark2" data-id="${g.id}" data-w="${act}">${act === "out" ? "Mark OUT (let them leave)" : "Mark IN (returned)"}</button>` : ""}<button class="btn btn-ghost" style="width:100%;margin-top:8px" data-act="gp-scan">Scan another</button>`;
+  } catch (e) { const body = document.querySelector(".modal-b") || document.querySelector(".modal"); body.innerHTML = `<div class="gpq-verdict bad"><b>NOT FOUND</b><span>${esc(errMsg(e))}</span></div><button class="btn btn-ghost" style="width:100%;margin-top:10px" data-act="gp-scan">Try again</button>`; }
+}
+ACT["gp-mark2"] = async t => { const done = await busyBtn(t); try { await q(sb.rpc("gate_pass_mark", { p_id: t.dataset.id, p_what: t.dataset.w })); toast(t.dataset.w === "out" ? "Marked out" : "Marked in"); closeModal(); await refresh(); } catch (e) { toast(errMsg(e), "bad"); } finally { done(); } };
+ACT["gp-scan"] = async () => {
+  gpStop();
+  openModal({ title: "Scan gate pass", body: `<div class="gpq-cam"><video id="gp-vid" playsinline muted></video><i class="gpq-frame"></i></div><p id="gp-cammsg" class="muted" style="font-size:.8rem;text-align:center;margin:8px 0">Point the camera at the QR code.</p>
+  <form data-form="gp-code" novalidate class="row" style="gap:8px"><input class="input" name="code" placeholder="or type pass no, e.g. GP-1A2B3C" autocomplete="off" style="flex:1"><button class="btn btn-primary">Check</button></form>` });
+  const msg = t => { const m = document.getElementById("gp-cammsg"); if (m) m.textContent = t; };
+  if (!navigator.mediaDevices?.getUserMedia) return msg("Camera not available here. Type the pass number, or scan with your phone's camera app.");
+  if (!("BarcodeDetector" in window)) return msg("This browser cannot scan inside the app. Scan with your phone's camera app (it opens the pass), or type the pass number.");
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false }); S.ui.gpStream = stream; S.ui.gpScan = true;
+    const vid = document.getElementById("gp-vid"); if (!vid) return gpStop(); vid.srcObject = stream; await vid.play();
+    const det = new BarcodeDetector({ formats: ["qr_code"] });
+    const loop = async () => { if (!S.ui.gpScan || !document.getElementById("gp-vid")) return gpStop(); try { const r = await det.detect(vid); const k = r[0] && gpKeyOf(r[0].rawValue); if (k) return gpShow(k); } catch (_) { } setTimeout(loop, 250); };
+    loop();
+  } catch (e) { msg("Camera blocked. Allow camera access, or type the pass number."); }
+};
+FORM["gp-code"] = async v => { const k = gpKeyOf(v.code); if (!k) throw new Error("Enter the pass number from the pass, like GP-1A2B3C."); gpShow(k); };
+document.addEventListener("click", e => { if (S.ui?.gpScan && e.target.closest?.(".modal-x,[data-act='close-modal'],.modal-bg")) gpStop(); });
+
+/* opened from a scanned link: .../#gp=<id> */
+{
+  const grab = () => { const m = location.hash.match(/^#gp=([0-9a-f-]{6,36})/i); if (!m) return; try { sessionStorage.setItem("gp_pending", m[1]); } catch (_) { } history.replaceState(null, "", location.pathname + location.search); };
+  grab(); window.addEventListener("hashchange", grab);
+  setInterval(() => { let k = ""; try { k = sessionStorage.getItem("gp_pending") || ""; } catch (_) { } if (!k || !S.me || !S.settings) return; try { sessionStorage.removeItem("gp_pending"); } catch (_) { } gpShow(k); }, 700);
+}
 
 /* =====================================================================
    Effects: page entrance, count-up numbers, growing bars, ripples
