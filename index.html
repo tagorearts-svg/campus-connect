@@ -1634,6 +1634,22 @@ html.lite .lg-edu>g{animation:none}
   .tbl-wrap:not(.cards) td .btn{padding:4px 10px;min-height:30px}
 }
 
+/* ===== v65 login: fixed to the screen, never scrolls ===== */
+.login.lg-glass{position:fixed!important;inset:0;min-height:0!important;height:auto;overflow:hidden}
+@media(min-width:901px){.login.lg-glass{min-height:0!important}}
+.lg-card{scrollbar-width:none;overscroll-behavior:contain}
+.lg-card::-webkit-scrollbar{display:none}
+@media(min-width:700px){.lg-card{margin-top:0;max-height:calc(100% - 24px)}}
+@media(max-height:820px){
+  .lg-card{padding-top:16px;padding-bottom:14px}
+  .lg-card h2+p,.lg-card .lg-col{display:none}
+  .lg-card .field{margin-bottom:8px}
+  .lg-head{margin-bottom:0}
+  .lg-card input.input{height:44px}
+  .lg-hero{height:38vh;min-height:150px}
+}
+@media(max-height:620px){.lg-hero{display:none}.lg-card{border-radius:20px}}
+
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style>
 </head>
 <body>
