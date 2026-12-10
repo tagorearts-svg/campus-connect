@@ -4631,7 +4631,7 @@ function gpView() {
       ${fld({ n: "reason", l: "Reason", type: "textarea", req: true, full: true, ph: "Why do you need to leave the campus?", attrs: 'maxlength="300" rows="2"' })}</div>
       <div class="muted" style="font-size:.8rem">${isStu ? "Goes to your HOD, then the Principal." : "Goes to the Principal for approval."} Show the approved pass at the gate.</div>
       <button class="btn btn-primary" type="submit" data-busy="Sending…">Request gate pass</button></form></section>`;
-  const adminAll = me.role === "admin" ? `<section class="card stack"><h3 style="margin:0">All gate passes</h3>${all.length ? all.slice(0, 60).map(g => gpCard(g, { who: true })).join("") : empty("No gate passes yet.", "id")}</section>` : "";
+  const adminAll = me.role === "admin" ? `<section class="card stack"><h3 style="margin:0">All gate passes</h3>${all.length ? all.slice(0, 60).map(g => gpCard(g, { who: true, actions: `<button class="btn btn-ghost btn-sm" data-act="gp-edit" data-id="${g.id}">${icon("pencil", "sm")} Edit</button><button class="btn btn-ghost btn-sm" style="color:var(--bad,#D92D20)" data-act="gp-del" data-id="${g.id}">${icon("trash", "sm")} Delete</button>` })).join("") : empty("No gate passes yet.", "id")}</section>` : "";
   return `${pageHead("Gate pass", "Ask permission to go out during college hours. The Principal approves; gate security checks the approved pass.")}
   ${apprSec("Student passes waiting for you (HOD)", forHod)}${apprSec("Waiting for Principal approval", forPrin)}${form}
   ${me.role === "admin" ? adminAll : `<section class="card stack"><h3 style="margin:0">My gate passes</h3>${mine.length ? mine.map(g => gpCard(g)).join("") : empty("You have not asked for a gate pass yet.", "id")}</section>`}`;
@@ -4786,6 +4786,25 @@ document.addEventListener("click", e => { if (S.ui?.gpScan && e.target.closest?.
   grab(); window.addEventListener("hashchange", grab);
   setInterval(() => { let k = ""; try { k = sessionStorage.getItem("gp_pending") || ""; } catch (_) { } if (!k || !S.me || !S.settings) return; try { sessionStorage.removeItem("gp_pending"); } catch (_) { } gpShow(k); }, 700);
 }
+
+
+/* ----- admin: edit or delete any gate pass ----- */
+ACT["gp-edit"] = t => {
+  const g = (S.data.gatepasses || []).find(x => x.id === t.dataset.id); if (!g) return; S.ui.gpEdit = g.id;
+  openModal({ title: `Edit ${gpNo(g)} · ${g.person_name}`, body: `<form id="gp-edit" data-form="gp-edit" novalidate class="stack"><div class="form-grid">
+    ${fld({ n: "date", l: "Date", type: "date", req: true, val: g.pass_date })}
+    ${fld({ n: "shift", l: "Shift", opts: ["I Shift", "II Shift"], blank: "–", val: g.shift || "" })}
+    ${fld({ n: "out_time", l: "Out time", type: "time", req: true, val: (g.out_time || "").slice(0, 5) })}
+    ${fld({ n: "in_time", l: "In time", type: "time", val: (g.in_time || "").slice(0, 5) })}
+    ${fld({ n: "status", l: "Status", req: true, opts: Object.entries(GP_STATUS).map(([k, v]) => [k, v[0]]), val: g.status, full: true })}
+    ${fld({ n: "reason", l: "Reason", type: "textarea", req: true, full: true, val: g.reason, attrs: 'maxlength="300" rows="3"' })}</div></form>`,
+    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" form="gp-edit" type="submit" data-busy="Saving…">Save changes</button>` });
+};
+FORM["gp-edit"] = async (v, btn) => {
+  const done = await busyBtn(btn);
+  try { await q(sb.rpc("gate_pass_admin_save", { p_id: S.ui.gpEdit, p_date: v.date, p_shift: v.shift || null, p_out: v.out_time, p_in: v.in_time || null, p_reason: v.reason, p_status: v.status })); closeModal(); toast("Gate pass updated"); await refresh(); } finally { done(); }
+};
+ACT["gp-del"] = t => confirmBox("Delete this gate pass?", "It is removed for good, including its approval history. This cannot be undone.", "Delete", async () => { await q(sb.rpc("gate_pass_admin_delete", { p_id: t.dataset.id })); toast("Gate pass deleted"); await refresh(); }, true);
 
 /* =====================================================================
    Effects: page entrance, count-up numbers, growing bars, ripples
