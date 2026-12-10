@@ -1672,6 +1672,20 @@ html.lite .lg-edu>g{animation:none}
 .gp-scanbig span svg{width:26px;height:26px}
 .gp-scanbig b{font-size:1.1rem;align-self:end}.gp-scanbig small{opacity:.8;font-size:.76rem;align-self:start;font-weight:400}
 
+/* Fees: UPI pay, bulk bar, receipt */
+.pay-cta{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:linear-gradient(135deg,var(--sky-soft),var(--card));border:1px solid var(--sky)}
+.pay-row{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer;background:var(--card)}
+.pay-row:has(input:checked){border-color:var(--sky);background:var(--sky-soft)}
+.pay-row span{display:flex;flex-direction:column;min-width:0}.pay-row input{width:18px;height:18px}
+.pay-qr{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.qr-box{width:216px;height:216px;display:grid;place-items:center;background:#fff;border-radius:12px;padding:8px}
+.qr-box img,.qr-box canvas{display:block;max-width:100%}
+.pay-amt{font-size:1.6rem;font-weight:800;color:var(--ink)}
+.btn.disabled{opacity:.5;pointer-events:none}
+.fee-bulkbar{position:sticky;top:8px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--lemon-2);color:var(--lemon-ink);box-shadow:0 6px 18px rgba(11,37,69,.12)}
+.fee-bulkbar[hidden]{display:none}
+.rcpt-wrap{overflow-x:auto}
+@media (max-width:560px){.pay-qr{grid-template-columns:1fr;justify-items:center;text-align:center}.pay-qr .btn{width:100%;justify-content:center}.pay-cta .btn{width:100%;justify-content:center}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style>
 </head>
 <body>

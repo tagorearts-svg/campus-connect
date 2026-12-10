@@ -322,7 +322,7 @@ const FETCH = {
   events: () => q(sb.from("events").select("*").order("event_date")),
   regs: () => q(sb.from("event_registrations").select("*")),
   seats: async () => { const r = await q(sb.rpc("event_seat_counts")); const m = {}; (r || []).forEach(x => (m[x.event_id] = Number(x.taken))); return m; },
-  fees: () => fetchAll(() => sb.from("fee_records").select("*, student:people!fee_records_student_id_fkey(full_name,department_id,student_profiles(register_no,section_id))").order("due_date", { ascending: false })),
+  fees: () => fetchAll(() => sb.from("fee_records").select("*, student:people!fee_records_student_id_fkey(full_name,department_id,student_profiles(register_no,roll_no,section_id))").order("due_date", { ascending: false })),
   facTT: () => { const ids = myAllocations().map(a => a.id); return ids.length ? q(sb.from("timetables").select("*").in("class_subject_id", ids)) : []; },
   allTT: () => fetchAll(() => sb.from("timetables").select("*")),
   classAtt: () => fetchAll(() => sb.from("class_attendance_summary").select("*")),
@@ -938,28 +938,120 @@ ACT["ev-reg"] = t => {
 FORM.evreg = async (v, btn) => { const done = await busyBtn(btn); try { await q(sb.from("event_registrations").insert({ event_id: v.id, student_id: S.me.id, details: v.details || null })); } finally { done(); } closeModal(); toast("Registered"); refresh(); };
 ACT["ev-cancel"] = t => confirmBox("Cancel registration?", "You will lose your seat for this event.", "Cancel registration", async () => { await q(sb.from("event_registrations").delete().eq("event_id", t.dataset.id).eq("student_id", S.me.id)); toast("Registration cancelled", "info"); refresh(); });
 
-/* ---------- Fees ---------- */
+/* ---------- Fees (student): pay by UPI QR, upload proof, get receipt ---------- */
+const feeStu = f => one(f.student), feeSp = f => one(feeStu(f)?.student_profiles);
+const feeRoll = f => (feeSp(f)?.roll_no || feeSp(f)?.register_no || (S.me?.role === "student" ? (S.sp?.roll_no || S.sp?.register_no) : "") || "").toUpperCase();
+const UPI_VPA = () => S.settings?.upi_vpa || CFG.upiVpa || "tagorecollegeofartsa.62539388@hdfcbank";
+/* The college UPI ID is also fixed in config.js. If the database value is ever changed to something else, payments stop. */
+const upiLocked = () => !!(CFG.upiVpa && S.settings?.upi_vpa && S.settings.upi_vpa.trim().toLowerCase() !== String(CFG.upiVpa).trim().toLowerCase());
+const UPI_NAME = () => S.settings?.upi_name || "TAGORE EDUCATIONAL TRUST";
+function upiLink(amount, note, ref) {
+  const e = encodeURIComponent;
+  return `upi://pay?pa=${UPI_VPA().trim()}&pn=${e(UPI_NAME())}&am=${Number(amount).toFixed(2)}&cu=INR&mc=8220&tn=${e(note.slice(0, 50))}&tr=${e(ref)}`;
+}
+/* Indian number words: 7500 -> "Seven Thousand Five Hundred" */
+function inWords(n) {
+  const a = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"], b = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+  const two = x => x < 20 ? a[x] : b[Math.floor(x / 10)] + (x % 10 ? " " + a[x % 10] : ""), three = x => (x >= 100 ? a[Math.floor(x / 100)] + " Hundred" + (x % 100 ? " " : "") : "") + (x % 100 ? two(x % 100) : "");
+  let r = Math.floor(Number(n) || 0), p = Math.round(((Number(n) || 0) - r) * 100), out = [];
+  if (!r) out.push("Zero");
+  [[10000000, "Crore"], [100000, "Lakh"], [1000, "Thousand"]].forEach(([d, w]) => { if (r >= d) { out.push(two(Math.floor(r / d)) + " " + w); r %= d; } });
+  if (r) out.push(three(r));
+  return out.join(" ") + (p ? ` and ${two(p)} Paise` : "");
+}
+const feeSelectable = f => f.status === "due" && !["pending", "mismatch"].includes(f.verify_status);
+
 LOAD.student.fees = () => need(["fees"]);
 VIEWS.student.fees = () => {
   const fees = S.data.fees || [];
-  const total = fees.filter(f => f.status !== "waived").reduce((s, f) => s + Number(f.amount), 0), paid = fees.filter(f => f.status === "paid").reduce((s, f) => s + Number(f.amount), 0), dueList = fees.filter(f => f.status === "due");
-  return `${pageHead("Fees", `Academic year ${esc(S.settings.academic_year.replace("-", "–"))}`)}
-  <div class="grid g3">${stat("Total fees", inr(total), "", "wallet", "navy")}${stat("Paid", inr(paid), `${fees.filter(f => f.status === "paid").length} receipts`, "ok", "ok")}${stat("Pending dues", inr(total - paid), dueList[0] ? `Earliest due ${fmtDate(dueList.map(f => f.due_date).sort()[0])}` : "Nothing pending", "alert", total - paid ? "bad" : "ok")}</div>
-  ${dueList.length ? `<div class="alert warn">${icon("alert")}<div><b>${inr(total - paid)} pending</b><p>Pay at the college Accounts Section. Your receipt appears here once the office records the payment.</p></div></div>` : ""}
-  ${card("Fee details", table(["Particulars", ">Amount", "Due date", "Status", "Receipt", ""], fees.map(f => `<tr><td><b>${esc(f.fee_head)}</b></td><td class="r num">${inr(f.amount)}</td><td class="num">${fmtDate(f.due_date)}</td><td>${sbadge(f.status === "due" && f.due_date < TODAY ? "Overdue" : stLabel(f.status))}</td><td class="mono" style="font-size:.78rem">${esc(f.receipt_no || "–")}</td><td class="r">${f.status === "paid" ? `<button class="btn btn-ghost btn-sm" data-act="receipt" data-id="${f.id}">${icon("receipt", "sm")} Receipt</button>` : ""}</td></tr>`), "No fee records yet."))}`;
+  const total = fees.filter(f => f.status !== "waived").reduce((s, f) => s + Number(f.amount), 0), paid = fees.filter(f => f.status === "paid").reduce((s, f) => s + Number(f.amount), 0);
+  const payable = fees.filter(feeSelectable), payAmt = payable.reduce((s, f) => s + Number(f.amount), 0), waiting = fees.filter(f => f.verify_status === "pending" && f.status === "due");
+  const rej = fees.filter(f => f.verify_status === "rejected" && f.status === "due"), mis = fees.filter(f => f.verify_status === "mismatch");
+  const stCell = f => f.verify_status === "mismatch" ? badge("Amount mismatch", "bad") : f.status === "paid" && f.verify_status === "pending" ? badge("Paid · verifying", "info") : f.status === "due" && f.verify_status === "pending" ? badge("Waiting for check", "info") : sbadge(f.status === "due" && f.due_date < TODAY ? "Overdue" : stLabel(f.status));
+  return `${pageHead("Fees", `Academic year ${esc(S.settings.academic_year.replace("-", "–"))} · Roll No. ${esc((S.sp?.roll_no || S.sp?.register_no || "").toUpperCase())}`)}
+  <div class="grid g3">${stat("Total fees", inr(total), "", "wallet", "navy")}${stat("Paid", inr(paid), `${new Set(fees.filter(f => f.status === "paid").map(f => f.receipt_no)).size} receipts`, "ok", "ok")}${stat("Pending dues", inr(total - paid), payable[0] ? `Earliest due ${fmtDate(payable.map(f => f.due_date).sort()[0])}` : "Nothing pending", "alert", total - paid ? "bad" : "ok")}</div>
+  ${mis.length ? `<div class="alert bad">${icon("alert")}<div><b>Payment amount does not match</b><p>${mis.map(f => `${esc(f.fee_head)}: ${esc(f.review_note || "")}`).join("<br>")}. Please meet the accounts office with your payment screenshot.</p></div></div>` : ""}
+  ${payable.length && upiLocked() ? `<div class="alert bad">${icon("alert")}<div><b>Online payment is paused</b><p>Please pay at the college accounts office. Do not pay to any UPI ID sent by message.</p></div></div>` : ""}
+  ${payable.length && !upiLocked() ? `<section class="card pay-cta"><div><b style="font-size:1.05rem">Pay ${inr(payAmt)} by UPI</b><div class="muted" style="font-size:.84rem">Scan the QR with GPay, PhonePe, Paytm or any UPI app. The amount fills in by itself.</div></div><button class="btn btn-primary" data-act="fee-paynow">${icon("wallet", "sm")} Pay now</button></section>` : ""}
+  ${rej.length ? `<div class="alert bad">${icon("alert")}<div><b>Payment not accepted</b><p>${rej.map(f => `${esc(f.fee_head)}: ${esc(f.review_note || "could not be verified")}`).join("<br>")}. Please pay again or meet the accounts office.</p></div></div>` : ""}
+  ${waiting.length ? `<div class="alert info">${icon("info")}<div><p>The accounts office is checking your payment for ${waiting.map(f => esc(f.fee_head)).join(", ")}. Your receipt appears here once it is checked.</p></div></div>` : ""}
+  ${card("Fee details", table(["Particulars", ">Amount", "Due date", "Status", "Receipt", ""], fees.map(f => `<tr><td><b>${esc(f.fee_head)}</b></td><td class="r num">${inr(f.amount)}</td><td class="num">${fmtDate(f.due_date)}</td><td>${stCell(f)}</td><td class="mono" style="font-size:.78rem">${esc(f.receipt_no || "–")}</td><td class="r">${f.status === "paid" ? `<button class="btn btn-ghost btn-sm" data-act="receipt" data-id="${f.id}">${icon("receipt", "sm")} Receipt</button>` : feeSelectable(f) ? `<button class="btn btn-primary btn-sm" data-act="fee-paynow" data-id="${f.id}" ${upiLocked() ? "disabled" : ""}>Pay</button>` : ""}</td></tr>`), "No fee records yet."))}`;
 };
-function receiptHTML(f, studentName, reg) {
-  const st = S.settings;
-  return `<div style="max-width:560px;border:1px solid #CBD6E4;border-radius:12px;padding:24px"><h1>${esc(st.college_name.toUpperCase())}</h1><p class="m">${esc(st.college_place)}${st.affiliation ? " · " + esc(st.affiliation) : ""}</p><h2 style="font-size:15px;margin:18px 0 10px">FEE RECEIPT</h2>
-  <table><tr><th>Receipt No.</th><td>${esc(f.receipt_no)}</td></tr><tr><th>Date</th><td>${fmtDate(f.paid_on)}</td></tr><tr><th>Name</th><td>${esc(studentName)}</td></tr><tr><th>Register No.</th><td>${esc(reg || "")}</td></tr><tr><th>Particulars</th><td>${esc(f.fee_head)}</td></tr><tr><th>Payment mode</th><td>${esc(f.payment_mode || "")}</td></tr><tr><th>Amount paid</th><td><b>${inr(f.amount)}</b></td></tr></table>
-  <p class="m" style="margin-top:16px">Computer-generated receipt from Tagore Connect.</p></div>`;
+
+/* Pay modal: choose fees -> QR with the amount -> UTR, UPI ID, screenshot -> receipt */
+ACT["fee-paynow"] = t => {
+  if (upiLocked()) { toast("Online payment is paused. Please pay at the accounts office.", "bad"); return; }
+  const list = (S.data.fees || []).filter(feeSelectable); if (!list.length) return;
+  const pre = t.dataset.id ? new Set([t.dataset.id]) : new Set(list.map(f => f.id));
+  openModal({ title: "Pay fees by UPI", wide: true, body: `<form id="upi-form" data-form="upipay" novalidate class="stack">
+    <div class="stack" style="gap:6px">${list.map(f => `<label class="pay-row"><input type="checkbox" name="fee_${f.id}" value="${f.id}" data-amt="${f.amount}" ${pre.has(f.id) ? "checked" : ""} data-paysel="1"><span><b>${esc(f.fee_head)}</b><small class="muted">Due ${fmtDate(f.due_date)}</small></span><b class="num">${inr(f.amount)}</b></label>`).join("")}</div>
+    <div class="pay-qr"><div id="upi-qr" class="qr-box"></div><div class="stack" style="gap:6px;min-width:0">
+      <div class="muted" style="font-size:.8rem">Amount to pay</div><div id="upi-amt" class="pay-amt">₹0</div>
+      <div class="muted" style="font-size:.8rem">Pay to</div><div><b>${esc(UPI_NAME())}</b><div class="mono" style="font-size:.78rem;word-break:break-all">${esc(UPI_VPA())}</div></div>
+      <a class="btn btn-primary" id="upi-open" href="#" rel="noopener">${icon("wallet", "sm")} Open UPI app</a>
+      <span class="hint">On a phone, tap “Open UPI app”. On a computer, scan the QR with your phone.</span></div></div>
+    <div class="alert warn">${icon("shield")}<div><b>Check before you pay</b><p>Your UPI app must show <b>${esc(UPI_NAME())}</b> and the UPI ID ending <b>${esc(UPI_VPA().slice(-22))}</b>, with the amount <b>exactly as shown here</b>. Never pay to a QR or UPI ID sent on WhatsApp or SMS. The bank report is matched with every payment, so a wrong amount or UTR is caught.</p></div></div>
+    <div class="note-box"><b>After paying</b><span class="hint">Copy the UPI transaction ID (UTR / reference no., usually 12 digits) from your payment app and take a screenshot of the success screen.</span></div>
+    <div class="form-grid">
+    ${fld({ n: "txn", l: "UPI transaction ID (UTR)", req: true, ph: "e.g. 634460803859", attrs: 'autocomplete="off" inputmode="text" maxlength="35" data-pattern="^[A-Za-z0-9 ]{6,35}$" data-msg="Use the 12-digit UTR / reference number from your UPI app."' })}
+    ${fld({ n: "payer", l: "Your UPI ID", req: true, ph: "e.g. 98xxxxxx10@okaxis", attrs: 'autocomplete="off" maxlength="60" data-pattern="^[A-Za-z0-9._-]{2,}@[A-Za-z0-9.-]{2,}$" data-msg="Enter your UPI ID, like name@okaxis."' })}
+    <div class="field full" data-f="shot"><label for="f-shot">Payment screenshot <span class="req">*</span></label><input class="input" type="file" id="f-shot" name="shot" accept=".jpg,.jpeg,.png,.webp,.heic,.pdf" data-maxmb="5" required><span class="hint">JPG or PNG, up to 5 MB.</span><span class="msg"></span></div>
+    </div></form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="upi-form" data-busy="Submitting…">Submit payment</button>` });
+  S.ui.upiRef = "TC" + Date.now().toString(36).toUpperCase();
+  payPaint();
+};
+function payPaint() {
+  const form = document.getElementById("upi-form"); if (!form) return;
+  const sel = [...form.querySelectorAll("[data-paysel]:checked")], amt = sel.reduce((s, el) => s + Number(el.dataset.amt), 0);
+  const note = `Fees ${(S.sp?.roll_no || S.sp?.register_no || "").toUpperCase()} ${S.me.full_name}`.trim(), link = upiLink(amt, note, S.ui.upiRef);
+  document.getElementById("upi-amt").textContent = inr(amt);
+  const a = document.getElementById("upi-open"); a.href = amt ? link : "#"; a.classList.toggle("disabled", !amt);
+  const box = document.getElementById("upi-qr"); box.innerHTML = "";
+  if (!amt) { box.innerHTML = `<span class="muted" style="font-size:.8rem;text-align:center">Tick a fee to see the QR</span>`; return; }
+  if (window.QRCode) new QRCode(box, { text: link, width: 200, height: 200, colorDark: "#0B2545", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+  else box.innerHTML = `<span class="muted" style="font-size:.8rem">QR could not load. Use “Open UPI app”.</span>`;
+}
+document.addEventListener("change", e => { if (e.target.dataset?.paysel) payPaint(); });
+FORM.upipay = async (v, btn, form) => {
+  const ids = [...form.querySelectorAll("[data-paysel]:checked")].map(el => el.value);
+  if (!ids.length) throw new Error("Tick at least one fee.");
+  const file = v.shot; if (!file) throw new Error("Upload the payment screenshot.");
+  const done = await busyBtn(btn); let res;
+  try {
+    const path = `${S.me.id}/${Date.now()}-${safeName(file.name)}`;
+    const up = await sb.storage.from("fee-proofs").upload(path, file, { upsert: false, contentType: file.type || undefined }); if (up.error) throw up.error;
+    res = await q(sb.rpc("fee_submit_payment", { p_ids: ids, p_txn: v.txn, p_payer_upi: v.payer, p_proof: path }));
+  } finally { done(); }
+  closeModal(); await refresh();
+  if (res?.receipt_no) { toast("Payment submitted. Here is your receipt."); const f = (S.data.fees || []).find(x => x.receipt_no === res.receipt_no); if (f) ACT.receipt({ dataset: { id: f.id } }); }
+  else toast("Payment submitted. The accounts office will check it and issue your receipt.", "info");
+};
+
+/* Receipt in the college's own layout; one payment can cover several fees */
+function receiptHTML(f, studentName, roll) {
+  const st = S.settings, rows = f.receipt_no ? (S.data.fees || []).filter(x => x.receipt_no === f.receipt_no) : [f], items = rows.length ? rows : [f];
+  const amt = items.reduce((s, x) => s + Number(x.amount), 0), sec = feeSp(f)?.section_id || (S.me?.role === "student" ? S.sp?.section_id : null);
+  const cls = sec ? sectionLabel(sec) : "", mode = f.payment_mode || "Cash", upi = mode === "UPI" && f.upi_txn;
+  const verified = f.verify_status === "pending" ? `<div style="margin-top:12px;padding:8px 10px;border:1.5px dashed #A15C00;border-radius:8px;font-size:12px;color:#A15C00;font-weight:700;text-align:center">PROVISIONAL RECEIPT · valid after the accounts office matches this UTR and amount with the bank</div>` : f.verify_status === "verified" ? `<div style="margin-top:10px;font-size:12px;color:#137A3F">✔ Payment verified by accounts${f.verified_at ? " on " + fmtDate(f.verified_at.slice(0, 10)) : ""}</div>` : "";
+  return `<div class="rcpt" style="max-width:640px;border:1px solid #CBD6E4;border-radius:12px;padding:24px;background:#fff;color:#0E1B2E;font-family:Inter,system-ui,sans-serif">
+  <div style="text-align:center"><div style="font-size:19px;font-weight:800;letter-spacing:.2px">${esc(st.college_name)}</div><div style="font-size:12px;color:#5A6A80">${esc(st.receipt_address || st.college_place || "")}</div>${st.affiliation ? `<div style="font-size:11px;color:#5A6A80">${esc(st.affiliation)}</div>` : ""}
+  <div style="display:inline-block;margin-top:12px;font-weight:800;letter-spacing:2px;border-bottom:2px solid #0E1B2E">RECEIPT</div></div>
+  <div style="display:flex;justify-content:space-between;margin:14px 0 10px;font-size:13px"><span>Rt.No : <b>${esc(f.receipt_no || "–")}</b></span><span>Date : <b>${fmtDate(f.paid_on)}</b></span></div>
+  <p style="font-size:14px;line-height:2">Received with thanks from Thiru / Selvi <b style="border-bottom:1px dotted #0E1B2E">${esc(studentName)}${cls ? " · " + esc(cls) : ""}</b> (Roll No. <b>${esc(roll || "")}</b>)
+  a sum of Rupees <b style="border-bottom:1px dotted #0E1B2E">${esc(inWords(amt))} Only</b>
+  by <b>${esc(mode)}</b>${upi ? ` on Txn No. <b class="mono">${esc(f.upi_txn)}</b>` : ""} dated <b>${fmtDate(f.paid_on)}</b>
+  towards <b>${items.map(x => esc(x.fee_head)).join(", ")}</b>${st.academic_year ? ` (${esc(st.academic_year)})` : ""}.</p>
+  ${items.length > 1 ? `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:6px 0">${items.map(x => `<tr><td style="border:1px solid #CBD6E4;padding:5px 8px">${esc(x.fee_head)}</td><td style="border:1px solid #CBD6E4;padding:5px 8px;text-align:right">${inr(x.amount)}</td></tr>`).join("")}</table>` : ""}
+  ${upi && f.payer_upi ? `<div style="font-size:12px;color:#5A6A80">Paid from UPI ID: ${esc(f.payer_upi)}</div>` : ""}
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:22px"><div style="border:1.5px solid #0E1B2E;padding:6px 14px;font-weight:800;font-size:16px">Rs. ${Number(amt).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div><div style="font-size:12px">Cashier</div><div style="font-size:12px">Accountant / FO</div></div>
+  ${verified}<div style="margin-top:12px;font-size:11px;color:#5A6A80">Computer-generated receipt from Tagore Connect.</div></div>`;
 }
 ACT.receipt = t => {
-  const f = (S.data.fees || []).find(x => x.id === t.dataset.id);
-  const st = one(f.student), name = st?.full_name || S.me.full_name, reg = one(st?.student_profiles)?.register_no || S.sp?.register_no;
-  openModal({ title: "Fee receipt", body: receiptHTML(f, name, reg).replace(/class="m"/g, 'class="muted"').replace("<table>", '<div class="tbl-wrap"><table>').replace("</table>", "</table></div>"), foot: `<button class="btn btn-ghost" data-act="close-modal">Close</button><button class="btn btn-primary" data-act="print-receipt" data-id="${f.id}">${icon("download", "sm")} Print / save as PDF</button>`, wide: true });
+  const f = (S.data.fees || []).find(x => x.id === t.dataset.id); if (!f) return;
+  const name = feeStu(f)?.full_name || S.me.full_name;
+  openModal({ title: "Fee receipt", body: `<div class="rcpt-wrap">${receiptHTML(f, name, feeRoll(f))}</div>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Close</button><button class="btn btn-primary" data-act="print-receipt" data-id="${f.id}">${icon("download", "sm")} Print / save as PDF</button>`, wide: true });
 };
-ACT["print-receipt"] = t => { const f = (S.data.fees || []).find(x => x.id === t.dataset.id); const st = one(f.student); printHTML("Receipt " + f.receipt_no, receiptHTML(f, st?.full_name || S.me.full_name, one(st?.student_profiles)?.register_no || S.sp?.register_no)); };
+ACT["print-receipt"] = t => { const f = (S.data.fees || []).find(x => x.id === t.dataset.id); if (!f) return; printHTML("Receipt " + (f.receipt_no || ""), receiptHTML(f, feeStu(f)?.full_name || S.me.full_name, feeRoll(f))); };
 
 /* ---------- Digital ID ---------- */
 VIEWS.student.idcard = () => {
@@ -1613,25 +1705,176 @@ FORM.circular = async (v, btn) => {
   toast("Circular published"); refresh();
 };
 
-/* ---------- Fees ---------- */
+/* ---------- Fees (admin / accounts) ---------- */
 LOAD.admin.fees = () => need(["fees"]);
+const feeMgr = () => S.me?.role === "admin" || canManage("fees");
+const feeSel = () => (S.ui.feeSel ||= new Set());
 VIEWS.admin.fees = () => {
-  const f = S.ui.fSt || "due", qq = (S.ui.crudQ || "").toLowerCase(), all = S.data.fees || [];
-  const fD = S.ui.feeDept || "", fY = S.ui.feeYear || "", fC = S.ui.feeSec || "", secOf = x => byId(L.sections, one(one(x.student)?.student_profiles)?.section_id);
-  const list = all.filter(x => (f === "all" || x.status === f) && (!fD || one(x.student)?.department_id === fD) && (!fY || String(secOf(x)?.year) === fY) && (!fC || secOf(x)?.id === fC) && (!qq || ((one(x.student)?.full_name || "") + (one(one(x.student)?.student_profiles)?.register_no || "") + x.fee_head).toLowerCase().includes(qq)));
+  const f = S.ui.fSt || "due", qq = (S.ui.crudQ || "").toLowerCase().replace(/\s/g, ""), all = S.data.fees || [], mg = feeMgr();
+  const fD = S.ui.feeDept || "", fY = S.ui.feeYear || "", fC = S.ui.feeSec || "", secOf = x => byId(L.sections, feeSp(x)?.section_id);
+  const toVerify = all.filter(x => ["pending", "mismatch"].includes(x.verify_status)), misN = all.filter(x => x.verify_status === "mismatch").length;
+  const inTab = x => f === "all" || (f === "verify" ? ["pending", "mismatch"].includes(x.verify_status) : x.status === f);
+  const list = all.filter(x => inTab(x) && (!fD || feeStu(x)?.department_id === fD) && (!fY || String(secOf(x)?.year) === fY) && (!fC || secOf(x)?.id === fC) && (!qq || ((feeStu(x)?.full_name || "") + (feeSp(x)?.roll_no || "") + (feeSp(x)?.register_no || "") + x.fee_head + (x.upi_txn || "") + (x.receipt_no || "")).toLowerCase().replace(/\s/g, "").includes(qq)));
   const sum = s => all.filter(x => x.status === s).reduce((t, x) => t + Number(x.amount), 0);
-  return `${pageHead("Fees", "Add fee demands, record payments and issue receipts.", `<button class="btn btn-primary" data-act="fee-new">${icon("plus", "sm")} Add fee</button>`)}
-  <div class="grid g3">${stat("Pending", inr(sum("due")), `${all.filter(x => x.status === "due").length} records`, "alert", "warn")}${stat("Collected", inr(sum("paid")), `${all.filter(x => x.status === "paid").length} receipts`, "ok", "ok")}${stat("Waived", inr(sum("waived")), "", "wallet", "")}</div>
-  <section class="card stack"><div class="row between">${chips("fSt", [["due", "Pending"], ["paid", "Paid"], ["waived", "Waived"], ["all", "All"]], f)}${searchBox("Search student or fee")}</div>
-  <div class="row" style="gap:8px;flex-wrap:wrap"><select class="input" data-ui="feeDept" aria-label="Department" style="max-width:220px"><option value="">All departments</option>${deptOpts().map(([k, l]) => `<option value="${k}" ${fD === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select><select class="input" data-ui="feeYear" aria-label="Year" style="max-width:140px"><option value="">All years</option>${[1, 2, 3, 4].map(y => `<option value="${y}" ${fY === String(y) ? "selected" : ""}>${ROMAN[y]} year</option>`).join("")}</select><select class="input" data-ui="feeSec" aria-label="Class" style="max-width:240px"><option value="">All classes</option>${secOpts().map(([k, l]) => `<option value="${k}" ${fC === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>${fD || fY || fC ? `<span class="muted" style="align-self:center">${list.length} records · ${inr(list.reduce((t, x) => t + Number(x.amount), 0))}</span>` : ""}</div>
-  ${table(["Student", "Particulars", ">Amount", "Due", "Status", ""], list.slice(0, 500).map(x => { const st = one(x.student); return `<tr><td><b>${esc(st?.full_name || "")}</b><div class="faint mono" style="font-size:.74rem">${esc(one(st?.student_profiles)?.register_no || "")}</div></td><td>${esc(x.fee_head)}</td><td class="r num">${inr(x.amount)}</td><td class="num">${fmtDate(x.due_date)}</td><td>${sbadge(x.status === "due" && x.due_date < TODAY ? "Overdue" : stLabel(x.status))}${x.receipt_no ? `<div class="faint mono" style="font-size:.72rem">${esc(x.receipt_no)}</div>` : ""}</td><td class="r"><div class="row fee-acts" style="justify-content:flex-end">${x.status === "due" ? `<button class="btn btn-primary btn-sm" data-act="fee-pay" data-id="${x.id}">Record payment</button><button class="btn btn-ghost btn-sm" data-act="fee-waive" data-id="${x.id}">Waive</button>` : x.status === "paid" ? `<button class="btn btn-ghost btn-sm" data-act="receipt" data-id="${x.id}">${icon("receipt", "sm")} Receipt</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="fee-edit" data-id="${x.id}" aria-label="Edit">${icon("pencil", "sm")} Edit</button><button class="btn btn-ghost btn-sm" data-act="fee-del" data-id="${x.id}" aria-label="Remove">${icon("trash", "sm")}</button></div></td></tr>`; }), all.length ? "No matches." : "No fee records yet.")}</section>`;
+  const sel = feeSel(); [...sel].forEach(id => { if (!list.some(x => x.id === id)) sel.delete(id); });
+  const shown = list.slice(0, 500), allOn = shown.length && shown.every(x => sel.has(x.id));
+  const stCell = x => (x.verify_status === "mismatch" ? badge(`Bank got ${inr(x.bank_amount ?? 0)}`, "bad") + " " : x.verify_status === "pending" ? badge(x.bank_checked_at ? "UTR not in bank report" : "To verify", "warn") + " " : x.verify_status === "rejected" && x.status === "due" ? badge("Proof rejected", "bad") + " " : "") + sbadge(x.status === "due" && x.due_date < TODAY ? "Overdue" : stLabel(x.status));
+  const upiCell = x => x.upi_txn ? `<div class="faint mono" style="font-size:.72rem">UTR ${esc(x.upi_txn)}${x.payer_upi ? " · " + esc(x.payer_upi) : ""}</div>` : "";
+  const acts = x => `${x.proof_path ? `<button class="btn btn-ghost btn-sm" data-act="open-stored" data-bucket="fee-proofs" data-path="${esc(x.proof_path)}">${icon("eye", "sm")} Screenshot</button>` : ""}${mg && ["pending", "mismatch"].includes(x.verify_status) ? `<button class="btn btn-primary btn-sm" data-act="fee-verify" data-id="${x.id}">Verify</button><button class="btn btn-ghost btn-sm" data-act="fee-reject" data-id="${x.id}">Reject</button>` : ""}${mg && x.status === "due" && !["pending", "mismatch"].includes(x.verify_status) ? `<button class="btn btn-primary btn-sm" data-act="fee-pay" data-id="${x.id}">Record payment</button><button class="btn btn-ghost btn-sm" data-act="fee-waive" data-id="${x.id}">Waive</button>` : ""}${x.status === "paid" ? `<button class="btn btn-ghost btn-sm" data-act="receipt" data-id="${x.id}">${icon("receipt", "sm")} Receipt</button>` : ""}${mg ? `<button class="btn btn-ghost btn-sm" data-act="fee-edit" data-id="${x.id}" aria-label="Edit">${icon("pencil", "sm")} Edit</button><button class="btn btn-ghost btn-sm" data-act="fee-del" data-id="${x.id}" aria-label="Remove">${icon("trash", "sm")}</button>` : ""}`;
+  const head = `<button class="btn btn-ghost" data-act="fee-xlsx">${icon("download", "sm")} Excel</button>${mg ? `<button class="btn btn-ghost" data-act="fee-bank">${icon("check", "sm")} Match bank report</button><button class="btn btn-ghost" data-act="fee-bulk">${icon("upload", "sm")} Bulk update</button>` : ""}${S.me?.role === "admin" ? `<button class="btn btn-ghost" data-act="fee-upi">${icon("wallet", "sm")} UPI &amp; receipt</button>` : ""}${mg ? `<button class="btn btn-primary" data-act="fee-new">${icon("plus", "sm")} Add fee</button>` : ""}`;
+  return `${pageHead("Fees", mg ? "Add fees, check UPI payments, record payments and issue receipts." : "Fee records (view only).", head)}
+  ${upiLocked() ? `<div class="alert bad">${icon("alert")}<div><b>Online payments are stopped</b><p>The college UPI ID in the database (<span class="mono">${esc(S.settings.upi_vpa)}</span>) is not the one fixed in config.js (<span class="mono">${esc(CFG.upiVpa)}</span>). Students cannot pay until they match. If you did not make this change, check UPI &amp; receipt → change history now.</p></div></div>` : ""}
+  ${misN ? `<div class="alert bad">${icon("alert")}<div><b>${misN} payment${misN > 1 ? "s" : ""} with amount mismatch</b><p>The bank received a different amount from the fee total. Open the To verify tab.</p></div></div>` : ""}
+  <div class="grid g3">${stat("Pending", inr(sum("due")), `${all.filter(x => x.status === "due").length} records`, "alert", "warn")}${stat("Collected", inr(sum("paid")), `${all.filter(x => x.status === "paid").length} paid`, "ok", "ok")}${stat("UPI to verify", String(toVerify.length), toVerify.length ? inr(toVerify.reduce((t, x) => t + Number(x.amount), 0)) : "All checked", "receipt", toVerify.length ? "warn" : "ok")}</div>
+  <section class="card stack"><div class="row between">${chips("fSt", [["due", "Pending"], ["verify", `To verify${toVerify.length ? " (" + toVerify.length + ")" : ""}`], ["paid", "Paid"], ["waived", "Waived"], ["all", "All"]], f)}${searchBox("Search name, roll no., UTR")}</div>
+  <div class="row" style="gap:8px;flex-wrap:wrap"><select class="input" data-ui="feeDept" aria-label="Department" style="max-width:220px"><option value="">All departments</option>${deptOpts().map(([k, l]) => `<option value="${k}" ${fD === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select><select class="input" data-ui="feeYear" aria-label="Year" style="max-width:140px"><option value="">All years</option>${[1, 2, 3, 4].map(y => `<option value="${y}" ${fY === String(y) ? "selected" : ""}>${ROMAN[y]} year</option>`).join("")}</select><select class="input" data-ui="feeSec" aria-label="Class" style="max-width:240px"><option value="">All classes</option>${secOpts().map(([k, l]) => `<option value="${k}" ${fC === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select><span class="muted" style="align-self:center">${list.length} records · ${inr(list.reduce((t, x) => t + Number(x.amount), 0))}</span></div>
+  ${mg ? `<div class="fee-bulkbar" id="fee-bulkbar" ${sel.size ? "" : "hidden"}><b id="fee-selcount">${sel.size} selected</b><div class="row" style="gap:6px;flex-wrap:wrap">${f === "verify" ? `<button class="btn btn-primary btn-sm" data-act="fee-bulkdo" data-do="verify">Verify</button>` : ""}<button class="btn btn-primary btn-sm" data-act="fee-bulkdo" data-do="paid">Mark paid</button><button class="btn btn-ghost btn-sm" data-act="fee-bulkdo" data-do="due">Mark pending</button><button class="btn btn-ghost btn-sm" data-act="fee-bulkdo" data-do="waive">Waive</button><button class="btn btn-ghost btn-sm" data-act="fee-bulkdo" data-do="date">Change due date</button><button class="btn btn-ghost btn-sm" data-act="fee-bulkdo" data-do="amount">Change amount</button><button class="btn btn-bad btn-sm" data-act="fee-bulkdo" data-do="delete">${icon("trash", "sm")} Delete</button><button class="btn btn-ghost btn-sm" data-act="fee-selclear">Clear</button></div></div>` : ""}
+  ${mg && shown.length ? `<label class="row" style="gap:8px;font-size:.84rem;width:fit-content;cursor:pointer"><input type="checkbox" data-feeall="1" ${allOn ? "checked" : ""}> Select all ${shown.length} shown</label>` : ""}
+  ${table([...(mg ? [""] : []), "Student", "Particulars", ">Amount", "Due", "Status", ""], shown.map(x => { const st = feeStu(x); return `<tr>${mg ? `<td><input type="checkbox" data-feesel="${x.id}" ${sel.has(x.id) ? "checked" : ""} aria-label="Select"></td>` : ""}<td><b>${esc(st?.full_name || "")}</b><div class="faint mono" style="font-size:.74rem">Roll ${esc(feeRoll(x) || "–")}${secOf(x) ? " · " + esc(sectionLabel(secOf(x))) : ""}</div></td><td>${esc(x.fee_head)}${upiCell(x)}${x.review_note ? `<div class="faint" style="font-size:.72rem">${esc(x.review_note)}</div>` : ""}</td><td class="r num">${inr(x.amount)}</td><td class="num">${fmtDate(x.due_date)}</td><td>${stCell(x)}${x.receipt_no ? `<div class="faint mono" style="font-size:.72rem">${esc(x.receipt_no)}</div>` : ""}</td><td class="r"><div class="row fee-acts" style="justify-content:flex-end">${acts(x)}</div></td></tr>`; }), all.length ? "No matches." : "No fee records yet.")}${list.length > 500 ? `<p class="muted">Showing the first 500. Use the filters or search to narrow down.</p>` : ""}</section>`;
 };
-const FEE_TARGETS = [["class", "One class"], ["dept", "A whole department"], ["deptyear", "A department and year"], ["year", "One year, all departments"], ["all", "Every student in the college"], ["one", "One student (by register number)"]];
+/* selection without re-drawing the page */
+function feeBar() { const n = feeSel().size, bar = document.getElementById("fee-bulkbar"); if (bar) { bar.hidden = !n; document.getElementById("fee-selcount").textContent = `${n} selected`; } }
+document.addEventListener("change", e => {
+  const id = e.target.dataset?.feesel;
+  if (id) { e.target.checked ? feeSel().add(id) : feeSel().delete(id); feeBar(); return; }
+  if (e.target.dataset?.feeall) { const on = e.target.checked; document.querySelectorAll("[data-feesel]").forEach(c => { c.checked = on; on ? feeSel().add(c.dataset.feesel) : feeSel().delete(c.dataset.feesel); }); feeBar(); }
+});
+ACT["fee-selclear"] = () => { feeSel().clear(); rerender(); };
+async function feeUpdateIds(ids, row) { for (let i = 0; i < ids.length; i += 200) await q(sb.from("fee_records").update(row).in("id", ids.slice(i, i + 200))); }
+ACT["fee-bulkdo"] = t => {
+  const ids = [...feeSel()], n = ids.length, d = t.dataset.do; if (!n) return;
+  const recs = (S.data.fees || []).filter(x => feeSel().has(x.id)), total = recs.reduce((s, x) => s + Number(x.amount), 0), lbl = `${n} fee record${n > 1 ? "s" : ""} (${inr(total)})`;
+  const after = msg => { feeSel().clear(); closeModal(); toast(msg); refresh(); };
+  if (d === "verify") return confirmBox("Verify these UPI payments?", `${lbl}. Check the screenshots and UTR numbers against the bank statement first.`, "Verify", async () => { const p = recs.filter(x => ["pending", "mismatch"].includes(x.verify_status)).map(x => x.id); await q(sb.rpc("fee_verify", { p_ids: p, p_ok: true, p_note: null })); after(`${p.length} payment${p.length === 1 ? "" : "s"} verified`); }, false);
+  if (d === "waive") return confirmBox("Waive these fees?", `${lbl}. Students will no longer owe them.`, "Waive", async () => { await feeUpdateIds(ids, { status: "waived", payment_mode: null, paid_on: null, receipt_no: null }); after("Fees waived"); }, false);
+  if (d === "due") return confirmBox("Mark these as pending?", `${lbl}. Any receipts on them are cancelled.`, "Mark pending", async () => { await feeUpdateIds(ids, { status: "due", payment_mode: null, paid_on: null, receipt_no: null, verify_status: null }); after("Marked pending"); }, false);
+  if (d === "delete") return confirmBox("Delete these fee records?", `${lbl}. They are deleted for good, with their receipts. This cannot be undone.`, "Delete", async () => { for (let i = 0; i < n; i += 200) await q(sb.from("fee_records").delete().in("id", ids.slice(i, i + 200))); after("Deleted"); });
+  const body = d === "paid" ? `${fld({ n: "mode", l: "Payment mode", req: true, opts: ["Cash", "UPI", "Card", "Bank transfer", "Demand draft", "Cheque"] })}${fld({ n: "paid_on", l: "Paid on", type: "date", req: true, val: TODAY })}<p class="muted">Each record gets its own receipt number.</p>`
+    : d === "date" ? fld({ n: "due_date", l: "New due date", type: "date", req: true }) : fld({ n: "amount", l: "New amount (₹)", type: "number", req: true, attrs: 'min="1" step="0.01"' });
+  openModal({ title: { paid: "Mark paid", date: "Change due date", amount: "Change amount" }[d] + ` · ${n} selected`, body: `<form id="feeb-form" data-form="feebulkdo" novalidate class="stack"><input type="hidden" name="do" value="${d}">${body}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="feeb-form" data-busy="Saving…">Save</button>` });
+};
+FORM.feebulkdo = async (v, btn) => {
+  const ids = [...feeSel()], d = v.do;
+  const row = d === "paid" ? { status: "paid", payment_mode: v.mode, paid_on: v.paid_on } : d === "date" ? { due_date: v.due_date } : { amount: Number(v.amount) };
+  if (d === "amount" && !(row.amount > 0)) throw new Error("Enter an amount above zero.");
+  const done = await busyBtn(btn);
+  try { await feeUpdateIds(d === "paid" ? (S.data.fees || []).filter(x => feeSel().has(x.id) && x.status !== "paid").map(x => x.id) : ids, row); } finally { done(); }
+  feeSel().clear(); closeModal(); toast("Updated"); refresh();
+};
+
+/* Verify / reject a UPI payment (all fees under the same UTR together) */
+const feeDl = rows => `<dl style="display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:10px 16px;margin:0">${rows.map(([k, v]) => `<dt class="muted">${k}</dt><dd style="margin:0;font-weight:600;min-width:0;overflow-wrap:anywhere">${v || '<span class="faint">–</span>'}</dd>`).join("")}</dl>`;
+const feeGroup = id => { const x = (S.data.fees || []).find(f => f.id === id); return x ? (S.data.fees || []).filter(f => ["pending", "mismatch"].includes(f.verify_status) && f.student_id === x.student_id && (f.upi_txn || "") === (x.upi_txn || "")) : []; };
+ACT["fee-verify"] = t => { const g = feeGroup(t.dataset.id); if (!g.length) return; const x = g[0];
+  openModal({ title: "Verify UPI payment", body: `<div class="stack">${feeDl([["Student", `${esc(feeStu(x)?.full_name || "")} · Roll ${esc(feeRoll(x))}`], ["Fees", g.map(f => `${esc(f.fee_head)} (${inr(f.amount)})`).join("<br>")], ["Total", `<b>${inr(g.reduce((s, f) => s + Number(f.amount), 0))}</b>`], ["UTR / Txn ID", `<span class="mono">${esc(x.upi_txn || "")}</span>`], ["Paid from", esc(x.payer_upi || "")], ["Bank report", x.bank_amount != null ? `${inr(x.bank_amount)} received${Number(x.bank_amount) !== g.reduce((s, f) => s + Number(f.amount), 0) ? ' <span class="badge bad">does not match</span>' : ""}` : x.bank_checked_at ? '<span class="badge warn">UTR not found in bank report</span>' : "Not matched yet"], ["Submitted", x.submitted_at ? fmtDate(x.submitted_at.slice(0, 10)) : ""]])}
+    ${x.proof_path ? `<button class="btn btn-ghost" data-act="open-stored" data-bucket="fee-proofs" data-path="${esc(x.proof_path)}">${icon("eye", "sm")} Open screenshot</button>` : ""}<p class="muted">Match the UTR and amount with the HDFC SmartHub Vyapar / bank statement before verifying.</p></div>`,
+    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-ghost" data-act="fee-reject" data-id="${x.id}">Reject</button><button class="btn btn-primary" data-act="fee-verify-yes" data-id="${x.id}">Verify</button>` }); };
+ACT["fee-verify-yes"] = async t => { const g = feeGroup(t.dataset.id); try { await q(sb.rpc("fee_verify", { p_ids: g.map(f => f.id), p_ok: true, p_note: null })); closeModal(); toast("Payment verified"); refresh(); } catch (e) { toast(errMsg(e), "bad"); } };
+ACT["fee-reject"] = t => openModal({ title: "Reject UPI payment", body: `<form id="frej-form" data-form="feereject" novalidate class="stack"><input type="hidden" name="id" value="${t.dataset.id}"><p class="muted">The fee goes back to pending, the receipt is cancelled, and the student sees your reason.</p>${fld({ n: "note", l: "Reason", type: "textarea", req: true, ph: "e.g. UTR not found in bank statement", attrs: 'maxlength="200"' })}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-bad" type="submit" form="frej-form">Reject</button>` });
+FORM.feereject = async (v, btn) => { const g = feeGroup(v.id); const done = await busyBtn(btn); try { await q(sb.rpc("fee_verify", { p_ids: g.map(f => f.id), p_ok: false, p_note: v.note })); } finally { done(); } closeModal(); toast("Payment rejected", "info"); refresh(); };
+
+/* UPI and receipt settings (admin) */
+ACT["fee-upi"] = async () => { const s = S.settings || {};
+  let hist = []; try { hist = await q(sb.from("upi_change_log").select("*, by:people!upi_change_log_changed_by_fkey(full_name)").order("changed_at", { ascending: false }).limit(10)); } catch (e) { console.warn(e); }
+  openModal({ title: "UPI & receipt settings", body: `<form id="fupi-form" data-form="feeupi" novalidate class="form-grid">
+  <div class="alert warn full">${icon("shield")}<div><p>Changing the UPI ID sends student money to the new account. Only the administrator can change it, every change is logged below, and ${CFG.upiVpa ? `payments stop until <span class="mono">config.js</span> on the website is also changed to the new ID.` : `you can also fix it in <span class="mono">config.js</span> (upiVpa) so a database change alone cannot redirect payments.`}</p></div></div>
+  ${fld({ n: "upi_vpa", l: "College UPI ID", req: true, val: UPI_VPA(), full: true, hint: "From the HDFC PayZapp / SmartHub QR stand (TID 62539388).", attrs: 'data-pattern="^[A-Za-z0-9._-]{2,}@[A-Za-z0-9.-]{2,}$" data-msg="Enter a UPI ID like name@hdfcbank."' })}
+  ${fld({ n: "upi_vpa2", l: "Type the college UPI ID again", req: true, full: true, attrs: 'autocomplete="off"', hint: "Must match the box above." })}
+  ${fld({ n: "upi_name", l: "Payee name shown in UPI apps", req: true, val: UPI_NAME(), full: true })}
+  ${fld({ n: "receipt_address", l: "Address on receipt", val: s.receipt_address || "", full: true })}
+  ${fld({ n: "auto", l: "When a student submits a UPI payment", req: true, val: s.fee_auto_receipt === false ? "0" : "1", full: true, opts: [["1", "Give a provisional receipt at once, accounts verifies later"], ["0", "Give the receipt only after accounts verifies"]] })}
+  <div class="field full"><label>UPI ID change history</label>${hist.length ? `<div class="tbl-wrap"><table><tr><th>When</th><th>By</th><th>From</th><th>To</th></tr>${hist.map(h => `<tr><td>${fmtDate(h.changed_at.slice(0, 10))}</td><td>${esc(one(h.by)?.full_name || "–")}</td><td class="mono" style="font-size:.74rem">${esc(h.old_vpa || "")}</td><td class="mono" style="font-size:.74rem">${esc(h.new_vpa || "")}</td></tr>`).join("")}</table></div>` : `<span class="muted">No changes since the UPI ID was first set.</span>`}</div></form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="fupi-form" data-busy="Saving…">Save</button>` }); };
+FORM.feeupi = async (v, btn) => { if (v.upi_vpa.trim().toLowerCase() !== v.upi_vpa2.trim().toLowerCase()) throw new Error("The two UPI IDs do not match."); const done = await busyBtn(btn); try { S.settings = await q(sb.from("settings").update({ upi_vpa: v.upi_vpa.trim(), upi_name: v.upi_name.trim(), receipt_address: v.receipt_address || null, fee_auto_receipt: v.auto === "1" }).eq("id", S.settings.id).select().single()); } finally { done(); } closeModal(); toast("Saved"); rerender(); };
+
+/* Match the HDFC SmartHub Vyapar report or bank statement with submitted UPI payments */
+const BANK_COLS = { utr: ["utr", "utrno", "utrnumber", "rrn", "rrnno", "rrnnumber", "bankrrn", "upirrn", "custrrn", "upitransactionid", "upitxnid", "upirefno", "transactionreference", "chqrefno", "refno", "referenceno", "referencenumber", "chequerefno"],
+  amount: ["amount", "txnamount", "transactionamount", "amountrs", "amountinr", "netamount", "depositamt", "depositamount", "deposit", "credit", "creditamount", "cramount", "settledamount"],
+  payer: ["payervpa", "customervpa", "payerupiid", "remittervpa", "payervpaid", "fromvpa", "vpa", "upiid"],
+  date: ["date", "txndate", "transactiondate", "valuedt", "valuedate", "settlementdate"],
+  status: ["status", "txnstatus", "transactionstatus"], narration: ["narration", "description", "particulars", "remarks", "transactiondetails"] };
+const utrNorm = v => { let u = String(v || "").replace(/\s/g, "").toUpperCase(); if (/^\d{13,}$/.test(u)) u = u.slice(-12); return u; };
+ACT["fee-bank"] = () => openModal({ title: "Match bank report", wide: true, body: `<div class="stack">
+  <p class="muted">Upload the <b>HDFC SmartHub Vyapar</b> transaction report or the <b>bank statement</b> (Excel or CSV) for the days students paid. Each submitted UPI payment is matched by its UTR / RRN number:</p>
+  <ul class="muted" style="margin:0;padding-left:18px;font-size:.86rem"><li><b>Same UTR, same amount</b> → verified automatically.</li><li><b>Same UTR, different amount</b> → marked <b>Amount mismatch</b>; the receipt is cancelled until you decide.</li><li><b>UTR not in the report</b> → stays in To verify (possible fake screenshot, or the report is for other dates).</li><li><b>Money in the report that no student claimed</b> → listed so you can find who paid.</li></ul>
+  <label class="dropzone" for="bank-file">${icon("upload", "lg")}<b>Choose bank report</b><span class="muted">.xlsx, .xls or .csv</span><input type="file" id="bank-file" accept=".xlsx,.xls,.csv" hidden data-change="feebank"></label>
+  <div id="bank-out"></div></div>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Close</button>` });
+document.addEventListener("change", async e => {
+  if (e.target.dataset?.change !== "feebank") return; const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+  const out = document.getElementById("bank-out"); out.innerHTML = `<p class="muted"><span class="spin"></span> Reading ${esc(file.name)}…</p>`;
+  try {
+    const { rows, found } = await readSheet(file, BANK_COLS);
+    if (!found.includes("amount")) throw new Error("Could not find an Amount (or Deposit / Credit) column in the report.");
+    if (!found.includes("utr") && !found.includes("narration")) throw new Error("Could not find a UTR / RRN / Reference column in the report.");
+    const send = [];
+    rows.forEach(r => {
+      if (r.status && /fail|declin|revers|refund|pending|timeout/i.test(r.status)) return;
+      let u = utrNorm(r.utr); if (!/^[A-Z0-9]{6,35}$/.test(u) || /^0+$/.test(u)) u = "";
+      if (!u && r.narration) { const m = String(r.narration).match(/(?<!\d)\d{12}(?!\d)/); if (m) u = m[0]; }
+      const amt = Number(String(r.amount || "").replace(/[^0-9.]/g, "")); if (!u || !(amt > 0)) return;
+      let payer = r.payer || ""; if (!payer && r.narration) { const m = String(r.narration).match(/[A-Za-z0-9._]{2,}@[A-Za-z0-9]{2,}/); if (m) payer = m[0]; }
+      send.push({ utr: u, amount: amt, payer, date: cellStr(r.date) });
+    });
+    if (!send.length) throw new Error("No successful payments with a UTR and amount were found in this file.");
+    const res = await q(sb.rpc("fee_bank_match", { p_rows: send }));
+    S.ui.bankRes = res;
+    const sec = (title, tone, list, cols, row) => list.length ? `<div class="alert ${tone}" style="display:block"><b>${title} (${list.length})</b><div class="tbl-wrap" style="max-height:200px;overflow:auto;margin-top:6px"><table><tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>${list.slice(0, 300).map(x => `<tr>${row(x).map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></div></div>` : "";
+    out.innerHTML = `<div class="stack"><p class="muted">${send.length} successful payments read from the report.</p>
+      ${sec("Verified — UTR and amount match", "ok", res.verified, ["Student", "UTR", "Amount"], x => [esc(x.student || ""), `<span class="mono">${esc(x.utr)}</span>`, inr(x.amount)])}
+      ${sec("Amount mismatch — receipt cancelled", "bad", res.mismatch, ["Student", "UTR", "Bank received", "Fee total"], x => [esc(x.student || ""), `<span class="mono">${esc(x.utr)}</span>`, inr(x.bank), inr(x.expected)])}
+      ${sec("UTR not found in this report", "warn", res.not_found, ["Student", "UTR", "Fee total", "Paid from"], x => [esc(x.student || ""), `<span class="mono">${esc(x.utr)}</span>`, inr(x.expected), esc(x.payer || "")])}
+      ${sec("Money received but no student claimed it", "info", res.unclaimed, ["UTR", "Amount", "Payer", "Date"], x => [`<span class="mono">${esc(x.utr)}</span>`, inr(x.amount), esc(x.payer || ""), esc(x.date || "")])}
+      ${!res.verified.length && !res.mismatch.length && !res.not_found.length ? `<p class="muted">No student payments were waiting for a check.</p>` : ""}
+      <button class="btn btn-ghost btn-sm" data-act="fee-bankxl" style="width:fit-content">${icon("download", "sm")} Download this result</button></div>`;
+    refresh();
+  } catch (err) { console.error(err); out.innerHTML = `<div class="alert bad">${icon("xc")}<div><p>${esc(errMsg(err))}</p></div></div>`; }
+});
+ACT["fee-bankxl"] = () => { const r = S.ui.bankRes || {}; saveXlsx(`bank-match-${TODAY}.xlsx`, [["Result", "Student", "UTR", "Bank amount", "Fee total", "Payer UPI", "Date"],
+  ...(r.verified || []).map(x => ["Verified", x.student, x.utr, x.amount, x.amount, "", ""]), ...(r.mismatch || []).map(x => ["Amount mismatch", x.student, x.utr, x.bank, x.expected, "", ""]),
+  ...(r.not_found || []).map(x => ["UTR not in report", x.student, x.utr, "", x.expected, x.payer || "", ""]), ...(r.unclaimed || []).map(x => ["Not claimed by any student", "", x.utr, Number(x.amount), "", x.payer || "", x.date || ""])], "match"); };
+
+/* Excel export (also the file to edit for a bulk update) */
+const FEE_XL_HEAD = ["Roll No", "Name", "Class", "Particulars", "Amount", "Due date", "Status", "Payment mode", "Paid on", "Receipt no", "UPI txn ID", "Payer UPI"];
+ACT["fee-xlsx"] = () => { const st = { due: "Pending", paid: "Paid", waived: "Waived" };
+  const rows = (S.data.fees || []).map(x => [feeRoll(x), feeStu(x)?.full_name || "", feeSp(x)?.section_id ? sectionLabel(feeSp(x).section_id) : "", x.fee_head, Number(x.amount), x.due_date || "", st[x.status] || x.status, x.payment_mode || "", x.paid_on || "", x.receipt_no || "", x.upi_txn || "", x.payer_upi || ""]);
+  saveXlsx(`fees-${TODAY}.xlsx`, [FEE_XL_HEAD, ...rows], "fees"); };
+
+/* Bulk update from Excel: matched by Roll Number + Particulars; new rows are added */
+const FEE_COLS = { roll_no: ["rollno", "roll", "rollnumber", "collegeid", "collegeno", "studentid", "registerno", "regno"], fee_head: ["particulars", "feehead", "fee", "feename", "towards", "description"], amount: ["amount", "amt", "fees", "feeamount", "rs"], due_date: ["duedate", "due", "lastdate"], status: ["status", "feestatus"], payment_mode: ["paymentmode", "mode", "paymode"], paid_on: ["paidon", "paiddate", "dateofpayment", "paymentdate"] };
+ACT["fee-bulk"] = () => openModal({ title: "Bulk update fees (Excel)", wide: true, body: `<div class="stack">
+  <p class="muted">Each row is matched by <b>Roll No</b> and <b>Particulars</b>. If that student already has that fee, it is updated; if not, it is added. Blank cells keep the current value.</p>
+  <div class="note-box"><b>Columns</b><span class="hint">Roll No, Particulars, Amount, Due date, Status (Pending / Paid / Waived), Payment mode, Paid on. Name and Class are only for your reference.</span></div>
+  <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" data-act="fee-xltpl">${icon("download", "sm")} Blank template</button><button class="btn btn-ghost" data-act="fee-xlsx">${icon("download", "sm")} Current fees to edit</button></div>
+  <label class="dropzone" for="feebulk-file">${icon("upload", "lg")}<b>Choose Excel file</b><span class="muted">.xlsx, .xls or .csv</span><input type="file" id="feebulk-file" accept=".xlsx,.xls,.csv" hidden data-change="feebulk"></label>
+  <div id="feebulk-out"></div></div>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Close</button>` });
+ACT["fee-xltpl"] = () => saveXlsx("fees-bulk-template.xlsx", [["Roll No", "Name", "Particulars", "Amount", "Due date", "Status", "Payment mode", "Paid on"], ["26BCS134", "(optional)", "Tuition fee – Semester I", 7500, "2026-12-31", "Pending", "", ""], ["26BCS135", "(optional)", "Tuition fee – Semester I", 7500, "2026-12-31", "Paid", "UPI", "2026-12-10"]], "fees");
+document.addEventListener("change", async e => {
+  if (e.target.dataset?.change !== "feebulk") return; const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+  const out = document.getElementById("feebulk-out"); out.innerHTML = `<p class="muted"><span class="spin"></span> Reading ${esc(file.name)}…</p>`;
+  try {
+    const { rows, found } = await readSheet(file, FEE_COLS);
+    if (!found.includes("roll_no") || !found.includes("fee_head")) throw new Error("The sheet needs a Roll No column and a Particulars column.");
+    const stMap = s => { const k = normKey(s); return !k ? "" : ["pending", "due", "unpaid", "notpaid"].includes(k) ? "due" : ["paid", "received", "collected"].includes(k) ? "paid" : ["waived", "waiver", "concession", "exempt"].includes(k) ? "waived" : "?" + s; };
+    const bad = [], send = [];
+    rows.forEach(r => { const st = stMap(r.status); if (st.startsWith("?")) { bad.push({ row: r._n, roll_no: r.roll_no, error: `Status "${st.slice(1)}" is not Pending, Paid or Waived` }); return; }
+      const amt = r.amount ? Number(String(r.amount).replace(/[₹,\s]|rs\.?/gi, "")) : null; if (r.amount && !(amt > 0)) { bad.push({ row: r._n, roll_no: r.roll_no, error: "Amount is not a number above zero" }); return; }
+      send.push({ _n: r._n, roll_no: r.roll_no, fee_head: r.fee_head, amount: amt, due_date: normDate(r.due_date) || "", status: st, payment_mode: r.payment_mode || "", paid_on: normDate(r.paid_on) || "" }); });
+    if (!send.length && !bad.length) throw new Error("No rows found under the header.");
+    out.innerHTML = `<p class="muted"><span class="spin"></span> Updating ${send.length} rows…</p>`;
+    let ins = 0, upd = 0; const errs = [...bad];
+    for (let i = 0; i < send.length; i += 1000) { const r = await q(sb.rpc("fees_bulk_update", { p_rows: send.slice(i, i + 1000) })); ins += r.inserted; upd += r.updated; errs.push(...(r.errors || [])); }
+    S.ui.feeBulkErrs = errs;
+    out.innerHTML = `<div class="alert ${errs.length ? "warn" : "ok"}">${icon(errs.length ? "alert" : "ok")}<div><b>${upd} updated · ${ins} added${errs.length ? ` · ${errs.length} with problems` : ""}</b>${errs.length ? `<div class="tbl-wrap" style="max-height:220px;overflow:auto;margin-top:8px"><table><tr><th>Row</th><th>Roll No</th><th>Problem</th></tr>${errs.slice(0, 200).map(x => `<tr><td>${x.row}</td><td class="mono">${esc(x.roll_no || "")}</td><td>${esc(x.error)}</td></tr>`).join("")}</table></div><button class="btn btn-ghost btn-sm" data-act="fee-bulkerrs" style="margin-top:8px">${icon("download", "sm")} Download problems</button>` : ""}</div></div>`;
+    if (ins || upd) refresh();
+  } catch (err) { console.error(err); out.innerHTML = `<div class="alert bad">${icon("xc")}<div><p>${esc(errMsg(err))}</p></div></div>`; }
+});
+ACT["fee-bulkerrs"] = () => saveXlsx(`fee-upload-problems-${TODAY}.xlsx`, [["Row", "Roll No", "Problem"], ...(S.ui.feeBulkErrs || []).map(x => [x.row, x.roll_no || "", x.error])], "problems");
+
+const FEE_TARGETS = [["class", "One class"], ["dept", "A whole department"], ["deptyear", "A department and year"], ["year", "One year, all departments"], ["all", "Every student in the college"], ["one", "One student (by roll number)"]];
 const feeSections = v => L.sections.filter(s => v.target === "all" || (v.target === "class" ? s.id === v.section_id : (["dept", "deptyear"].includes(v.target) ? courseOf(s)?.department_id === v.department_id : true) && (["deptyear", "year"].includes(v.target) ? String(s.year) === String(v.year) : true)));
 function feeToggle() {
   const t = document.querySelector('#fee-form select[name="target"]'); if (!t) return;
   const show = (n, on) => { const el = document.querySelector(`#fee-form [name="${n}"]`)?.closest(".field"); if (el) el.hidden = !on; };
-  show("department_id", ["dept", "deptyear"].includes(t.value)); show("year", ["deptyear", "year"].includes(t.value)); show("section_id", t.value === "class"); show("register_no", t.value === "one");
+  show("department_id", ["dept", "deptyear"].includes(t.value)); show("year", ["deptyear", "year"].includes(t.value)); show("section_id", t.value === "class"); show("roll_no", t.value === "one");
   const hint = document.getElementById("fee-scope"); if (hint) { const f = Object.fromEntries(new FormData(document.getElementById("fee-form"))); const n = t.value === "one" ? 0 : feeSections(f).length; hint.textContent = t.value === "one" ? "" : `This covers ${n} class${n === 1 ? "" : "es"}.`; }
 }
 document.addEventListener("change", e => { if (e.target.closest?.("#fee-form")) feeToggle(); });
@@ -1640,14 +1883,22 @@ ACT["fee-new"] = () => { openModal({ title: "Add fee", wide: true, body: `<form 
   ${fld({ n: "department_id", l: "Department", opts: deptOpts() })}
   ${fld({ n: "year", l: "Year", opts: [1, 2, 3, 4].map(y => [y, `${ROMAN[y]} year`]) })}
   ${fld({ n: "section_id", l: "Class", opts: secOpts() })}
-  ${fld({ n: "register_no", l: "Register number" })}
+  ${fld({ n: "roll_no", l: "Roll number", ph: "e.g. 26BCS134", attrs: 'autocomplete="off"' })}
   <div class="field full"><span class="hint" id="fee-scope"></span></div>
   ${fld({ n: "fee_head", l: "Particulars", req: true, ph: "e.g. Tuition fee – Semester III" })}
   ${fld({ n: "amount", l: "Amount (₹)", type: "number", req: true, attrs: 'min="1" step="0.01"' })}
   ${fld({ n: "due_date", l: "Due date", type: "date", req: true })}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="fee-form" data-busy="Saving…">Add</button>` }); feeToggle(); };
+async function studentByRoll(roll) {
+  const k = String(roll || "").replace(/\s/g, "").toUpperCase(); if (!k) throw new Error("Enter the roll number.");
+  let r = await q(sb.from("student_profiles").select("person_id,roll_no,register_no,person:people!student_profiles_person_id_fkey(full_name)").ilike("roll_no", likeEsc(k)).limit(3));
+  if (!r.length) r = await q(sb.from("student_profiles").select("person_id,roll_no,register_no,person:people!student_profiles_person_id_fkey(full_name)").ilike("register_no", likeEsc(k)).limit(3));
+  if (!r.length) throw new Error(`No student has roll number ${k}.`);
+  if (r.length > 1) throw new Error(`${r.length} students share roll number ${k}. Fix the roll numbers in Students first.`);
+  return r[0];
+}
 FORM.fee = async (v, btn) => {
   let ids, label;
-  if (v.target === "one") { if (!v.register_no) throw new Error("Enter the register number."); const r = await q(sb.from("student_profiles").select("person_id").ilike("register_no", likeEsc(v.register_no.trim())).maybeSingle()); if (!r) throw new Error("No student has that register number."); ids = [r.person_id]; label = "1 student"; }
+  if (v.target === "one") { const r = await studentByRoll(v.roll_no); ids = [r.person_id]; label = `${one(r.person)?.full_name || ""} (Roll ${(r.roll_no || r.register_no || "").toUpperCase()})`; }
   else {
     if (v.target === "class" && !v.section_id) throw new Error("Choose a class.");
     if (["dept", "deptyear"].includes(v.target) && !v.department_id) throw new Error("Choose a department.");
@@ -1657,23 +1908,23 @@ FORM.fee = async (v, btn) => {
     ids = [...new Set(rows.map(r => r.person_id))]; if (!ids.length) throw new Error("There are no active students in that choice.");
     label = `${ids.length} student${ids.length > 1 ? "s" : ""} in ${secs.length} class${secs.length > 1 ? "es" : ""}`;
   }
-  const go = async () => { await q(sb.rpc("fees_bulk_insert", { p_rows: ids.map(id => ({ student_id: id, fee_head: v.fee_head, amount: Number(v.amount), due_date: v.due_date })) })); closeModal(); toast(`Fee added for ${ids.length} student${ids.length > 1 ? "s" : ""}`); refresh(); };
-  if (ids.length > 1) { closeModal(); confirmBox("Add this fee?", `${esc(v.fee_head)} · ${inr(Number(v.amount))} each · due ${fmtDate(v.due_date)}<br>For ${label}. Total ${inr(Number(v.amount) * ids.length)}.`, "Add fee", go, false); return; }
-  const done = await busyBtn(btn); try { await go(); } finally { done(); }
+  const go = async () => { await q(sb.rpc("fees_bulk_insert", { p_rows: ids.map(id => ({ student_id: id, fee_head: v.fee_head, amount: Number(v.amount), due_date: v.due_date })) })); closeModal(); toast(`Fee added for ${ids.length > 1 ? ids.length + " students" : label}`); refresh(); };
+  closeModal(); confirmBox("Add this fee?", `${esc(v.fee_head)} · ${inr(Number(v.amount))}${ids.length > 1 ? " each" : ""} · due ${fmtDate(v.due_date)}<br>For ${esc(label)}.${ids.length > 1 ? ` Total ${inr(Number(v.amount) * ids.length)}.` : ""}`, "Add fee", go, false);
 };
-ACT["fee-pay"] = t => openModal({ title: "Record payment", body: `<form id="pay-form" data-form="pay" novalidate class="stack"><input type="hidden" name="id" value="${t.dataset.id}">${fld({ n: "mode", l: "Payment mode", req: true, opts: ["Cash", "UPI", "Card", "Bank transfer", "Demand draft", "Cheque"] })}${fld({ n: "paid_on", l: "Paid on", type: "date", req: true, val: TODAY })}<p class="muted">A receipt number is generated automatically.</p></form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="pay-form">Save</button>` });
-FORM.pay = async (v, btn) => { const done = await busyBtn(btn); try { await q(sb.from("fee_records").update({ status: "paid", payment_mode: v.mode, paid_on: v.paid_on }).eq("id", v.id)); } finally { done(); } closeModal(); toast("Payment recorded"); refresh(); };
+ACT["fee-pay"] = t => openModal({ title: "Record payment", body: `<form id="pay-form" data-form="pay" novalidate class="stack"><input type="hidden" name="id" value="${t.dataset.id}">${fld({ n: "mode", l: "Payment mode", req: true, opts: ["Cash", "UPI", "Card", "Bank transfer", "Demand draft", "Cheque"] })}${fld({ n: "txn", l: "UPI / cheque / DD number (optional)", attrs: 'maxlength="35"' })}${fld({ n: "paid_on", l: "Paid on", type: "date", req: true, val: TODAY })}<p class="muted">A receipt number is generated automatically.</p></form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="pay-form">Save</button>` });
+FORM.pay = async (v, btn) => { const done = await busyBtn(btn); try { await q(sb.from("fee_records").update({ status: "paid", payment_mode: v.mode, paid_on: v.paid_on, upi_txn: v.txn ? v.txn.replace(/\s/g, "").toUpperCase() : null, verify_status: "verified", verified_by: S.me.id, verified_at: new Date().toISOString() }).eq("id", v.id)); } finally { done(); } closeModal(); toast("Payment recorded"); refresh(); };
 ACT["fee-waive"] = t => confirmBox("Waive this fee?", "The student will no longer owe it.", "Waive", async () => { await q(sb.from("fee_records").update({ status: "waived" }).eq("id", t.dataset.id)); toast("Fee waived", "info"); refresh(); }, false);
 ACT["fee-del"] = t => confirmBox("Remove this fee record?", "It is deleted for good, whether pending, paid or waived. A paid record loses its receipt too.", "Delete", async () => { await q(sb.from("fee_records").delete().eq("id", t.dataset.id)); toast("Deleted", "info"); refresh(); });
 
-ACT["fee-edit"] = t => { const x = (S.data.fees || []).find(f => f.id === t.dataset.id); if (!x) return; const st = one(x.student);
+ACT["fee-edit"] = t => { const x = (S.data.fees || []).find(f => f.id === t.dataset.id); if (!x) return; const st = feeStu(x);
   openModal({ title: "Edit fee", body: `<form id="feee-form" data-form="feeedit" novalidate class="form-grid"><input type="hidden" name="id" value="${x.id}">
-  <div class="field full"><label>Student</label><div><b>${esc(st?.full_name || "")}</b> <span class="muted">${esc(one(st?.student_profiles)?.register_no || "")}</span></div></div>
+  <div class="field full"><label>Student</label><div><b>${esc(st?.full_name || "")}</b> <span class="muted">Roll ${esc(feeRoll(x))}</span></div></div>
   ${fld({ n: "fee_head", l: "Particulars", req: true, val: x.fee_head, full: true })}${fld({ n: "amount", l: "Amount (₹)", type: "number", req: true, val: x.amount, attrs: 'min="1" step="0.01"' })}${fld({ n: "due_date", l: "Due date", type: "date", req: true, val: x.due_date })}
   ${fld({ n: "status", l: "Status", req: true, val: x.status, opts: [["due", "Pending"], ["paid", "Paid"], ["waived", "Waived"]] })}${fld({ n: "payment_mode", l: "Payment mode", val: x.payment_mode || "", opts: ["Cash", "UPI", "Card", "Bank transfer", "Demand draft", "Cheque"], hint: "Only for Paid." })}${fld({ n: "paid_on", l: "Paid on", type: "date", val: x.paid_on || "", hint: "Only for Paid." })}</form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="feee-form" data-busy="Saving…">Save</button>` }); };
 FORM.feeedit = async (v, btn) => {
   if (!(Number(v.amount) > 0)) throw new Error("Enter an amount above zero.");
   const paid = v.status === "paid", row = { fee_head: v.fee_head, amount: Number(v.amount), due_date: v.due_date, status: v.status, payment_mode: paid ? (v.payment_mode || "Cash") : null, paid_on: paid ? (v.paid_on || TODAY) : null };
+  if (!paid) Object.assign(row, { receipt_no: null, verify_status: null });
   const done = await busyBtn(btn); try { await q(sb.from("fee_records").update(row).eq("id", v.id)); } finally { done(); }
   closeModal(); toast("Fee updated", "ok"); refresh();
 };
@@ -3625,7 +3876,7 @@ function extraNav() {
 
 LOAD.office = LOAD.office || {}; VIEWS.office = VIEWS.office || {};
 LOAD.office.fees = LOAD.admin.fees;
-VIEWS.office.fees = () => { let h = VIEWS.admin.fees(); if (!canManage("fees")) { h = h.replace(/<button[^>]*data-act="fee-(?:new|pay|waive|del)"[^>]*>[\s\S]*?<\/button>/g, "").replace("Add fee demands, record payments and issue receipts.", "Fee records (view only)."); } return h; };
+VIEWS.office.fees = () => VIEWS.admin.fees();
 VIEWS.office.dashboard = () => {
   const mods = OFFICE_MODULES.filter(m => canView(m.key)), hr = new Date().getHours(), greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
   return `<section class="ad-hero"><div class="ad-top"><div><span class="ad-live"><i></i>Live · ${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" })}</span><h1>${greet}, ${esc(firstName(S.me.full_name))}</h1><p>${esc(S.settings.college_name)} · Office access</p></div></div>
