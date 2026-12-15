@@ -202,10 +202,11 @@ VIEWS.admin.dashboard = () => {
   const todo = steps.filter(s => !s[2]);
   const notices = (S.data.notices || []).slice(0, 4);
 
-  return `<div class="dh-head"><div><h1>${greet}, ${esc(firstName(S.me.full_name))}</h1><p>${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })} · Academic year ${esc(S.settings.academic_year.replace("-", "–"))}</p></div>
-    <div class="dh-actions">${q1("student", "plus", "Add Student", true)}${q1("staff", "plus", "Add Staff")}${q1("attendance", "check", "Mark Attendance")}${q1("circular", "send", "Send Circular")}${q1("fees", "wallet", "Collect Fees")}${q1("reports", "chart", "Generate Reports")}</div></div>
-  ${doStrip()}
-  ${feedTop()}
+  const todayDO = dayOrderFor(NOW);
+  return `<div class="dh-head"><div><h1>${greet}, ${esc(firstName(S.me.full_name))}</h1>
+      <div class="dh-meta"><span>${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</span><span class="dh-pill">Academic year ${esc(S.settings.academic_year.replace("-", "–"))}</span><span class="dh-pill ${todayDO ? "" : "off"}">${todayDO ? "Day Order " + ROMAN[todayDO] : "No classes today"}</span></div></div>
+  </div>
+  <div class="dh-toolbar" role="group" aria-label="Quick actions">${q1("student", "plus", "Add Student", true)}${q1("staff", "plus", "Add Staff")}${q1("attendance", "check", "Mark Attendance")}${q1("circular", "send", "Send Circular")}${q1("fees", "wallet", "Collect Fees")}${q1("reports", "chart", "Generate Reports")}</div>
   <div class="dh-kpis">
     ${kpi("Total students", c.student ?? "–", `${L.departments.length} departments · ${L.sections.length} classes`, "cap", "#students")}
     ${kpi("Total staff", staffN, `${c.faculty || 0} faculty · ${c.hod || 0} HODs`, "users", "#staff")}
@@ -222,6 +223,8 @@ VIEWS.admin.dashboard = () => {
     ${card("Recent login activity", logins?.length ? logins.slice(0, 6).map(loginRow).join("") : noData(logins ? "No one has signed in yet today." : "Could not load sign-ins.", "lock"), `<a href="#logins">See all</a>`)}
     ${card("Recent announcements", notices.length ? `<div class="att-list">${notices.map(n => `<a class="att-item" href="#circulars"><span>${esc(n.title)}</span><span class="muted">${ago(n.published_at)}</span></a>`).join("")}</div>` : noData("No circulars published yet.", "mega"), `<a href="#circulars">See all</a>`)}
   </div>
+  ${doStrip()}
+  ${feedTop()}
   ${resetCard()}
   ${todo.length ? card(`Finish setting up · ${steps.length - todo.length} of ${steps.length} done`, `<div class="att-list">${todo.map(([r, l]) => `<a class="att-item" href="#${r}"><span>${l}</span>${icon("right", "sm")}</a>`).join("")}</div>`) : ""}
   ${quickLinks()}`;

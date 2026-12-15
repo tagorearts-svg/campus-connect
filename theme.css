@@ -423,3 +423,51 @@ a.kpi:hover{border-color:var(--royal)}
 .lg-row:first-child{border-top:0}
 .lg-row b{font-size:.85rem;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lg-time{font-size:.74rem;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* ---------- Professional polish pass ---------- */
+/* quieter day-order strip */
+.do-strip{padding:12px 18px;border-radius:var(--r);box-shadow:var(--shadow);background:var(--card);border:1px solid var(--line);overflow:hidden}
+.do-strip::before{background:var(--royal)}
+.do-dial{width:40px;height:40px;font-size:1rem;background:var(--navy);box-shadow:none}
+.do-dial::after{display:none}
+.do-now b{font-size:1rem}
+/* ticker -> calm navy bar, no yellow */
+.ticker{border-radius:var(--r);background:var(--navy);overflow:hidden;display:flex}
+.tk-badge{background:var(--royal);color:#fff;font-size:.7rem;padding:10px 14px}
+.tk-badge i{background:#fff;animation:none;box-shadow:none}
+.tk-item{font-size:.84rem}
+.tk-cat{background:rgba(255,255,255,.14)!important;color:#fff!important}
+/* feed cards: compact, equal height, no animated hover lift */
+.feed{gap:16px;margin-bottom:0;align-items:stretch}
+.f-col{display:flex;flex-direction:column}
+.f-note,.f-event{transition:border-color .15s;animation:none!important}
+.f-note:hover,.f-event:hover{transform:none;box-shadow:none;border-color:var(--royal)}
+.f-note.unread{border-left:3px solid var(--royal)}
+.f-events{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));margin-top:0}
+.f-cover{aspect-ratio:16/8;background:var(--navy)}
+.f-cover-blank{color:#9DB4E8}
+/* quick links (webmail etc): flat tiles */
+.ql-row{display:flex;gap:12px;flex-wrap:wrap}
+/* tables: calmer */
+table{font-variant-numeric:tabular-nums}
+th{background:#F8FAFC;font-size:.68rem}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) th{background:var(--surface)}}
+tbody tr:hover td{background:#F8FAFC}
+.page-head h1{font-size:1.4rem}
+.card-h h3{font-size:.95rem}
+/* section label above grouped dashboard blocks */
+.dh-sec{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 -6px}
+.dh-sec h2{font-size:.72rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.dh-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:.8rem;color:var(--muted)}
+.dh-meta b{color:var(--ink);font-weight:600}
+.dh-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;background:var(--sky-soft);color:var(--sky-ink);font-weight:600;font-size:.76rem}
+.dh-pill.off{background:var(--surface);color:var(--muted)}
+.dh-act-pri{display:flex;gap:8px;flex-wrap:wrap}
+.dh-toolbar{display:flex;gap:8px;flex-wrap:wrap;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.dh-toolbar .btn{flex:1 1 150px}
+.kpi{transition:border-color .15s}
+.kpi-top{text-transform:none}
+.kpi small{font-size:.74rem}
+/* mobile: compact day-order */
+@media (max-width:560px){.do-next{border:0;padding-left:0}.do-strip .btn{width:100%}.dh-toolbar .btn{flex:1 1 calc(50% - 8px)}}
+.f-events{grid-template-columns:repeat(auto-fill,minmax(200px,260px))}.f-cover{aspect-ratio:16/7}
