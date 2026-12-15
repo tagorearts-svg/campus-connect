@@ -525,11 +525,6 @@ function brandPanel() {
         <p>Attendance, timetables, notices, leave, marks, fees and your digital ID in one place, for students, faculty, HODs and the college office.</p></div>
     </section>`;
 }
-function lgSplash() {
-  if (window._lgS) return ""; window._lgS = 1;
-  setTimeout(() => { const e = document.createElement("div"); e.innerHTML = `<div class="lg-splash"><i class="lg-door l"></i><i class="lg-door r"></i><div class="lg-sp-in"><div class="lg-sp-logo">${CREST()}</div><div class="lg-sp-t">${"Tagore Connect".split("").map((c, i) => c === " " ? `<b class="sp"></b>` : `<b style="--i:${i}">${c}</b>`).join("")}</div><div class="lg-sp-s">Learn smarter, stay connected</div><div class="lg-sp-bar"><i></i></div></div></div>`; const el = e.firstChild; document.body.appendChild(el); setTimeout(() => el.remove(), 3000); }, 0);
-  return "";
-}
 function viewLogin() {
   let mode = S.ui.loginMode || (S.ui.setupNeeded ? "setup" : "signin"); if (mode === "activate" || (mode === "setup" && !S.ui.setupNeeded)) mode = "signin";
   const tabsHtml = !S.ui.setupNeeded ? "" : `<div class="role-tabs" style="grid-template-columns:repeat(2,1fr)" role="group" aria-label="Choose">${[["signin", "Sign in"], ["setup", "First-time setup"]].map(([k, l]) => `<button type="button" aria-pressed="${k === mode}" data-act="login-mode" data-v="${k}">${l}</button>`).join("")}</div>`;
@@ -549,11 +544,18 @@ function viewLogin() {
       ${fld({ n: "password2", l: "Confirm password", type: "password", req: true, attrs: 'autocomplete="new-password"' })}
       <button class="btn btn-primary btn-block" type="submit" style="padding:12px">Create administrator account</button></form>`;
   const nm = S.settings?.college_name || CFG.collegeName || "Your College";
-  return `<div class="login lg-glass">${lgSplash()}<svg class="lg-hero" viewBox="0 0 400 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="lgsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7FB8F0"/><stop offset="1" stop-color="#D6E8FA"/></linearGradient></defs><rect width="400" height="260" fill="url(#lgsky)"/><circle cx="310" cy="70" r="34" fill="#FFE9A8" opacity=".9"/><g fill="#fff" opacity=".9"><ellipse cx="70" cy="60" rx="38" ry="11"/><ellipse cx="96" cy="52" rx="24" ry="10"/><ellipse cx="250" cy="110" rx="30" ry="8"/></g><path d="M-10 220 L90 110 L140 160 L210 80 L300 190 L410 120 V260 H-10Z" fill="#9AA8F0"/><path d="M210 80 L250 128 L226 124 L214 144 L196 120Z" fill="#fff" opacity=".85"/><path d="M-10 235 L70 170 L150 225 L250 160 L410 235 V260 H-10Z" fill="#6C7CE0"/><path d="M-10 250 Q100 215 200 245 T410 240 V262 H-10Z" fill="#8EC3EE"/><g class="lg-edu"><g class="e1" transform="translate(150 150)"><rect x="0" y="12" width="46" height="9" rx="2" fill="#E5484D"/><rect x="3" y="3" width="42" height="9" rx="2" fill="#3E63DD"/><rect x="-2" y="21" width="50" height="9" rx="2" fill="#F5A524"/></g><g class="e2" transform="translate(40 110)"><path d="M0 10 L22 0 L44 10 L22 20Z" fill="#1B2A7A"/><path d="M10 15 V26 Q22 32 34 26 V15 L22 21Z" fill="#2D3FA8"/><path d="M44 10 V24" stroke="#F5A524" stroke-width="2"/></g><g class="e3" transform="translate(255 52)"><circle cx="14" cy="14" r="13" fill="#FFE9A8"/><path d="M9 28h10v5H9z" fill="#F5A524"/><path d="M10 14 q4-8 8 0" stroke="#F5A524" stroke-width="2" fill="none"/></g><g class="e4" transform="translate(100 30)" fill="none" stroke="#1B2A7A" stroke-width="2"><ellipse cx="16" cy="16" rx="16" ry="6"/><ellipse cx="16" cy="16" rx="16" ry="6" transform="rotate(60 16 16)"/><ellipse cx="16" cy="16" rx="16" ry="6" transform="rotate(120 16 16)"/><circle cx="16" cy="16" r="3" fill="#1B2A7A"/></g><g class="e5" transform="translate(200 20)"><rect width="46" height="26" rx="6" fill="#fff" opacity=".92"/><text x="23" y="18" font-size="13" font-weight="800" font-family="Inter,sans-serif" text-anchor="middle" fill="#1B2A7A">E=mc²</text></g><g class="e6" transform="translate(12 40) rotate(-25)"><rect width="8" height="46" rx="2" fill="#F5A524"/><path d="M0 46 L4 56 L8 46Z" fill="#43507F"/><rect width="8" height="7" fill="#E5484D"/></g><g class="e7" transform="translate(290 138)"><rect width="34" height="26" rx="5" fill="#fff" opacity=".92"/><text x="17" y="19" font-size="14" font-weight="800" font-family="Inter,sans-serif" text-anchor="middle" fill="#10B981">A+</text></g></g><g transform="translate(205 168)"><rect x="0" y="22" width="92" height="40" fill="#F4F1FF"/><path d="M-6 22 L46 0 L98 22Z" fill="#43507F"/><g fill="#C9CDF5"><rect x="8" y="26" width="7" height="36"/><rect x="24" y="26" width="7" height="36"/><rect x="61" y="26" width="7" height="36"/><rect x="77" y="26" width="7" height="36"/></g><rect x="38" y="36" width="16" height="26" rx="8" fill="#1B2A7A"/><circle cx="46" cy="12" r="4" fill="#F5A524"/></g><g class="lg-plane" transform="translate(40 30)"><path d="M0 8 L26 0 L10 10 L14 18 L8 12 L2 14Z" fill="#1B2A7A"/></g><g transform="translate(318 92)"><rect x="12" y="38" width="6" height="86" rx="3" fill="#43507F"/><rect x="0" y="0" width="42" height="42" rx="10" fill="#F5A524"/><rect x="5" y="5" width="32" height="32" rx="7" fill="#FFC85C"/><path d="M21 12 L34 19 L21 26 L8 19Z" fill="#1B2A7A"/><path d="M13 23 V30 Q21 35 29 30 V23 L21 27Z" fill="#1B2A7A"/></g></svg><section class="login-form-wrap"><div class="login-form lg-card">
-    <div class="lg-head"><div class="lg-logo">${CREST()}</div><div style="min-width:0"><div class="lg-app">Tagore Connect</div><div class="lg-col">${esc(nm)}${CFG.collegePlace ? " · " + esc(CFG.collegePlace) : ""}</div></div></div>
-    <div><h2 style="font-size:1.6rem">${mode === "signin" ? "Welcome back" : mode === "activate" ? "Activate your account" : "First-time setup"}</h2><p class="muted" style="margin-top:4px">${mode === "signin" ? "Sign in to your campus. Use your password or a one-time code." : mode === "activate" ? "First time here? Set up your password." : "Create the administrator account."}</p></div>
-    ${tabsHtml}<div id="login-msg">${S.ui.loginError ? `<div class="alert bad">${icon("alert")}<div><p>${esc(S.ui.loginError)}</p></div></div>` : S.ui.loginInfo ? `<div class="alert ok">${icon("ok")}<div><p>${esc(S.ui.loginInfo)}</p></div></div>` : ""}</div>
-    ${body}</div></section></div>`;
+  return `<div class="login">
+    <aside class="login-brand">
+      <div class="crest">${CREST()}<div><div class="crest-name">Tagore Connect</div><div class="crest-sub">${esc(nm)}</div></div></div>
+      <div class="login-hero"><h2>College management,<br>in one place.</h2><p>${esc([nm, CFG.collegePlace].filter(Boolean).join(", "))}. ${esc(CFG.affiliation || "")}</p>
+        <ul class="login-facts"><li>${icon("check")}Student and staff attendance</li><li>${icon("wallet")}Fees, receipts and payment checks</li><li>${icon("mega")}Circulars, events and alerts</li></ul></div>
+      <div class="login-foot">Authorised college users only.</div>
+    </aside>
+    <main class="login-form-wrap"><div class="login-form">
+      <div><h1>${mode === "signin" ? "Welcome back" : mode === "activate" ? "Activate your account" : "First-time setup"}</h1><p class="muted" style="margin-top:4px">${mode === "signin" ? "Sign in with your password or a one-time email code." : mode === "activate" ? "First time here? Set up your password." : "Create the administrator account."}</p></div>
+      ${tabsHtml}<div id="login-msg">${S.ui.loginError ? `<div class="alert bad">${icon("alert")}<div><p>${esc(S.ui.loginError)}</p></div></div>` : S.ui.loginInfo ? `<div class="alert ok">${icon("ok")}<div><p>${esc(S.ui.loginInfo)}</p></div></div>` : ""}</div>
+      ${body}
+    </div></main></div>`;
 }
 ACT["login-mode"] = t => { S.ui.loginMode = t.dataset.v; S.ui.loginError = ""; S.ui.loginInfo = ""; render(); };
 const loginMsg = (msg, ok = false) => { $("#login-msg").innerHTML = `<div class="alert ${ok ? "ok" : "bad"}">${icon(ok ? "ok" : "alert")}<div><p>${esc(msg)}</p></div></div>`; };
@@ -1493,7 +1495,7 @@ VIEWS.admin.allocations = () => crudPage("allocations", "Teaching allocation", "
 LOAD.admin.exams = () => need(["exams"]);
 VIEWS.admin.exams = () => crudPage("exams", "Examinations", "Students see exams for their own course.", ["Date", "Exam", "Subject", "Session", "Hall"], e => { const s = byId(L.subjects, e.subject_id); return `<td class="num"><b>${fmtDate(e.exam_date)}</b></td><td>${badge(e.exam_type, e.exam_type === "University" ? "navy" : "info")}</td><td>${esc(s?.name || "")}<div class="faint" style="font-size:.74rem">${esc(byId(L.courses, s?.course_id)?.code || "")} · Sem ${s?.semester || ""}</div></td><td>${e.session}</td><td>${esc(e.hall || "")}</td>`; }, e => (byId(L.subjects, e.subject_id)?.name || "") + e.exam_type, "No exams scheduled yet.");
 LOAD.admin.events = () => need(["events", "seats"]);
-VIEWS.admin.events = () => crudPage("events", "Events", "Students register from their Events page.", ["Date", "Event", "Category", ">Registered", ""], e => `<td class="num"><b>${fmtDate(e.event_date)}</b></td><td><b>${esc(e.title)}</b><div class="faint" style="font-size:.74rem">${e.venue ? esc(e.venue) + " · " : ""}closes ${fmtShort(e.registration_deadline)}</div></td><td>${badge(e.category, EV_TONE[e.category])}</td><td class="r num">${S.data.seats?.[e.id] || 0}${e.capacity >= 100000 ? "" : " / " + e.capacity}</td><td><button class="btn btn-ghost btn-sm" data-act="ev-list" data-id="${e.id}">List</button></td>`, e => e.title, "No events yet.");
+VIEWS.admin.events = () => crudPage("events", "Events", "Students register from their Events page.", ["Date", "Event", "Category", ">Registered", ""], e => `<td class="num"><b>${fmtDate(e.event_date)}</b></td><td><b>${esc(e.title)}</b><div class="faint" style="font-size:.74rem">${e.venue ? esc(e.venue) + " · " : ""}${e.registration_deadline ? "closes " + fmtShort(e.registration_deadline) : "no deadline"}</div></td><td>${badge(e.category, EV_TONE[e.category])}</td><td class="r num">${S.data.seats?.[e.id] || 0}${e.capacity >= 100000 ? "" : " / " + e.capacity}</td><td><button class="btn btn-ghost btn-sm" data-act="ev-list" data-id="${e.id}">List</button></td>`, e => e.title, "No events yet.");
 ACT["ev-list"] = async t => {
   const e = S.data.events.find(x => x.id === t.dataset.id);
   openModal({ title: "Registrations · " + esc(e.title), body: `<div class="row" style="justify-content:center;padding:20px"><span class="spin"></span></div>`, wide: true });
@@ -1513,7 +1515,7 @@ VIEWS.admin.staff = () => {
   ${!L.departments.length ? `<div class="alert info">${icon("info")}<div><p><b>No departments yet.</b> When you add a HOD or faculty member, choose <b>+ Add a new department…</b> in the Department box to create one on the spot, or <a class="link" href="#departments">add departments first</a>.</p></div></div>` : ""}
   <section class="card stack"><div class="row">${searchBox("Search name, email or employee ID")}</div>
   ${selToolbar("staff", list.filter(p => p.id !== S.me.id && p.role !== "admin").map(p => p.id), L.staff.length)}
-  ${table(["Name", "Role", "Department", "Employee ID", "Account", ""], list.map(p => { const fp = byId(L.fprofiles, p.id); return `<tr style="${p.is_active ? "" : "opacity:.55"}"><td>${p.id !== S.me.id && p.role !== "admin" ? selBox("staff", p.id) : ""}<b>${esc(p.full_name)}</b><div class="faint" style="font-size:.74rem">${p.email ? esc(p.email) : '<span style="color:var(--warn)">No email yet</span>'}${fp ? " · " + esc(fp.designation) : ""}</div></td><td>${badge((p.role === "office" && p.permissions?._title) || ROLE_LABEL[p.role], p.role === "admin" ? "navy" : p.role === "hod" ? "warn" : "info")}</td><td>${esc(deptName(p.department_id))}</td><td class="mono">${esc(fp?.employee_id || "")}</td><td>${!p.is_active ? sbadge("Disabled") : p.auth_user_id ? badge("Can sign in", "ok") : !p.email ? badge("Needs email", "warn") : badge("No password yet", "warn")}</td><td class="r">${p.id === S.me.id ? '<span class="faint">You</span>' : `<div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${p.is_active ? `<button class="btn btn-ghost btn-sm" data-act="pw-one" data-id="${p.id}" aria-label="Set password" title="Set password">${icon("shield", "sm")}</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="staff-edit" data-id="${p.id}" aria-label="Edit">${icon("pencil", "sm")}</button><button class="btn btn-ghost btn-sm del-btn" data-act="person-del" data-id="${p.id}" aria-label="Delete" title="Delete">${icon("trash", "sm")}</button></div>`}</td></tr>`; }), "No staff yet.")}</section>`;
+  ${table(["Name", "Role", "Department", "Employee ID", "Account", ""], list.map(p => { const fp = byId(L.fprofiles, p.id); return `<tr style="${p.is_active ? "" : "opacity:.55"}"><td>${p.id !== S.me.id && p.role !== "admin" ? selBox("staff", p.id) : ""}<b>${esc(p.full_name)}</b><div class="faint" style="font-size:.74rem">${p.email ? esc(p.email) : '<span style="color:var(--warn)">No email yet</span>'}${fp ? " · " + esc(fp.designation) : ""}</div></td><td>${badge((p.role === "office" && p.permissions?._title) || ROLE_LABEL[p.role], p.role === "admin" ? "navy" : p.role === "hod" ? "warn" : "info")}</td><td>${esc(deptName(p.department_id))}</td><td class="mono">${esc(fp?.employee_id || "")}</td><td>${!p.is_active ? sbadge("Disabled") : p.auth_user_id ? badge("Can sign in", "ok") : !p.email ? badge("Needs email", "warn") : badge("No password yet", "warn")}</td><td class="r">${p.id === S.me.id ? '<span class="faint">You</span>' : `<div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${p.is_active ? `<button class="btn btn-ghost btn-sm" data-act="pw-one" data-id="${p.id}" aria-label="Set password" title="Set password">${icon("shield", "sm")}</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="staff-view" data-id="${p.id}" aria-label="View profile" title="View profile">${icon("eye", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="staff-edit" data-id="${p.id}" aria-label="Edit">${icon("pencil", "sm")}</button><button class="btn btn-ghost btn-sm del-btn" data-act="person-del" data-id="${p.id}" aria-label="Delete" title="Delete">${icon("trash", "sm")}</button></div>`}</td></tr>`; }), "No staff yet.")}</section>`;
 };
 ACT["person-del"] = t => { const p = byId(L.staff, t.dataset.id); if (!p) return; const hodOf = L.departments.filter(d => d.hod_id === p.id).map(d => d.name);
   confirmBox(`Delete ${esc(p.full_name)}?`, `This removes ${ROLE_LABEL[p.role] === "HOD" ? "this HOD" : "this staff member"} and their sign-in account permanently.${hodOf.length ? ` They will also be removed as Head of ${esc(hodOf.join(", "))}.` : ""} Classes they teach or advise will show “Not assigned”; attendance and marks they entered are kept. To keep the person but stop sign-in, edit them and set the account to Disabled instead.`, "Delete permanently", async () => { await q(sb.rpc("admin_delete_person", { p_person: p.id })); await reloadLookups(); toast(`${p.full_name} deleted`, "info"); await refresh(); }); };
@@ -1578,7 +1580,7 @@ VIEWS.admin.students = () => {
   ${!L.sections.length ? `<div class="alert warn">${icon("alert")}<div><p>Create classes first (Academic setup → Classes) so students can be placed in a class.</p></div></div>` : ""}
   <section class="card stack"><div class="row between"><div class="field" style="min-width:200px"><select class="input" data-ui="aSec" aria-label="Class"><option value="all">All classes</option>${L.sections.map(s => `<option value="${s.id}" ${s.id === sec ? "selected" : ""}>${esc(sectionLabel(s))}</option>`).join("")}<option value="none" ${sec === "none" ? "selected" : ""}>No class assigned</option></select></div>${searchBox("Search name, email or register no.")}</div>
   ${selToolbar("students", list.slice(0, 500).map(s => s.person_id), all.length)}
-  ${table(["Register No.", "Name", "Class", "Sem", "Status", "Account", ""], list.slice(0, 500).map(s => { const p = one(s.person); return `<tr style="${p?.is_active === false ? "opacity:.55" : ""}"><td class="mono">${selBox("students", s.person_id)}<b>${esc(s.register_no)}</b></td><td><b>${esc(p?.full_name || "")}</b><div class="faint" style="font-size:.74rem">${esc(p?.email || "")}</div></td><td>${esc(sectionLabel(s.section_id))}</td><td>${s.semester || ""}</td><td>${sbadge(s.status)}</td><td>${p?.is_active === false ? sbadge("Disabled") : p?.auth_user_id ? badge("Can sign in", "ok") : badge("No password yet", "warn")}</td><td class="r"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${p?.is_active !== false ? `<button class="btn btn-ghost btn-sm" data-act="pw-one" data-id="${s.person_id}" aria-label="Set password" title="Set password">${icon("shield", "sm")}</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="stu-edit" data-id="${s.person_id}" aria-label="Edit">${icon("pencil", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="stu-del" data-id="${s.person_id}" aria-label="Delete">${icon("trash", "sm")}</button></div></td></tr>`; }), all.length ? "No matches." : "No students yet. Add them one by one or import a CSV list.")}
+  ${table(["Register No.", "Name", "Class", "Sem", "Status", "Account", ""], list.slice(0, 500).map(s => { const p = one(s.person); return `<tr style="${p?.is_active === false ? "opacity:.55" : ""}"><td class="mono">${selBox("students", s.person_id)}<b>${esc(s.register_no)}</b></td><td><b>${esc(p?.full_name || "")}</b><div class="faint" style="font-size:.74rem">${esc(p?.email || "")}</div></td><td>${esc(sectionLabel(s.section_id))}</td><td>${s.semester || ""}</td><td>${sbadge(s.status)}</td><td>${p?.is_active === false ? sbadge("Disabled") : p?.auth_user_id ? badge("Can sign in", "ok") : badge("No password yet", "warn")}</td><td class="r"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${p?.is_active !== false ? `<button class="btn btn-ghost btn-sm" data-act="pw-one" data-id="${s.person_id}" aria-label="Set password" title="Set password">${icon("shield", "sm")}</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="stu-view" data-id="${s.person_id}" aria-label="View profile" title="View profile">${icon("eye", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="stu-edit" data-id="${s.person_id}" aria-label="Edit">${icon("pencil", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="stu-del" data-id="${s.person_id}" aria-label="Delete">${icon("trash", "sm")}</button></div></td></tr>`; }), all.length ? "No matches." : "No students yet. Add them one by one or import a CSV list.")}
   ${list.length > 500 ? `<p class="muted">Showing the first 500. Use the class filter or search to narrow down.</p>` : ""}</section>`;
 };
 ACT["stu-edit"] = t => {
@@ -1729,7 +1731,7 @@ VIEWS.admin.fees = () => {
   <section class="card stack"><div class="row between">${chips("fSt", [["due", "Pending"], ["verify", `To verify${toVerify.length ? " (" + toVerify.length + ")" : ""}`], ["paid", "Paid"], ["waived", "Waived"], ["all", "All"]], f)}${searchBox("Search name, roll no., UTR")}</div>
   <div class="row" style="gap:8px;flex-wrap:wrap"><select class="input" data-ui="feeDept" aria-label="Department" style="max-width:220px"><option value="">All departments</option>${deptOpts().map(([k, l]) => `<option value="${k}" ${fD === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select><select class="input" data-ui="feeYear" aria-label="Year" style="max-width:140px"><option value="">All years</option>${[1, 2, 3, 4].map(y => `<option value="${y}" ${fY === String(y) ? "selected" : ""}>${ROMAN[y]} year</option>`).join("")}</select><select class="input" data-ui="feeSec" aria-label="Class" style="max-width:240px"><option value="">All classes</option>${secOpts().map(([k, l]) => `<option value="${k}" ${fC === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select><span class="muted" style="align-self:center">${list.length} records · ${inr(list.reduce((t, x) => t + Number(x.amount), 0))}</span></div>
   ${mg ? `<div class="fee-bulkbar" id="fee-bulkbar" ${sel.size ? "" : "hidden"}><b id="fee-selcount">${sel.size} selected</b><div class="row" style="gap:6px;flex-wrap:wrap">${f === "verify" ? `<button class="btn btn-primary btn-sm" data-act="fee-bulkdo" data-do="verify">Verify</button>` : ""}<button class="btn btn-primary btn-sm" data-act="fee-bulkdo" data-do="paid">Mark paid</button><button class="btn btn-ghost btn-sm" data-act="fee-bulkdo" data-do="due">Mark pending</button><button class="btn btn-ghost btn-sm" data-act="fee-bulkdo" data-do="waive">Waive</button><button class="btn btn-ghost btn-sm" data-act="fee-bulkdo" data-do="date">Change due date</button><button class="btn btn-ghost btn-sm" data-act="fee-bulkdo" data-do="amount">Change amount</button><button class="btn btn-bad btn-sm" data-act="fee-bulkdo" data-do="delete">${icon("trash", "sm")} Delete</button><button class="btn btn-ghost btn-sm" data-act="fee-selclear">Clear</button></div></div>` : ""}
-  ${mg && shown.length ? `<label class="row" style="gap:8px;font-size:.84rem;width:fit-content;cursor:pointer"><input type="checkbox" data-feeall="1" ${allOn ? "checked" : ""}> Select all ${shown.length} shown</label>` : ""}
+  ${mg && shown.length ? `<label class="row" style="gap:8px;font-size:.84rem;width:fit-content;cursor:pointer"><input type="checkbox" data-feeall="1" ${allOn ? "checked" : ""}> Select all ${shown.length} matching</label>` : ""}
   ${table([...(mg ? [""] : []), "Student", "Particulars", ">Amount", "Due", "Status", ""], shown.map(x => { const st = feeStu(x); return `<tr>${mg ? `<td><input type="checkbox" data-feesel="${x.id}" ${sel.has(x.id) ? "checked" : ""} aria-label="Select"></td>` : ""}<td><b>${esc(st?.full_name || "")}</b><div class="faint mono" style="font-size:.74rem">Roll ${esc(feeRoll(x) || "–")}${secOf(x) ? " · " + esc(sectionLabel(secOf(x))) : ""}</div></td><td>${esc(x.fee_head)}${upiCell(x)}${x.review_note ? `<div class="faint" style="font-size:.72rem">${esc(x.review_note)}</div>` : ""}</td><td class="r num">${inr(x.amount)}</td><td class="num">${fmtDate(x.due_date)}</td><td>${stCell(x)}${x.receipt_no ? `<div class="faint mono" style="font-size:.72rem">${esc(x.receipt_no)}</div>` : ""}</td><td class="r"><div class="row fee-acts" style="justify-content:flex-end">${acts(x)}</div></td></tr>`; }), all.length ? "No matches." : "No fee records yet.")}${list.length > 500 ? `<p class="muted">Showing the first 500. Use the filters or search to narrow down.</p>` : ""}</section>`;
 };
 /* selection without re-drawing the page */
@@ -3825,32 +3827,6 @@ const adGauge = p => { const R = 70, C = Math.PI * R, v = Math.max(0, Math.min(1
     return `${hero}${rows3}${h}`;
   }; }
 
-/* ================= Scroll mask reveal: blocks are unveiled from the top as they scroll into view ================= */
-let _mrKey = null, _mrOff = null;
-{ const base = render;
-  render = function () {
-    base();
-    const content = $("#content"); if (!content || !S.me || !S.session) return;
-    const key = `${S.me.role}/${S.route}`;
-    if (S.loading || key === _mrKey) return;           // only when the page changes, never on simple refreshes
-    _mrKey = key;
-    if (FX_OFF()) return;
-    const list = []; [...content.children].forEach(c => { if (c.matches(".grid,.ad-row")) list.push(...c.children); else list.push(c); });
-    const els = list.filter(el => el.nodeType === 1 && !el.matches("script,style")); if (!els.length) return;
-    els.forEach(el => el.classList.add("mr"));
-    const reveal = el => { el.classList.add("in"); const done = () => el.classList.remove("mr", "in"); el.addEventListener("transitionend", e => { if (e.propertyName === "clip-path") done(); }, { once: true }); setTimeout(done, 1700); };
-    const check = () => { // Chrome's IntersectionObserver ignores clipped targets, so measure the box ourselves
-      const lim = innerHeight * 0.94; let n = 0;
-      els.filter(el => el.isConnected && el.classList.contains("mr") && !el.classList.contains("in") && el.getBoundingClientRect().top < lim).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).forEach(el => { el.style.transitionDelay = (n++ * 90) + "ms"; reveal(el); });
-      if (!els.some(el => el.isConnected && el.classList.contains("mr"))) { removeEventListener("scroll", onS); removeEventListener("resize", onS); }
-    };
-    let tick = 0; const onS = () => { if (!tick) tick = requestAnimationFrame(() => { tick = 0; check(); }); };
-    if (_mrOff) _mrOff(); addEventListener("scroll", onS, { passive: true }); addEventListener("resize", onS); _mrOff = () => { removeEventListener("scroll", onS); removeEventListener("resize", onS); };
-    requestAnimationFrame(check);
-    setTimeout(() => els.forEach(el => { if (el.isConnected && el.classList.contains("mr") && !el.classList.contains("in")) { el.style.transitionDelay = "0ms"; reveal(el); } }), 6000); // safety net
-  };
-}
-
 /* ================= Office users with page-by-page access, and staff attendance requests ================= */
 const OFFICE_MODULES = [
   { key: "fees", label: "Fees", desc: "See fee records. Full access can also add fees and record payments.", pages: [["fees", "Fees", "wallet"]] },
@@ -4444,28 +4420,11 @@ officeNav(); extraNav();
 ACT["nav-g"] = t => { const g = t.dataset.g, box = t.closest(".nav-grp"), open = !box.classList.contains("open"); (S.ui.navOpen ||= {})[g] = open; box.classList.toggle("open", open); t.setAttribute("aria-expanded", open); };
 
 
-/* ===== v47 sidebar: one glowing pill that glides to the active page ===== */
-{
-  let q = 0;
-  const place = (animate = true) => {
-    const nav = document.querySelector(".side .nav"); if (!nav) return;
-    let ind = nav.querySelector(".nav-ind");
-    if (!ind) { ind = document.createElement("i"); ind.className = "nav-ind"; ind.setAttribute("aria-hidden", "true"); nav.prepend(ind); if (window.__navY != null) { ind.style.transition = "none"; ind.style.transform = `translate3d(0,${window.__navY}px,0)`; ind.style.opacity = "1"; void ind.offsetWidth; ind.style.transition = ""; } }
-    if (!window.__navSeen) { window.__navSeen = true; if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { nav.classList.add("nav-intro"); setTimeout(() => nav.classList.remove("nav-intro"), 900); } }
-    const a = nav.querySelector('a[aria-current="page"]'); const vis = a && a.offsetParent && a.getBoundingClientRect().height > 0 && !a.closest(".nav-grp:not(.open)");
-    if (!vis) { ind.style.opacity = "0"; return; }
-    const y = a.offsetTop + (a.offsetParent === nav ? 0 : (a.offsetParent?.offsetTop || 0)), h = a.offsetHeight + 4;
-    window.__navY = y - 2; ind.style.height = h + "px"; ind.style.opacity = "1"; ind.style.transform = `translate3d(0,${y - 2}px,0)`;
-  };
-  new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; place(); }); }).observe(document.body, { childList: true, subtree: true });
-  document.addEventListener("click", e => { if (e.target.closest?.(".nav-toggle")) { setTimeout(place, 120); setTimeout(place, 340); } });
-  addEventListener("resize", () => place(false), { passive: true });
-}
 /* ================= Multi-select on the Students and Staff lists: delete, move class, set status ================= */
 const selMap = () => (S.ui.sel ||= {});
 const selSet = kind => (selMap()[kind] ||= []);
 const selBox = (kind, id) => `<input type="checkbox" class="sel" data-sel="${kind}" value="${id}" ${selSet(kind).includes(id) ? "checked" : ""} aria-label="Select">`;
-const selToolbar = (kind, shownIds, total) => `<div class="sel-tools" data-kind="${kind}" data-shown='${JSON.stringify(shownIds)}'><label class="check"><input type="checkbox" class="sel-all" data-sel="${kind}" ${shownIds.length && shownIds.every(i => selSet(kind).includes(i)) ? "checked" : ""}> Select all ${shownIds.length} shown</label><div class="sel-bar" ${selSet(kind).length ? "" : "hidden"}>${selBarHtml(kind)}</div></div>`;
+const selToolbar = (kind, shownIds, total) => `<div class="sel-tools" data-kind="${kind}" data-shown='${JSON.stringify(shownIds)}'><label class="check"><input type="checkbox" class="sel-all" data-sel="${kind}" ${shownIds.length && shownIds.every(i => selSet(kind).includes(i)) ? "checked" : ""}> Select all ${shownIds.length} matching</label><div class="sel-bar" ${selSet(kind).length ? "" : "hidden"}>${selBarHtml(kind)}</div></div>`;
 function selBarHtml(kind) {
   const n = selSet(kind).length;
   return `<b>${n} selected</b>${kind === "students" ? `<button class="btn btn-ghost btn-sm" data-act="sel-move">Move to class</button><button class="btn btn-ghost btn-sm" data-act="sel-status">Set status</button>` : ""}<button class="btn btn-bad btn-sm" data-act="sel-del" data-kind="${kind}">${icon("trash", "sm")} Delete</button><button class="btn btn-ghost btn-sm" data-act="sel-clear" data-kind="${kind}">Clear</button>`;
@@ -4751,17 +4710,14 @@ let lgRaf = 0;
 const lgFirst = e => { const n = (e || "").split("@")[0].replace(/[._\d]+/g, " ").trim().split(" ")[0] || ""; return n ? n[0].toUpperCase() + n.slice(1) : ""; };
 function lgHi(email) {
   if (document.getElementById("lg-hi")) return; const el = document.createElement("div"); el.id = "lg-hi"; el.className = "lg-hi";
-  const conf = Array.from({ length: 16 }, (_, i) => `<i style="--a:${i * 22.5}deg;--d:${50 + Math.round(Math.random() * 60)}px;--c:${["#38BDF8", "#F7E24B", "#fff", "#A5B4FC", "#34D399"][i % 5]};--t:${(Math.random() * .2).toFixed(2)}s"></i>`).join("");
-  el.innerHTML = `<div class="lg-hi-card"><div class="lg-av"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg><span class="lg-conf">${conf}</span></div><h2 id="lg-hi-t">Welcome back</h2><p id="lg-hi-s">Signing you in…</p></div>`;
+  el.innerHTML = `<div role="status"><span class="spin"></span><h2>Signing you in…</h2></div>`;
   document.body.appendChild(el); const t0 = Date.now();
-  const iv = setInterval(() => { const n = S.me?.full_name; if (n) { const t = document.getElementById("lg-hi-t"); if (t) t.textContent = "Hi " + firstName(n) + "!"; const s = document.getElementById("lg-hi-s"); if (s) s.textContent = "Opening your campus…"; } else if (!document.getElementById("lg-hi-t").dataset.s) { const f = lgFirst(email); if (f && f.length > 3 && /^[A-Za-z]+$/.test(f) && !/@tcas\.net\.in$/.test(email || "")) document.getElementById("lg-hi-t").textContent = "Hi " + f + "!"; }
-    if ((n && Date.now() - t0 > 1300) || Date.now() - t0 > 7000) { clearInterval(iv); el.classList.add("out"); setTimeout(() => el.remove(), 500); } }, 150);
+  const iv = setInterval(() => { if ((S.me && Date.now() - t0 > 300) || Date.now() - t0 > 7000) { clearInterval(iv); el.classList.add("out"); setTimeout(() => el.remove(), 400); } }, 100);
 }
 const pwScore = p => { let s = 0; if (p.length >= 8) s++; if (/[a-z]/.test(p) && /[A-Z]/.test(p)) s++; if (/\d/.test(p)) s++; if (/[^A-Za-z0-9]/.test(p) || p.length >= 12) s++; return p ? Math.max(1, s) : 0; };
 document.addEventListener("input", e => { if (e.target.id === "f-password") { const b = e.target.closest(".field")?.querySelector(".lg-str"); if (b) b.dataset.l = pwScore(e.target.value); } });
-document.addEventListener("pointermove", e => { if (e.pointerType === "touch" || document.documentElement.classList.contains("lite")) return; const r = document.querySelector(".lg-glass"); if (!r || r._p) return; r._p = requestAnimationFrame(() => { r._p = 0; r.style.setProperty("--px", (e.clientX / innerWidth - .5).toFixed(3)); r.style.setProperty("--py", (e.clientY / innerHeight - .5).toFixed(3)); }); });
 function lgTick() {
-  lgRaf = 0; capMount(); document.querySelectorAll(".lg-glass .field input.input:not([placeholder])").forEach(i => { i.placeholder = " "; });
+  lgRaf = 0; capMount(); 
   const bx = $("#otp-boxes"); if (bx && !bx.dataset.f) { bx.dataset.f = 1; $(".otp-box", bx)?.focus({ preventScroll: true }); }
   const c = $("#otp-count"); if (c) { const left = Math.max(0, OTP_WAIT - Math.floor((Date.now() - (S.ui.otpAt || 0)) / 1000)); c.textContent = left ? `Resend in ${left}s` : ""; const r = $("#otp-resend"); if (r) r.hidden = !!left; }
 }
@@ -5057,103 +5013,4 @@ FORM["gp-edit"] = async (v, btn) => {
 };
 ACT["gp-del"] = t => confirmBox("Delete this gate pass?", "It is removed for good, including its approval history. This cannot be undone.", "Delete", async () => { await q(sb.rpc("gate_pass_admin_delete", { p_id: t.dataset.id })); toast("Gate pass deleted"); await refresh(); }, true);
 
-/* =====================================================================
-   Effects: page entrance, count-up numbers, growing bars, ripples
-   Plays only when the page changes, never on simple refreshes.
-   ===================================================================== */
-const FX_OFF = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-let _fxKey = null;
-const _baseRender = render;
-render = function () {
-  _baseRender();
-  const content = $("#content");
-  const key = !S.session || !S.me ? "login" : content ? `${S.me.role}/${S.route}/${S.loading ? "l" : "r"}` : "other";
-  if (key === _fxKey) { if (key === "login") fxLogin(); return; }
-  _fxKey = key;
-  if (key === "login" || !S.session || !S.me) fxLogin();
-  if (key === "login") return;
-  if (!content || S.loading || FX_OFF()) return;
-  content.classList.remove("page-enter"); void content.offsetWidth; content.classList.add("page-enter");
-  setTimeout(() => content.classList.remove("page-enter"), 1400);
-  fxCount(content);
-  $$("tbody tr", content).slice(0, 14).forEach((tr, i) => { tr.style.animationDelay = (0.18 + i * 0.035) + "s"; });
-};
-function fxCount(root) {
-  $$(".stat b", root).forEach(b => {
-    if (b.children.length) return;
-    const m = b.textContent.trim().match(/^(\D{0,3}?)(\d[\d,]*(?:\.\d+)?)(.{0,12})$/); if (!m) return;
-    const target = Number(m[2].replace(/,/g, "")); if (!isFinite(target) || target === 0) return;
-    const dec = (m[2].split(".")[1] || "").length, comma = m[2].includes(",");
-    const fmt = v => { const n = dec ? v.toFixed(dec) : String(Math.round(v)); return comma ? Number(n).toLocaleString("en-IN", { minimumFractionDigits: dec, maximumFractionDigits: dec }) : n; };
-    const t0 = performance.now(), dur = 900;
-    const step = now => { if (!b.isConnected) return; const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3); b.textContent = m[1] + fmt(target * e) + m[3]; if (p < 1) requestAnimationFrame(step); };
-    b.textContent = m[1] + fmt(0) + m[3]; requestAnimationFrame(step);
-  });
-}
-function fxLogin() {
-  const brand = $(".login-brand"); if (!brand || brand.querySelector(".orbs")) return;
-  const o = document.createElement("div"); o.className = "orbs"; o.setAttribute("aria-hidden", "true");
-  o.innerHTML = "<i></i><i></i><i></i><i></i><i></i>"; brand.prepend(o);
-}
-/* Ripple on buttons */
-document.addEventListener("pointerdown", e => {
-  const b = e.target.closest(".btn, .tabs button, .nav a"); if (!b || b.disabled || FX_OFF()) return;
-  const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2;
-  const s = document.createElement("span"); s.className = "ripple";
-  s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
-  b.appendChild(s); setTimeout(() => s.remove(), 650);
-});
-/* Subtle spotlight that follows the pointer on stat cards */
-document.addEventListener("pointermove", e => {
-  const c = e.target.closest?.(".card.stat, .step-card"); if (!c) return;
-  const r = c.getBoundingClientRect(); c.style.setProperty("--mx", `${e.clientX - r.left}px`); c.style.setProperty("--my", `${e.clientY - r.top}px`);
-}, { passive: true });
-
-/* ---------- Moving cursor (desktop only) ---------- */
-(function cursorFx() {
-  if (FX_OFF() || !matchMedia("(pointer: fine)").matches) return;
-  const dot = document.createElement("div"), ring = document.createElement("div");
-  dot.className = "cur-dot"; ring.className = "cur-ring"; dot.setAttribute("aria-hidden", "true"); ring.setAttribute("aria-hidden", "true");
-  document.body.append(ring, dot);
-  let x = innerWidth / 2, y = innerHeight / 2, rx = x, ry = y, shown = false;
-  addEventListener("pointermove", e => { x = e.clientX; y = e.clientY; if (!shown) { shown = true; document.body.classList.add("cur-on"); rx = x; ry = y; } }, { passive: true });
-  document.addEventListener("pointerleave", () => { shown = false; document.body.classList.remove("cur-on"); });
-  addEventListener("pointerdown", () => ring.classList.add("press")); addEventListener("pointerup", () => ring.classList.remove("press"));
-  document.addEventListener("pointerover", e => {
-    const t = e.target.closest?.("a, button, select, label, [data-act], .card.stat, .dropzone");
-    ring.classList.toggle("hover", !!t); ring.classList.toggle("text", !t && !!e.target.closest?.("input, textarea"));
-  });
-  (function loop() { rx += (x - rx) * 0.18; ry += (y - ry) * 0.18; dot.style.transform = `translate(${x}px,${y}px)`; ring.style.transform = `translate(${rx}px,${ry}px)`; requestAnimationFrame(loop); })();
-})();
-
-/* ---------- 3D tilt on cards and banners ---------- */
-document.addEventListener("pointermove", e => {
-  if (FX_OFF() || e.pointerType !== "mouse") return;
-  const c = e.target.closest?.(".card.stat, .hero, .idcard, .step-card"); if (!c) return;
-  const r = c.getBoundingClientRect(), px = (e.clientX - r.left) / r.width - .5, py = (e.clientY - r.top) / r.height - .5;
-  const k = c.classList.contains("hero") ? 3 : 7;
-  c.style.transform = `perspective(900px) rotateX(${(-py * k).toFixed(2)}deg) rotateY(${(px * k).toFixed(2)}deg) translateY(-3px)`;
-  c.style.setProperty("--gx", `${(px + .5) * 100}%`); c.style.setProperty("--gy", `${(py + .5) * 100}%`);
-  c.classList.add("tilting");
-}, { passive: true });
-document.addEventListener("pointerout", e => {
-  const c = e.target.closest?.(".card.stat, .hero, .idcard, .step-card"); if (!c || c.contains(e.relatedTarget)) return;
-  c.style.transform = ""; c.classList.remove("tilting");
-});
-
-/* ---------- Magnetic primary buttons ---------- */
-document.addEventListener("pointermove", e => {
-  if (FX_OFF() || e.pointerType !== "mouse") return;
-  const b = e.target.closest?.(".btn-primary, .quick a"); if (!b || b.disabled) return;
-  const r = b.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-  b.style.transform = `translate(${dx * 0.12}px, ${dy * 0.18}px)`;
-}, { passive: true });
-document.addEventListener("pointerout", e => { const b = e.target.closest?.(".btn-primary, .quick a"); if (b && !b.contains(e.relatedTarget)) b.style.transform = ""; });
-
-/* ---------- Background aurora ---------- */
-(function aurora() {
-  const a = document.createElement("div"); a.className = "aurora"; a.setAttribute("aria-hidden", "true");
-  a.innerHTML = "<i></i><i></i><i></i>"; document.body.prepend(a);
-})();
-
-boot();
+/* boot() is called at the end of erp.js, after every page is registered */
