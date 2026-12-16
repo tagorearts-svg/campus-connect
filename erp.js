@@ -500,4 +500,20 @@ function erpCountUp(el) {
 
 /* opening splash: logo is filled in here, the animation and fade-out are pure CSS, the node is removed once it has faded */
 { const sp = document.getElementById("splash"); if (sp) { const l = sp.querySelector(".sp-logo"); if (l) l.innerHTML = CREST("sp-img"); setTimeout(() => sp.remove(), 2600); sp.addEventListener("click", () => sp.remove()); } }
+/* login page: entrance runs once per visit (after the splash if it is showing); orbs follow the pointer a little */
+{ const base = render;
+  render = function () {
+    base.apply(this, arguments);
+    const lg = document.querySelector(".login"); if (!lg) { document.documentElement.classList.remove("lg-seen"); return; }
+    if (!document.documentElement.classList.contains("lg-seen") && !lg.dataset.armed) {
+      lg.dataset.armed = "1"; lg.style.setProperty("--d", document.getElementById("splash") ? "1.9s" : "0s");
+      setTimeout(() => document.documentElement.classList.add("lg-seen"), document.getElementById("splash") ? 4200 : 2300);
+    }
+  };
+  let raf = 0;
+  document.addEventListener("pointermove", ev => {
+    const b = ev.target.closest?.(".login-brand"); if (!b || erpReduced() || raf) return;
+    raf = requestAnimationFrame(() => { raf = 0; const r = b.getBoundingClientRect(); b.style.setProperty("--mx", ((ev.clientX - r.left) / r.width - .5).toFixed(3)); b.style.setProperty("--my", ((ev.clientY - r.top) / r.height - .5).toFixed(3)); });
+  });
+}
 boot();

@@ -541,6 +541,9 @@ function viewLogin() {
   const nm = S.settings?.college_name || CFG.collegeName || "Your College";
   return `<div class="login">
     <aside class="login-brand">
+      <div class="fx" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i><i class="grid"></i>
+        ${Array.from({ length: 14 }, (_, i) => `<i class="pt" style="--x:${(i * 7 + 5) % 96}%;--s:${3 + (i * 5) % 6}px;--t:${9 + (i * 3) % 9}s;--dl:${-(i * 1.7).toFixed(1)}s"></i>`).join("")}
+        <span class="chip c1">${icon("cap")}</span><span class="chip c2">${icon("book")}</span><span class="chip c3">${icon("cal")}</span><span class="chip c4">${icon("shield")}</span></div>
       <div class="crest">${CREST()}<div><div class="crest-name">Tagore Connect</div><div class="crest-sub">${esc(nm)}</div></div></div>
       <div class="login-hero"><h2>College management,<br>in one place.</h2><p>${esc([nm, CFG.collegePlace].filter(Boolean).join(", "))}. ${esc(CFG.affiliation || "")}</p>
         <ul class="login-facts"><li>${icon("check")}Student and staff attendance</li><li>${icon("wallet")}Fees, receipts and payment checks</li><li>${icon("mega")}Circulars, events and alerts</li></ul></div>
