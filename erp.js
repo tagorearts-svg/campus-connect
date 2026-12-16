@@ -266,7 +266,7 @@ function wkChart(vals, color, fill, label) {
   [0, 25, 50, 75, 100].forEach(g => s += `<line class="gl" x1="${L}" x2="${W - R}" y1="${y(g)}" y2="${y(g)}"/><text x="${L - 8}" y="${y(g) + 4}" text-anchor="end">${g}</text>`);
   const runs = []; let cur = []; vals.forEach((v, i) => { if (v == null) { if (cur.length) runs.push(cur); cur = []; } else cur.push([x(i), y(v), v, i]); }); if (cur.length) runs.push(cur);
   const path = p => { let d = `M${p[0][0]},${p[0][1]}`; for (let i = 0; i < p.length - 1; i++) { const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], e = p[i + 2] || c; d += `C${b[0] + (c[0] - a[0]) / 6},${b[1] + (c[1] - a[1]) / 6} ${c[0] - (e[0] - b[0]) / 6},${c[1] - (e[1] - b[1]) / 6} ${c[0]},${c[1]}`; } return d; };
-  runs.forEach(p => { if (p.length > 1) s += `<path d="${path(p)}L${p[p.length - 1][0]},${T + ih}L${p[0][0]},${T + ih}Z" fill="${fill}"/><path d="${path(p)}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linecap="round"/>`; });
+  runs.forEach(p => { if (p.length > 1) s += `<path class="ar" d="${path(p)}L${p[p.length - 1][0]},${T + ih}L${p[0][0]},${T + ih}Z" fill="${fill}"/><path d="${path(p)}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linecap="round" pathLength="1"/>`; });
   runs.flat().forEach(([cx, cy, v, i]) => s += `<circle cx="${cx}" cy="${cy}" r="4" fill="#fff" stroke="${color}" stroke-width="2.4"><title>${WK[i]}: ${v}%</title></circle><text class="val" x="${cx}" y="${cy - 11}" text-anchor="middle">${v}%</text>`);
   WK.forEach((d, i) => s += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${d}</text>`);
   return `<div class="wk">${s}</svg></div>`;
@@ -473,5 +473,29 @@ VIEWS.admin.permissions = () => {
 };
 ACT["perm-edit"] = async t => { await go("staff"); ACT["staff-edit"]({ dataset: { id: t.dataset.id } }); };
 document.addEventListener("input", e => { const el = e.target.closest?.('[data-sel="perm-q"]'); if (!el) return; S.ui.permQ = el.value; const pos = el.selectionStart; rerender(); const n = document.querySelector('[data-sel="perm-q"]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
+
+
+/* ---------- Motion: page entrance and number count-up, once per page visit ---------- */
+const erpReduced = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
+function erpCountUp(el) {
+  const m = el.textContent.trim().match(/^(\D*)([\d,]+)(\D*)$/); if (!m) return;
+  const end = Number(m[2].replace(/,/g, "")); if (!end) return;
+  const t0 = performance.now(), dur = 900;
+  const step = now => { const k = Math.min(1, (now - t0) / dur), v = Math.round(end * (1 - Math.pow(1 - k, 3))); el.textContent = m[1] + v.toLocaleString("en-IN") + m[3]; if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+{ const base = render; let seen = null;
+  render = function () {
+    base.apply(this, arguments);
+    const c = document.getElementById("content"); if (!c || S.loading || !S.me) return;
+    const key = S.me.id + "|" + S.route; if (key === seen) return; seen = key;
+    if (erpReduced()) return;
+    [...c.children].slice(0, 14).forEach((n, i) => n.style.setProperty("--i", i));
+    c.querySelectorAll(".act,.ev,.att-item").forEach((n, i) => n.style.setProperty("--j", i % 6));
+    c.querySelectorAll(".qa").forEach((n, i) => n.style.setProperty("--j", i));
+    c.classList.add("enter"); setTimeout(() => c.classList.remove("enter"), 2600);
+    c.querySelectorAll(".sc b,.donut-c b").forEach(erpCountUp);
+  };
+}
 
 boot();
