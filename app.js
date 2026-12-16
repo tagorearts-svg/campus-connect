@@ -384,19 +384,14 @@ function render() {
   const initials = S.me.full_name.split(/\s+/).filter(w => /^[A-Za-z]/.test(w) && !/^(Dr|Mr|Mrs|Ms|Prof)\.?$/i.test(w)).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "U";
   const roleLabel = { student: "Student", faculty: "Faculty", hod: "Head of Department", admin: "Administrator", office: "Office", security: "Gate Security" }[role]; const roleTitle = role === "office" && S.me.permissions?._title ? S.me.permissions._title : roleLabel;
   const avatar = S.ui.photoUrl ? `<img src="${esc(S.ui.photoUrl)}" alt="">` : esc(initials);
-  root.innerHTML = `<div class="app glass">
+  root.innerHTML = `<div class="app"><div class="drawer-ov" data-act="drawer"></div>
     <aside class="side" aria-label="Main navigation">
-      <div class="crest">${CREST()}<div style="min-width:0"><div class="crest-name">Tagore Connect</div><div class="crest-sub">${esc(S.settings.college_name)}</div></div></div>
+      ${sideBrand()}
       <nav class="nav">${navHtml(role)}</nav>
       <div class="side-user"><div class="avatar">${avatar}</div><div style="min-width:0"><b>${esc(S.me.full_name)}</b><span>${esc(roleTitle)}</span></div><button data-act="logout" aria-label="Sign out" title="Sign out">${icon("logout")}</button></div>
     </aside>
     <div class="main">
-      <header class="topbar">${CREST("mob-crest")}
-        <div style="min-width:0"><div class="t-title">${esc(navLabel(role, S.route))}</div><div class="t-sub">${esc(S.settings.college_name)} · Academic year ${esc(S.settings.academic_year.replace("-", "–"))}</div></div>
-        <div class="spacer"></div>
-        ${role !== "admin" ? `<a class="icon-btn" href="#notices" aria-label="Notices">${icon("bell")}</a>` : ""}
-        <button class="icon-btn" data-act="logout" aria-label="Sign out" title="Sign out">${icon("logout")}</button>
-      </header>
+      ${topHeader(role)}
       <main class="content" id="content">${S.loading ? skeleton() : S.error ? errorState(S.error) : view ? safeView(view) : empty("This page is not available.")}</main>
     </div>
     <nav class="bottom-nav" aria-label="Quick navigation">
