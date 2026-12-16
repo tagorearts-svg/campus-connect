@@ -498,4 +498,6 @@ function erpCountUp(el) {
   };
 }
 
+/* opening splash: logo is filled in here, the animation and fade-out are pure CSS, the node is removed once it has faded */
+{ const sp = document.getElementById("splash"); if (sp) { const l = sp.querySelector(".sp-logo"); if (l) l.innerHTML = CREST("sp-img"); setTimeout(() => sp.remove(), 2600); sp.addEventListener("click", () => sp.remove()); } }
 boot();
