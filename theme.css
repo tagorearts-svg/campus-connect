@@ -712,3 +712,67 @@ html:not(.lg-seen) .login-form>*:nth-child(2){--n:1}html:not(.lg-seen) .login-fo
 @keyframes shake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-6px)}40%,60%{transform:translateX(6px)}}
 @media (max-width:900px){.fx .chip{display:none}.login-form{border:0;box-shadow:none;padding:8px 4px;background:transparent}.fx .orb{opacity:.45}}
 @media (prefers-reduced-motion:reduce){.fx *,.login-brand .crest-mark,.login-hero h2{animation:none!important}.login-form>*,.login-brand *{animation:none!important}}
+
+/* ================= Dashboard finish (pass 2) ================= */
+/* charts fill their card; guide line + bubble on hover */
+.dash-r1 .card{display:flex;flex-direction:column}
+.dash-r1 .card .wk{flex:1;display:flex;align-items:center}
+.wk svg{height:auto}
+.wk .xh{stroke:#9DB7E8;stroke-width:1.5;stroke-dasharray:4 4;opacity:0;transition:opacity .15s}
+.wk.hot .xh{opacity:1}
+.wk circle{transition:r .18s var(--ease),stroke-width .18s;cursor:pointer}
+.wk circle.on{r:6.5;stroke-width:3}
+.wk-tip{position:absolute;transform:translate(-50%,calc(-100% - 14px));background:#06245A;color:#fff;border-radius:10px;padding:6px 11px;font-size:.74rem;pointer-events:none;box-shadow:0 8px 22px rgba(6,36,90,.3);display:flex;flex-direction:column;align-items:center;line-height:1.25;white-space:nowrap;animation:pop .16s var(--ease) both;z-index:3}
+.wk-tip[hidden]{display:none}
+.wk-tip b{font-size:.92rem}.wk-tip span{opacity:.75}
+.wk-tip::after{content:"";position:absolute;left:50%;bottom:-5px;width:10px;height:10px;background:#06245A;transform:translateX(-50%) rotate(45deg);border-radius:2px}
+
+/* banner: greeting pill and a slow light drift */
+.wb-pill{display:inline-block;font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:3px 11px;border-radius:99px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);margin-bottom:8px;color:#DCE8FF}
+.wb::before{content:"";position:absolute;right:-8%;top:-60%;width:46%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(91,141,239,.55),transparent 65%);animation:wbDrift 12s ease-in-out infinite alternate;pointer-events:none}
+@keyframes wbDrift{to{transform:translate(-30%,25%) scale(1.15)}}
+.wb-quote{animation:quoteFloat 7s ease-in-out infinite}
+@keyframes quoteFloat{0%,100%{transform:rotate(-4deg) translateY(0)}50%{transform:rotate(-4deg) translateY(-5px)}}
+
+/* stat cards: accent edge, stronger watermark, gently floating icon */
+.sc::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:0 4px 4px 0;background:currentColor;opacity:.9}
+.sc.blue{color:#0A4FC4}.sc.green{color:#15966B}.sc.purple{color:#4C3FD0}.sc.orange{color:#E9760F}
+.sc b,.sc small{color:var(--ink)}
+.sc-wm{opacity:.13}
+.sc:hover .sc-wm{opacity:.2;transform:translateY(-50%) scale(1.08) rotate(-4deg)}
+.sc-wm{transition:opacity .3s,transform .4s var(--ease)}
+.sc-ic svg{animation:icFloat 4.5s ease-in-out infinite}
+.sc.green .sc-ic svg{animation-delay:-1s}.sc.purple .sc-ic svg{animation-delay:-2s}.sc.orange .sc-ic svg{animation-delay:-3s}
+@keyframes icFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+
+/* cards: crisper header, row hover */
+.card-h{padding-bottom:12px;border-bottom:1px solid #EEF2FB;margin-bottom:12px}
+.att-item{margin-inline:-8px;padding-inline:8px;border-radius:8px}
+.att-item:hover{background:var(--surface)}
+.act{transition:background-color .15s;border-radius:10px}
+.act:hover{background:var(--surface)}
+.qa-grid .qa{transition:transform .2s var(--ease),box-shadow .2s var(--ease),background-color .2s}
+.qa-grid .qa:hover{transform:translateY(-4px);box-shadow:0 10px 22px rgba(6,36,90,.14)}
+.qa-grid .qa svg{transition:transform .3s var(--ease)}
+.qa-grid .qa:hover svg{transform:scale(1.15) rotate(-5deg)}
+
+/* promo card: illustration on top, text underneath, no overlap */
+.promo{justify-content:space-between;padding-top:10px}
+.promo svg{position:static;flex:1;min-height:0;width:100%;height:auto;animation:promoFloat 6s ease-in-out infinite}
+.promo p{padding:6px 12px 18px;font-size:1.3rem}
+@keyframes promoFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+
+/* external app links: flat, readable cards */
+.ql-apps{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 18px}
+.ql-apps .qa{aspect-ratio:auto;flex-direction:row;justify-content:flex-start;gap:12px;padding:12px 18px 12px 12px;border-radius:14px;background:#fff!important;color:var(--ink)!important;border:1px solid var(--line);box-shadow:var(--shadow);min-width:190px;text-align:left}
+.ql-apps .qa:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(6,36,90,.12);border-color:#C9D9F5}
+.ql-apps .qa b{font-size:.88rem;color:var(--ink)}
+.ql-apps .qa-ic{width:42px;height:42px;background:var(--p-blue);color:var(--royal)}
+.ql-apps .qa-ic svg{width:24px;height:24px}
+.ql-apps .qa-tag{position:static;margin-left:auto;background:var(--p-orange);color:#A9570A}
+.ql-apps .qa::after{content:"";width:8px;height:8px;border-top:2px solid #9DB0D6;border-right:2px solid #9DB0D6;transform:rotate(45deg);margin-left:auto;transition:transform .2s}
+.ql-apps .qa:hover::after{transform:translateX(3px) rotate(45deg)}
+.ql-apps .qa-tag+*{margin-left:0}
+@media (prefers-reduced-motion:reduce){.sc-ic svg,.promo svg,.wb::before,.wb-quote{animation:none!important}}
+@media (max-width:900px){.ql-apps .qa{min-width:calc(50% - 6px);flex:1}.dash-r1 .card .wk{display:block}}
+.ql-apps .qa-ic{background:linear-gradient(145deg,#0A3D93,#06245A);color:#fff}.ql-apps .qa-ic img{background:#fff}

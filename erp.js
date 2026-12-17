@@ -259,17 +259,18 @@ function resetCard() {
     <p class="muted" style="font-size:.76rem">Give a code only to the person it belongs to, after checking their ID card. Codes expire in 15 minutes and work once.</p></section>`;
 }
 
+const greet = () => { const h = new Date().getHours(); return (h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening") + " · " + new Date().toLocaleDateString("en-IN", { weekday: "long" }); };
 /* smooth Mon..Sun line chart (Catmull-Rom curve), values 0-100 or null */
 function wkChart(vals, color, fill, label) {
-  const W = 540, H = 250, L = 40, R = 16, T = 30, B = 30, iw = W - L - R, ih = H - T - B, x = i => L + (i + .5) * iw / 7, y = v => T + ih - v / 100 * ih;
+  const W = 540, H = 290, L = 40, R = 16, T = 30, B = 30, iw = W - L - R, ih = H - T - B, x = i => L + (i + .5) * iw / 7, y = v => T + ih - v / 100 * ih;
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">`;
   [0, 25, 50, 75, 100].forEach(g => s += `<line class="gl" x1="${L}" x2="${W - R}" y1="${y(g)}" y2="${y(g)}"/><text x="${L - 8}" y="${y(g) + 4}" text-anchor="end">${g}</text>`);
   const runs = []; let cur = []; vals.forEach((v, i) => { if (v == null) { if (cur.length) runs.push(cur); cur = []; } else cur.push([x(i), y(v), v, i]); }); if (cur.length) runs.push(cur);
   const path = p => { let d = `M${p[0][0]},${p[0][1]}`; for (let i = 0; i < p.length - 1; i++) { const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], e = p[i + 2] || c; d += `C${b[0] + (c[0] - a[0]) / 6},${b[1] + (c[1] - a[1]) / 6} ${c[0] - (e[0] - b[0]) / 6},${c[1] - (e[1] - b[1]) / 6} ${c[0]},${c[1]}`; } return d; };
   runs.forEach(p => { if (p.length > 1) s += `<path class="ar" d="${path(p)}L${p[p.length - 1][0]},${T + ih}L${p[0][0]},${T + ih}Z" fill="${fill}"/><path d="${path(p)}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linecap="round" pathLength="1"/>`; });
-  runs.flat().forEach(([cx, cy, v, i]) => s += `<circle cx="${cx}" cy="${cy}" r="4" fill="#fff" stroke="${color}" stroke-width="2.4"><title>${WK[i]}: ${v}%</title></circle><text class="val" x="${cx}" y="${cy - 11}" text-anchor="middle">${v}%</text>`);
+  runs.flat().forEach(([cx, cy, v, i]) => s += `<circle data-i="${i}" data-v="${v}" cx="${cx}" cy="${cy}" r="4" fill="#fff" stroke="${color}" stroke-width="2.4"><title>${WK[i]}: ${v}%</title></circle><text class="val" x="${cx}" y="${cy - 11}" text-anchor="middle">${v}%</text>`);
   WK.forEach((d, i) => s += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${d}</text>`);
-  return `<div class="wk">${s}</svg></div>`;
+  return `<div class="wk">${s}<line class="xh" y1="${T}" y2="${T + ih}" x1="0" x2="0"/></svg><div class="wk-tip" hidden></div></div>`;
 }
 const trend = (now, before) => before > 0 && now != null ? (() => { const p = Math.round((now - before) / before * 100); return p ? `<span class="sc-tr ${p > 0 ? "up" : "down"}" title="Compared with the earlier figure">${p > 0 ? "↑" : "↓"} ${Math.abs(p)}%</span>` : ""; })() : "";
 const monthSel = cur => `<select class="sel-mini" data-sel="wk-month" aria-label="Month"><option value="0" ${cur == 0 ? "selected" : ""}>This Month</option><option value="-1" ${cur == -1 ? "selected" : ""}>Last Month</option></select>`;
@@ -315,7 +316,7 @@ VIEWS.admin.dashboard = () => {
   const stat = (tone, ic, val, lab, extra, href) => `<a class="sc ${tone}" href="${href}">${icon(ic, "sc-wm")}<span class="sc-ic">${icon(ic)}</span><span><b>${val}</b><small>${lab}</small></span>${extra || ""}</a>`;
   const nm = esc(S.me.full_name), coll = esc(S.settings.college_name || "Tagore College of Arts and Science");
   return `<section class="wb"><div class="wb-photo">${campusSvg}<img src="campus.jpg" alt="" onerror="this.remove()"></div>
-      <div class="wb-mid"><em>Welcome Back,</em><h1>${nm}</h1><p>Administrator – ${coll}</p></div>
+      <div class="wb-mid"><span class="wb-pill">${greet()}</span><em>Welcome Back,</em><h1>${nm}</h1><p>Administrator – ${coll}</p></div>
       <div class="wb-quote"><span>Knowledge</span><span>Builds a Better Tomorrow...</span><i></i></div></section>
   <div class="stats">
     ${stat("blue", "cap", c.student ?? "–", "Total Students", trend(c.student, (c.student || 0) - (D.newStu || 0)).replace("Compared with the earlier figure", `${D.newStu} added in the last 30 days`), "#students")}
@@ -516,4 +517,20 @@ function erpCountUp(el) {
     raf = requestAnimationFrame(() => { raf = 0; const r = b.getBoundingClientRect(); b.style.setProperty("--mx", ((ev.clientX - r.left) / r.width - .5).toFixed(3)); b.style.setProperty("--my", ((ev.clientY - r.top) / r.height - .5).toFixed(3)); });
   });
 }
+/* chart hover readout: a guide line and a small bubble that follow the pointer to the nearest day */
+document.addEventListener("pointermove", ev => {
+  const w = ev.target.closest?.(".wk"); document.querySelectorAll(".wk.hot").forEach(x => { if (x !== w) { x.classList.remove("hot"); x.querySelector(".wk-tip").hidden = true; } });
+  if (!w) return;
+  const svg = w.querySelector("svg"), r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, px = (ev.clientX - r.left) / r.width * vb.width;
+  let best = null; svg.querySelectorAll("circle[data-v]").forEach(c => { const d = Math.abs(Number(c.getAttribute("cx")) - px); if (!best || d < best.d) best = { d, c }; });
+  const tip = w.querySelector(".wk-tip"), xh = svg.querySelector(".xh"); if (!best || best.d > 46) { w.classList.remove("hot"); tip.hidden = true; return; }
+  const cx = Number(best.c.getAttribute("cx")), cy = Number(best.c.getAttribute("cy"));
+  xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); w.classList.add("hot");
+  svg.querySelectorAll("circle.on").forEach(c => c.classList.remove("on")); best.c.classList.add("on");
+  tip.hidden = false; tip.innerHTML = `<b>${best.c.getAttribute("data-v")}%</b><span>${WK[best.c.getAttribute("data-i")]}</span>`;
+  tip.style.left = (cx / vb.width * 100) + "%"; tip.style.top = (cy / vb.height * r.height) + "px";
+});
+/* live time next to the date */
+{ const tick = () => { const el = document.querySelector(".t-date span"); if (!el) return; const d = new Date(), base = d.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); el.textContent = `${base} · ${d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`; };
+  tick(); setInterval(tick, 20000); const b0 = render; render = function () { b0.apply(this, arguments); tick(); }; }
 boot();
