@@ -214,7 +214,23 @@ const toCSV = rows => rows.map(r => r.map(c => { c = xlSafe(c); return /[",\n]/.
    ===================================================================== */
 const CFG = window.CAMPUS_CONFIG || {};
 const CONFIGURED = !!(window.supabase && CFG.supabaseUrl && CFG.supabaseAnonKey && !/YOUR-/.test(CFG.supabaseUrl + CFG.supabaseAnonKey));
-const sb = CONFIGURED ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
+/* Busy-server protection. When many people sign in at once the backend may answer "too many requests" (429) or a brief 502/503/504.
+   Retry a few times with a random, growing delay so the crowd spreads itself out. Only requests that are safe to repeat are retried:
+   reads (GET/HEAD) on any of those statuses, anything on 429 (the server refused it before acting), and network drops on reads. */
+function makeRetryFetch(base, sleep = ms => new Promise(r => setTimeout(r, ms)), rnd = Math.random) {
+  return async function retryFetch(input, init = {}) {
+    const method = String(init.method || (input && input.method) || "GET").toUpperCase(), safe = method === "GET" || method === "HEAD";
+    for (let n = 0; ; n++) {
+      let res = null, err = null;
+      try { res = await base(input, init); } catch (e) { err = e; }
+      const retryable = err ? safe && err.name !== "AbortError" : (res.status === 429 || (safe && [502, 503, 504].includes(res.status)));
+      if (!retryable || n >= 3 || init.signal?.aborted) { if (err) throw err; return res; }
+      const ra = res && Number(res.headers.get("retry-after")), cap = Math.min(8000, 500 * 2 ** n);
+      await sleep(ra > 0 ? Math.min(ra * 1000, 10000) + rnd() * 400 : rnd() * cap + 150);
+    }
+  };
+}
+const sb = CONFIGURED ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }, global: { fetch: makeRetryFetch((...x) => fetch(...x)) } }) : null;
 
 const PERIODS = [["I", "9:00", "9:50"], ["II", "9:50", "10:40"], ["III", "10:55", "11:45"], ["IV", "11:45", "12:35"], ["V", "1:30", "2:20"], ["VI", "2:20", "3:10"]];
 const PERIOD_MIN = [[540, 590], [590, 640], [655, 705], [705, 755], [810, 860], [860, 910]];
@@ -234,6 +250,7 @@ function errMsg(e) {
   if (e?.code === "23503" || /foreign key/i.test(m)) return "This record is used elsewhere (for example by classes, subjects or students), so it cannot be removed or changed this way.";
   if (e?.code === "23514" || /check constraint/i.test(m)) return "One of the values is outside the allowed range or format.";
   if (e?.code === "42501" || /row-level security|permission denied/i.test(m)) return "You do not have permission to do this.";
+  if (e?.status === 429 || /rate limit|too many requests|over_request_rate_limit|over_email_send_rate_limit/i.test(m)) return "The college server is very busy right now. Please wait about a minute and try again.";
   if (/Invalid login credentials/i.test(m)) return "The email or password is incorrect.";
   if (/Email not confirmed/i.test(m)) return "Confirm your email first. Open the link we sent to your inbox, then sign in.";
   if (/Failed to fetch|NetworkError/i.test(m)) return "Cannot reach the server. Check your internet connection and try again.";
