@@ -313,7 +313,7 @@ VIEWS.admin.dashboard = () => {
   const evs = (S.data.events || []).filter(e => e.event_date >= TODAY).slice(0, 3);
   const qa = [["student", "userplus", "Add Student", "blue"], ["staff", "userplus", "Add Staff", "green"], ["attendance", "calck", "Mark Attendance", "purple"], ["circular", "send", "Send Circular", "orange"],
     ["fees", "rupee", "Fees Collection", "green"], ["reports", "file", "View Reports", "purple"], ["settings", "gear", "College Settings", "blue"], ["access", "shield", "User Access", "blue"]];
-  const stat = (tone, ic, val, lab, extra, href) => `<a class="sc ${tone}" href="${href}">${icon(ic, "sc-wm")}<span class="sc-ic">${icon(ic)}</span><span><b>${val}</b><small>${lab}</small></span>${extra || ""}</a>`;
+  const stat = (tone, ic, val, lab, extra, href) => `<a class="sc ${tone}" href="${href}">${icon(ic, "sc-wm")}<span class="ic3d ${tone}">${icon(ic)}</span><span><b>${val}</b><small>${lab}</small></span>${extra || ""}</a>`;
   const nm = esc(S.me.full_name), coll = esc(S.settings.college_name || "Tagore College of Arts and Science");
   return `<section class="wb"><div class="wb-photo">${campusSvg}<img src="campus.jpg" alt="" onerror="this.remove()"></div>
       <div class="wb-mid"><span class="wb-pill">${greet()}</span><em>Welcome Back,</em><h1>${nm}</h1><p>Administrator – ${coll}</p></div>
@@ -330,7 +330,7 @@ VIEWS.admin.dashboard = () => {
     ${card(`<span class="card-t">${icon("zap")} Recent Activities</span>`, acts.length ? `<div class="act-list">${acts.map(a => `<div class="act"><span class="act-ic ${a.tone}">${icon(a.ic)}</span><div class="act-tx"><b>${esc(a.t)}</b><span>${esc(a.d)}</span></div><time>${a.ts ? ago(a.ts) : ""}</time></div>`).join("")}</div>` : noData("Activity will appear here as records are added.", "clock"), `<a class="link" href="#logins">View All ${icon("arrow", "sm")}</a>`)}
   </div>
   <div class="dash-r2">
-    ${card(`<span class="card-t">${icon("zap")} Quick Actions</span>`, `<div class="qa-grid">${qa.map(([k, ic, l, t]) => `<button class="qa ${t}" data-act="quick" data-q="${k}">${icon(ic)}<span>${l}</span></button>`).join("")}</div>`)}
+    ${card(`<span class="card-t">${icon("zap")} Quick Actions</span>`, `<div class="qa-grid">${qa.map(([k, ic, l, t]) => `<button class="qa ${t}" data-act="quick" data-q="${k}"><span class="ic3d sm ${t}">${icon(ic)}</span><span>${l}</span></button>`).join("")}</div>`)}
     ${card(`<span class="card-t">${icon("rupee")} Fee Collection Overview</span>`, donut, `<select class="sel-mini" data-sel="fee-range" aria-label="Period"><option value="all" ${fr === "all" ? "selected" : ""}>All time</option><option value="year" ${fr === "year" ? "selected" : ""}>This Year</option></select>`)}
     ${card(`<span class="card-t">${icon("cal")} Upcoming Events</span>`, evs.length ? `<div class="ev-list">${evs.map(e => { const d = parseISO(e.event_date); return `<a class="ev" href="#events"><span class="ev-d"><b>${pad(d.getDate())}</b><span>${d.toLocaleDateString("en-IN", { month: "short" })}</span></span><span><b class="t">${esc(e.title)}</b><span class="m">${esc(e.venue || e.category || "")}</span></span></a>`; }).join("")}</div>` : noData("No upcoming events.", "cal"), `<a class="link" href="#events">View All ${icon("arrow", "sm")}</a>`)}
     <div class="promo">${promoSvg}<p>Education<br>Empowers...</p></div>
@@ -533,4 +533,14 @@ document.addEventListener("pointermove", ev => {
 /* live time next to the date */
 { const tick = () => { const el = document.querySelector(".t-date span"); if (!el) return; const d = new Date(), base = d.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); el.textContent = `${base} · ${d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`; };
   tick(); setInterval(tick, 20000); const b0 = render; render = function () { b0.apply(this, arguments); tick(); }; }
+/* 3D tilt: cards turn slightly toward the pointer */
+{ let raf = 0;
+  document.addEventListener("pointermove", ev => {
+    if (erpReduced() || ev.pointerType === "touch" || raf) return;
+    const t = ev.target.closest?.(".sc,.qa-grid .qa,.promo"); document.querySelectorAll(".tilting").forEach(x => { if (x !== t) { x.classList.remove("tilting"); x.style.removeProperty("--rx"); x.style.removeProperty("--ry"); } });
+    if (!t) return;
+    raf = requestAnimationFrame(() => { raf = 0; const r = t.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width - .5, y = (ev.clientY - r.top) / r.height - .5; t.classList.add("tilting"); t.style.setProperty("--ry", (x * 9).toFixed(2) + "deg"); t.style.setProperty("--rx", (-y * 9).toFixed(2) + "deg"); });
+  });
+  document.addEventListener("pointerleave", () => document.querySelectorAll(".tilting").forEach(x => { x.classList.remove("tilting"); x.style.removeProperty("--rx"); x.style.removeProperty("--ry"); }), true);
+}
 boot();

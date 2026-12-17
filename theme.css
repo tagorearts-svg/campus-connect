@@ -776,3 +776,47 @@ html:not(.lg-seen) .login-form>*:nth-child(2){--n:1}html:not(.lg-seen) .login-fo
 @media (prefers-reduced-motion:reduce){.sc-ic svg,.promo svg,.wb::before,.wb-quote{animation:none!important}}
 @media (max-width:900px){.ql-apps .qa{min-width:calc(50% - 6px);flex:1}.dash-r1 .card .wk{display:block}}
 .ql-apps .qa-ic{background:linear-gradient(145deg,#0A3D93,#06245A);color:#fff}.ql-apps .qa-ic img{background:#fff}
+
+/* ================= 3D icons, photo banner, tilt ================= */
+.ic3d{--c1:#5BA0FF;--c2:#0866EA;--edge:#0646A6;--glow:rgba(8,102,234,.45);position:relative;flex:none;display:grid;place-items:center;width:62px;height:62px;border-radius:19px;color:#fff;background:linear-gradient(150deg,var(--c1),var(--c2));
+  box-shadow:inset 0 2px 1px rgba(255,255,255,.6),inset 0 -5px 8px rgba(0,0,0,.18),0 6px 0 -1px var(--edge),0 16px 24px -8px var(--glow);transform-style:preserve-3d;animation:ic3dTurn 7s ease-in-out infinite;transition:transform .35s var(--ease)}
+.ic3d::before{content:"";position:absolute;left:7%;right:7%;top:5%;height:44%;border-radius:16px 16px 50% 50%/16px 16px 100% 100%;background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0));pointer-events:none}
+.ic3d svg{position:relative;width:32px;height:32px;stroke-width:2;filter:drop-shadow(0 3px 2px rgba(0,0,0,.28));transform:translateZ(14px)}
+.ic3d.sm{width:44px;height:44px;border-radius:14px;box-shadow:inset 0 2px 1px rgba(255,255,255,.6),inset 0 -4px 6px rgba(0,0,0,.18),0 4px 0 -1px var(--edge),0 10px 16px -6px var(--glow)}
+.ic3d.sm::before{border-radius:12px 12px 50% 50%/12px 12px 100% 100%}
+.ic3d.sm svg{width:23px;height:23px}
+.ic3d.blue{--c1:#6FB0FF;--c2:#0866EA;--edge:#0646A6;--glow:rgba(8,102,234,.5)}
+.ic3d.green{--c1:#4FD6A4;--c2:#12926A;--edge:#0B6B4C;--glow:rgba(21,150,107,.5)}
+.ic3d.purple{--c1:#9C8CFF;--c2:#4C3FD0;--edge:#3328A0;--glow:rgba(76,63,208,.5)}
+.ic3d.orange{--c1:#FFB45E;--c2:#EE7A12;--edge:#B65A06;--glow:rgba(238,122,18,.5)}
+.sc:nth-child(2) .ic3d{animation-delay:-1.7s}.sc:nth-child(3) .ic3d{animation-delay:-3.4s}.sc:nth-child(4) .ic3d{animation-delay:-5s}
+.qa-grid .qa:nth-child(2n) .ic3d{animation-delay:-2s}.qa-grid .qa:nth-child(3n) .ic3d{animation-delay:-4s}
+@keyframes ic3dTurn{0%,100%{transform:perspective(300px) rotateY(-9deg) rotateX(4deg) translateY(0)}50%{transform:perspective(300px) rotateY(9deg) rotateX(-3deg) translateY(-3px)}}
+.sc:hover .ic3d,.qa-grid .qa:hover .ic3d{animation-play-state:paused;transform:perspective(300px) rotateY(-14deg) rotateX(8deg) translateY(-6px) scale(1.08)}
+.qa-grid .qa svg{transition:none}.qa-grid .qa:hover svg{transform:translateZ(14px)}
+.sc .ic3d svg{animation:none}
+.qa-grid .qa{gap:7px}
+
+/* tilt toward the pointer */
+.sc,.qa-grid .qa,.promo{transform:perspective(800px) translateY(var(--ty,0)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .25s var(--ease),box-shadow .25s var(--ease),background-color .2s;will-change:transform}
+.sc.tilting,.qa-grid .qa.tilting,.promo.tilting{transition:transform .08s linear,box-shadow .25s}
+.sc:hover,.qa-grid .qa:hover{--ty:-4px;transform:perspective(800px) translateY(var(--ty)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+.sc:hover{box-shadow:0 16px 34px rgba(6,36,90,.16)}
+
+/* banner photo */
+.wb-photo{background:#0A3D93}
+.wb-photo img{object-fit:cover;object-position:68% 38%;animation:kenburns 22s ease-in-out infinite alternate;transform-origin:70% 40%}
+.wb-photo::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(6,36,90,0) 55%,rgba(6,36,90,.55)),linear-gradient(180deg,rgba(6,36,90,.12),rgba(6,36,90,.0) 40%,rgba(6,36,90,.25));pointer-events:none}
+.wb-photo::after{z-index:2}
+@keyframes kenburns{from{transform:scale(1)}to{transform:scale(1.09) translateX(-1.5%)}}
+.wb{min-height:170px;box-shadow:0 14px 34px rgba(6,36,90,.2)}
+@media (prefers-reduced-motion:reduce){.ic3d,.wb-photo img{animation:none!important}.sc,.qa-grid .qa,.promo{transform:none!important}}
+@media (max-width:900px){.ic3d{width:52px;height:52px}.ic3d svg{width:27px;height:27px}.sc,.qa-grid .qa,.promo{transform:none}}
+.wb{grid-template-columns:minmax(220px,44%) 1fr minmax(220px,27%)}
+.wb-photo{width:47%}
+.wb-photo img{object-position:60% 35%}
+.wb-mid,.wb-quote{z-index:3}
+.wb-mid{padding-left:9%}
+@keyframes kenburns{from{transform:scale(1)}to{transform:scale(1.05) translateX(-1%)}}
+@media (max-width:1180px){.wb{grid-template-columns:minmax(160px,40%) 1fr}.wb-quote{display:none}.wb-photo{width:43%}.wb-mid{padding-left:12%}}
+@media (max-width:640px){.wb{grid-template-columns:1fr;min-height:0}.wb-photo{position:relative;width:100%;height:120px;inset:auto}.wb-photo::after{display:none}.wb-mid{padding:14px 18px;grid-column:1}}
