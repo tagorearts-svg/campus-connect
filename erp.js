@@ -544,4 +544,7 @@ document.addEventListener("pointermove", ev => {
   });
   document.addEventListener("pointerleave", () => document.querySelectorAll(".tilting").forEach(x => { x.classList.remove("tilting"); x.style.removeProperty("--rx"); x.style.removeProperty("--ry"); }), true);
 }
+/* Staff attendance: live search and clear-filter */
+document.addEventListener("input", ev => { if (ev.target.id !== "sa-search") return; const el = ev.target, pos = el.selectionStart; S.ui.saQ = el.value; rerender(); const n = document.getElementById("sa-search"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
+ACT["sa-clear"] = () => { S.ui.saF = ""; S.ui.saQ = ""; rerender(); };
 boot();

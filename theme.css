@@ -887,3 +887,40 @@ tbody tr:hover .badge{transform:scale(1.05)}
 .content>.card,.content>section.card{border-color:#E1E8F5;box-shadow:0 1px 2px rgba(6,36,90,.04),0 8px 24px rgba(6,36,90,.05)}
 @media (prefers-reduced-motion:reduce){.card.stat .ic{animation:none!important}.card.stat{transform:none!important}.content.enter tbody tr{animation:none!important}}
 @media (max-width:900px){.card.stat{transform:none}.btn-primary:active{transform:translateY(2px)}}
+
+/* ================= Staff attendance: compact filter bar ================= */
+.sa-sum{display:flex;align-items:center;gap:16px;margin:2px 0 10px}
+.sa-rate{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.sa-rate b{font-size:1.5rem;font-weight:800;color:var(--ink);letter-spacing:-.02em}
+.sa-rate small{color:var(--muted);font-size:.76rem}
+.sa-dist{flex:1;display:flex;height:10px;border-radius:99px;overflow:hidden;background:#EDF2FC;gap:2px}
+.sa-dist i{display:block;min-width:4px;transition:flex .5s var(--ease);transform-origin:left;animation:barGrow .8s var(--ease) both}
+.sa-dist .ok{background:linear-gradient(90deg,#4FD6A4,#15966B)}.sa-dist .late{background:linear-gradient(90deg,#FFC87A,#F28A25)}.sa-dist .half{background:#F6B73C}.sa-dist .bad{background:linear-gradient(90deg,#FF8C8C,#E04545)}.sa-dist .info{background:#5B9BFF}.sa-dist .plain{background:#C9D3E6}
+@keyframes barGrow{from{transform:scaleX(0)}to{transform:none}}
+.sa-bar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.sa-chip{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;min-width:0;padding:9px 12px;border:1px solid #E1E8F5;border-radius:14px;background:#fff;cursor:pointer;box-shadow:0 2px 0 #E8EEF9;transition:transform .2s var(--ease),box-shadow .2s var(--ease),border-color .2s,background-color .2s}
+.sa-chip:hover{transform:translateY(-2px);border-color:#BFD1F2;box-shadow:0 2px 0 #D3DEF3,0 10px 18px rgba(6,36,90,.08)}
+.sa-chip:active{transform:translateY(1px);box-shadow:none}
+.sa-chip:focus-visible{outline:2px solid var(--royal);outline-offset:2px}
+.sa-chip[aria-pressed="true"]{border-color:var(--royal);background:linear-gradient(180deg,#fff,#EEF5FF);box-shadow:0 0 0 2px rgba(8,102,234,.25),0 10px 20px rgba(8,102,234,.14)}
+.sa-n{display:flex;flex-direction:column;min-width:0;line-height:1.15}
+.sa-n b{font-size:1.2rem;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+.sa-n small{font-size:.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ic3d.xs{width:34px;height:34px;border-radius:11px;animation:none;box-shadow:inset 0 2px 1px rgba(255,255,255,.6),inset 0 -3px 5px rgba(0,0,0,.18),0 3px 0 -1px var(--edge),0 7px 12px -5px var(--glow)}
+.ic3d.xs::before{border-radius:9px 9px 50% 50%/9px 9px 100% 100%}
+.ic3d.xs svg{width:18px;height:18px;transform:none}
+.ic3d.all,.ic3d.info{--c1:#6FB0FF;--c2:#0866EA;--edge:#0646A6;--glow:rgba(8,102,234,.5)}
+.ic3d.plain{--c1:#B6C2DA;--c2:#6F819F;--edge:#506280;--glow:rgba(80,98,128,.4)}
+.ic3d.bad{--c1:#FF8C8C;--c2:#E04545;--edge:#A82828;--glow:rgba(224,69,69,.5)}
+.sa-chip:hover .ic3d.xs{transform:perspective(200px) rotateY(-14deg) scale(1.1)}
+.sa-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0 10px}
+.sa-search{position:relative;flex:1;max-width:380px;min-width:200px}
+.sa-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.sa-search .input{padding-left:36px;width:100%}
+.sa-count{font-size:.86rem;color:var(--muted)}.sa-count b{color:var(--ink)}
+.sa-count .btn{margin-left:6px}
+@media (max-width:1100px){.sa-bar{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:640px){.sa-bar{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sa-sum{flex-direction:column;align-items:stretch;gap:8px}.sa-dist{flex:none}.sa-search{max-width:none}}
+@media (prefers-reduced-motion:reduce){.sa-dist i{animation:none}}
+.ic3d.ok{--c1:#4FD6A4;--c2:#12926A;--edge:#0B6B4C;--glow:rgba(21,150,107,.5)}
+.ic3d.warn{--c1:#FFB45E;--c2:#EE7A12;--edge:#B65A06;--glow:rgba(238,122,18,.5)}
