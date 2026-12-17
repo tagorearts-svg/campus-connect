@@ -820,3 +820,70 @@ html:not(.lg-seen) .login-form>*:nth-child(2){--n:1}html:not(.lg-seen) .login-fo
 @keyframes kenburns{from{transform:scale(1)}to{transform:scale(1.05) translateX(-1%)}}
 @media (max-width:1180px){.wb{grid-template-columns:minmax(160px,40%) 1fr}.wb-quote{display:none}.wb-photo{width:43%}.wb-mid{padding-left:12%}}
 @media (max-width:640px){.wb{grid-template-columns:1fr;min-height:0}.wb-photo{position:relative;width:100%;height:120px;inset:auto}.wb-photo::after{display:none}.wb-mid{padding:14px 18px;grid-column:1}}
+
+/* ================= Inner pages: 3D stat chips, tabs, tables, buttons, forms ================= */
+/* stat tiles (used by Staff Attendance, Fees, Students, Reports ...) */
+.card.stat{align-items:center;gap:14px;padding:16px 16px;position:relative;overflow:hidden;transition:transform .25s var(--ease),box-shadow .25s var(--ease);will-change:transform}
+.card.stat::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:0 4px 4px 0;background:var(--c2,#0866EA);opacity:.9}
+.card.stat .ic{--c1:#6FB0FF;--c2:#0866EA;--edge:#0646A6;--glow:rgba(8,102,234,.45);position:relative;width:46px;height:46px;border-radius:15px;color:#fff;background:linear-gradient(150deg,var(--c1),var(--c2));
+  box-shadow:inset 0 2px 1px rgba(255,255,255,.6),inset 0 -4px 6px rgba(0,0,0,.18),0 4px 0 -1px var(--edge),0 10px 16px -6px var(--glow);animation:ic3dTurn 7s ease-in-out infinite;transition:transform .3s var(--ease)}
+.card.stat .ic::after{content:"";position:absolute;left:8%;right:8%;top:6%;height:44%;border-radius:13px 13px 50% 50%/13px 13px 100% 100%;background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0));pointer-events:none}
+.card.stat .ic svg{position:relative;width:23px;height:23px;stroke-width:2.1;filter:drop-shadow(0 2px 1.5px rgba(0,0,0,.28))}
+.card.stat .ic.ok{--c1:#4FD6A4;--c2:#12926A;--edge:#0B6B4C;--glow:rgba(21,150,107,.45);background:linear-gradient(150deg,var(--c1),var(--c2));color:#fff}
+.card.stat .ic.warn{--c1:#FFB45E;--c2:#EE7A12;--edge:#B65A06;--glow:rgba(238,122,18,.45);background:linear-gradient(150deg,var(--c1),var(--c2));color:#fff}
+.card.stat .ic.bad{--c1:#FF8C8C;--c2:#E04545;--edge:#A82828;--glow:rgba(224,69,69,.45);background:linear-gradient(150deg,var(--c1),var(--c2));color:#fff}
+.card.stat .ic.navy{--c1:#3F6BC4;--c2:#06245A;--edge:#031433;--glow:rgba(6,36,90,.45);background:linear-gradient(150deg,var(--c1),var(--c2))}
+.card.stat:has(.ic.ok)::before{background:#15966B}.card.stat:has(.ic.warn)::before{background:#EE7A12}.card.stat:has(.ic.bad)::before{background:#E04545}.card.stat:has(.ic.navy)::before{background:#06245A}
+.sa-tiles>*:nth-child(2n) .ic{animation-delay:-1.8s}.sa-tiles>*:nth-child(3n) .ic{animation-delay:-3.6s}
+.g3>.card.stat:nth-child(2) .ic{animation-delay:-2s}.g3>.card.stat:nth-child(3) .ic{animation-delay:-4s}
+.card.stat:hover{box-shadow:0 14px 30px rgba(6,36,90,.14)}
+.card.stat:hover .ic{animation-play-state:paused;transform:perspective(300px) rotateY(-14deg) rotateX(8deg) translateY(-4px) scale(1.08)}
+.card.stat{transform:perspective(800px) translateY(var(--ty,0)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+.card.stat.tilting{transition:transform .08s linear,box-shadow .25s}
+.card.stat:hover{--ty:-3px}
+.card.stat b{color:var(--ink);font-size:1.6rem;letter-spacing:-.02em}
+.sa-tile:hover{transform:none}
+.sa-tile[aria-pressed="true"] .card{box-shadow:0 0 0 2px var(--royal),0 14px 28px rgba(8,102,234,.2);background:linear-gradient(180deg,#fff,#F3F8FF)}
+
+/* page title: accent bar + soft divider glow */
+.page-head h1{position:relative;padding-left:14px;letter-spacing:-.01em}
+.page-head h1::before{content:"";position:absolute;left:0;top:.18em;bottom:.18em;width:5px;border-radius:5px;background:linear-gradient(180deg,#347FEF,#06245A);box-shadow:0 3px 8px rgba(8,102,234,.35)}
+.page-head p{padding-left:14px}
+
+/* tabs: underline grows in, hover hint */
+.tabs{border-bottom-color:#E1E8F5}
+.tabs button{position:relative;border-bottom:0;margin-bottom:0;padding:12px 16px;border-radius:10px 10px 0 0;transition:color .2s,background-color .2s}
+.tabs button::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:linear-gradient(90deg,#347FEF,#0866EA);transform:scaleX(0);transform-origin:left;transition:transform .35s var(--ease)}
+.tabs button:hover{background:var(--surface);color:var(--ink)}
+.tabs button:hover::after{transform:scaleX(.35)}
+.tabs button[aria-selected="true"]{color:var(--royal);border-color:transparent}
+.tabs button[aria-selected="true"]::after{transform:scaleX(1)}
+
+/* tables: navy-tinted header, accent bar on the hovered row, staggered entrance */
+.tbl-wrap{border-color:#E1E8F5;box-shadow:0 2px 10px rgba(6,36,90,.04)}
+th{background:linear-gradient(180deg,#F4F7FD,#EDF2FC);color:#3D5683;border-bottom:1px solid #DCE5F6}
+tbody tr{position:relative}
+tbody tr td:first-child{box-shadow:inset 0 0 0 var(--royal);transition:box-shadow .2s var(--ease),background-color .15s}
+tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 var(--royal)}
+tbody tr:hover td{background:#F5F9FF}
+.content.enter tbody tr{animation:rise .5s var(--ease) both;animation-delay:calc(.25s + var(--j,0)*35ms)}
+.badge{transition:transform .15s}
+tbody tr:hover .badge{transform:scale(1.05)}
+
+/* buttons: raised 3D edge that presses down */
+.btn-primary{background:linear-gradient(180deg,#2F82F4,#0866EA);box-shadow:0 3px 0 #0646A6,0 8px 16px rgba(8,102,234,.25);border:0}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 4px 0 #0646A6,0 12px 22px rgba(8,102,234,.32)}
+.btn-primary:active{transform:translateY(3px);box-shadow:0 0 0 #0646A6,0 3px 8px rgba(8,102,234,.25)}
+.btn-ghost{box-shadow:0 2px 0 #E1E8F5}
+.btn-ghost:hover{transform:translateY(-1px);box-shadow:0 3px 0 #D3DEF3,0 8px 14px rgba(6,36,90,.07);border-color:#BFD1F2}
+.btn-ghost:active{transform:translateY(2px);box-shadow:none}
+.login-form .btn-primary{box-shadow:0 8px 20px rgba(8,102,234,.3)}
+
+/* form fields */
+.input,select.input,textarea.input{transition:border-color .2s,box-shadow .25s,background-color .2s}
+.input:focus,select.input:focus,textarea.input:focus{border-color:var(--royal);box-shadow:0 0 0 4px rgba(8,102,234,.13);outline:0}
+
+/* cards on inner pages: crisp edge, slight depth */
+.content>.card,.content>section.card{border-color:#E1E8F5;box-shadow:0 1px 2px rgba(6,36,90,.04),0 8px 24px rgba(6,36,90,.05)}
+@media (prefers-reduced-motion:reduce){.card.stat .ic{animation:none!important}.card.stat{transform:none!important}.content.enter tbody tr{animation:none!important}}
+@media (max-width:900px){.card.stat{transform:none}.btn-primary:active{transform:translateY(2px)}}

@@ -494,8 +494,9 @@ function erpCountUp(el) {
     [...c.children].slice(0, 14).forEach((n, i) => n.style.setProperty("--i", i));
     c.querySelectorAll(".act,.ev,.att-item").forEach((n, i) => n.style.setProperty("--j", i % 6));
     c.querySelectorAll(".qa").forEach((n, i) => n.style.setProperty("--j", i));
+    c.querySelectorAll("tbody tr").forEach((n, i) => i < 16 && n.style.setProperty("--j", i));
     c.classList.add("enter"); setTimeout(() => c.classList.remove("enter"), 2600);
-    c.querySelectorAll(".sc b,.donut-c b").forEach(erpCountUp);
+    c.querySelectorAll(".sc b,.donut-c b,.card.stat b").forEach(erpCountUp);
   };
 }
 
@@ -537,7 +538,7 @@ document.addEventListener("pointermove", ev => {
 { let raf = 0;
   document.addEventListener("pointermove", ev => {
     if (erpReduced() || ev.pointerType === "touch" || raf) return;
-    const t = ev.target.closest?.(".sc,.qa-grid .qa,.promo"); document.querySelectorAll(".tilting").forEach(x => { if (x !== t) { x.classList.remove("tilting"); x.style.removeProperty("--rx"); x.style.removeProperty("--ry"); } });
+    const t = ev.target.closest?.(".sc,.qa-grid .qa,.promo,.card.stat"); document.querySelectorAll(".tilting").forEach(x => { if (x !== t) { x.classList.remove("tilting"); x.style.removeProperty("--rx"); x.style.removeProperty("--ry"); } });
     if (!t) return;
     raf = requestAnimationFrame(() => { raf = 0; const r = t.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width - .5, y = (ev.clientY - r.top) / r.height - .5; t.classList.add("tilting"); t.style.setProperty("--ry", (x * 9).toFixed(2) + "deg"); t.style.setProperty("--rx", (-y * 9).toFixed(2) + "deg"); });
   });
