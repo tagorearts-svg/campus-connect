@@ -281,6 +281,7 @@ function printHTML(title, inner) {
 
 /* ---------- Day order (from college settings) ---------- */
 const hdName = d => (L.holidays || []).find(h => h.on_date === d)?.name || ((S.settings?.holidays || []).includes(d) ? "Holiday" : "");
+const hdFor = (d, dept, aud) => hdName(d) || (L.deptHol || []).find(h => h.on_date === d && (!h.department_id || h.department_id === dept) && (h.audience === "both" || h.audience === aud))?.name || "";
 function isWorking(d) { const s = iso(d); return d.getDay() !== 0 && !hdName(s); }
 function dayOrderFor(date) {
   if (!S.settings) return 0;
@@ -1172,7 +1173,8 @@ VIEWS.faculty.mark = () => {
   const mine = myAllocations(); if (!mine.length) return `${pageHead("Mark attendance", "")}${noAlloc()}`;
   const dt = parseISO(S.ui.mDate), dOrd = dayOrderFor(dt), r = S.data.roster || [], st = S.ui.mState || {};
   const future = S.ui.mDate > TODAY, P = r.filter(s => st[s.id] !== "absent").length;
-  const warn = future ? "You cannot mark attendance for a future date." : !dOrd ? "This date is a Sunday or a holiday." : hdName(S.ui.mDate) ? `This date is a holiday (${hdName(S.ui.mDate)}).` : "";
+  const mHol = hdFor(S.ui.mDate, depOfCourse(courseOf(byId(L.sections, byId(L.allocations, S.ui.mCs)?.section_id))), "students");
+  const warn = future ? "You cannot mark attendance for a future date." : !dOrd ? "This date is a Sunday or a holiday." : mHol ? `This date is a holiday (${esc(mHol)}).` : "";
   return `${pageHead("Mark attendance", "Choose the class, date and hour. Everyone starts as present; tap a student to change.")}
   <section class="card"><div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
     <div class="field"><label for="m-cs">Class and subject</label><select class="input" id="m-cs" data-ui="mCs" data-reload="1">${allocOpts(mine).map(([v, l]) => `<option value="${v}" ${v === S.ui.mCs ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
@@ -3518,7 +3520,7 @@ ACT["satt-template"] = () => saveXlsx("staff-attendance-template.xlsx", [["Emplo
 /* ---------- data ---------- */
 const monthOf = () => S.ui.saMonth || TODAY.slice(0, 7);
 const monthRange = m => { const [y, mo] = m.split("-").map(Number); return [`${m}-01`, `${m}-${pad(new Date(y, mo, 0).getDate())}`]; };
-FETCH.satt = () => { const [a, b] = monthRange(monthOf()); return fetchAll(() => sb.from("staff_attendance").select("person_id,on_date,in_time,out_time,status,source").gte("on_date", a).lte("on_date", b).order("on_date")); };
+FETCH.satt = () => { const [a, b] = monthRange(monthOf()); return fetchAll(() => sb.from("staff_attendance").select("person_id,on_date,in_time,out_time,status,source,leave_name").gte("on_date", a).lte("on_date", b).order("on_date")); };
 const WH = d => { const o = d && (L.dayHours || []).find(x => x.on_date === d), t = v => v ? String(v).slice(0, 5) : ""; return { start: t(o?.work_start) || S.settings?.staff_work_start || "08:00", end: t(o?.work_end) || S.settings?.staff_work_end || "16:00", late: t(o?.late_after) || S.settings?.staff_late_after || "08:15", custom: !!o }; };
 const lateMin = d => toMin(WH(d).late);
 const isLate = r => (r.status === "present" || r.status === "half") && r.in_time && toMin(r.in_time) >= lateMin(r.on_date);
@@ -3543,8 +3545,10 @@ const saDays = (a, b) => { const o = []; for (let d = a; d <= b; d = addDays(d, 
 const dowOf = d => new Date(d + "T00:00:00Z").getUTCDay(), DOW1 = ["S", "M", "T", "W", "T", "F", "S"], DOW3 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const idxRecs = rs => { const m = {}; rs.forEach(r => { m[r.person_id + "|" + r.on_date] = r; }); return m; };
 const tally = rs => { const c = {}; SA_ORDER.forEach(k => { c[k] = rs.filter(r => r.status === k).length; }); c.late = rs.filter(isLate).length; c.tot = rs.length; c.pct = rs.length ? Math.round(rs.reduce((a, r) => a + SA_W[r.status], 0) / rs.length * 100) : null; return c; };
-const hdEff = (r, d) => (hdName(d) && (!r || r.status === "absent")) ? null : r; /* on a holiday, no record or an auto-marked absence is just the holiday */
-const saLegend = () => `<div class="sa-legend">${SA_ORDER.map(k => `<span><i class="sa-c sa-${k}">${SA_CODE[k]}</i>${SA_LABEL[k]}</span>`).join("")}<span><i class="sa-c sa-hol">HOL</i>Holiday</span><span><i class="sa-c sa-none">·</i>No data</span><span><i class="sa-c sa-present late">P</i>Late</span></div>`;
+const saHol = (d, dept) => hdFor(d, dept, "staff") || (dowOf(d) === 0 ? "Sunday" : "");
+const hdEff = (r, d, dept) => (saHol(d, dept) && (!r || (r.status === "absent" && r.source !== "manual"))) ? null : r; /* on a Sunday or holiday, no record or an auto-marked absence is just HL */
+const saStat = r => SA_LABEL[r.status] + (r.leave_name ? " · " + r.leave_name : "");
+const saLegend = () => `<div class="sa-legend">${SA_ORDER.map(k => `<span><i class="sa-c sa-${k}">${SA_CODE[k]}</i>${SA_LABEL[k]}</span>`).join("")}<span><i class="sa-c sa-hol">HL</i>Holiday / Sunday</span><span><i class="sa-c sa-none">·</i>No data</span><span><i class="sa-c sa-present late">P</i>Late</span></div>`;
 
 /* ---------- admin: change a day's status ---------- */
 ACT["sa-edit"] = t => saEdit(t.dataset.pid, t.dataset.date);
@@ -3554,6 +3558,7 @@ function saEdit(pid, date) {
   openModal({ title: "Change attendance", body: `<form id="sae-form" data-form="saedit" novalidate class="stack"><input type="hidden" name="pid" value="${pid}"><input type="hidden" name="date" value="${date}">
     <p style="margin:0"><b>${esc(staffName(pid))}</b><br><span class="muted">${fmtDate(date)} · ${r ? `now ${esc(SA_LABEL[r.status])}, ${r.source === "manual" ? "changed by hand" : "from biometric"}` : "no record yet"}</span></p>
     <div class="field"><label for="sae-s">Status</label><select class="input" id="sae-s" name="status">${SA_ORDER.map(k => `<option value="${k}" ${k === st ? "selected" : ""}>${SA_LABEL[k]}</option>`).join("")}${r ? `<option value="none">Remove this record (no data)</option>` : ""}</select></div>
+    <div class="field"><label for="sae-n">Leave name (optional)</label><input class="input" id="sae-n" name="lname" maxlength="80" placeholder="e.g. Fever, Marriage, Family function" value="${esc(r?.leave_name || "")}"></div>
     <div class="grid g2"><div class="field"><label for="sae-i">In time</label><input class="input" type="time" id="sae-i" name="tin" value="${r?.in_time?.slice(0, 5) || ""}"></div><div class="field"><label for="sae-o">Out time</label><input class="input" type="time" id="sae-o" name="tout" value="${r?.out_time?.slice(0, 5) || ""}"></div></div>
     <span class="hint">Times are kept for Present, Half day and On duty. A change made here is not overwritten when the biometric report is uploaded again.</span></form>`,
     foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="sae-form" data-busy="Saving…">Save</button>` });
@@ -3566,7 +3571,7 @@ FORM.saedit = async (v, btn) => {
       if (!SA_ORDER.includes(v.status)) throw new Error("Choose a status.");
       if (v.tin && v.tout && toMin(v.tout) <= toMin(v.tin)) throw new Error("Out time must be after In time.");
       const timed = ["present", "half", "od"].includes(v.status);
-      await q(sb.from("staff_attendance").upsert({ person_id: v.pid, on_date: v.date, status: v.status, in_time: timed && v.tin ? v.tin : null, out_time: timed && v.tout ? v.tout : null, source: "manual" }, { onConflict: "person_id,on_date" }));
+      await q(sb.from("staff_attendance").upsert({ person_id: v.pid, on_date: v.date, status: v.status, leave_name: v.status === "present" ? null : (v.lname || "").trim() || null, in_time: timed && v.tin ? v.tin : null, out_time: timed && v.tout ? v.tout : null, source: "manual" }, { onConflict: "person_id,on_date" }));
     }
     closeModal(); toast("Attendance updated", "ok"); await refresh();
   } finally { done(); }
@@ -3587,7 +3592,7 @@ function saUpload() {
     ${B.rows.length > N ? `<p class="muted">Showing the first ${N} of ${B.rows.length} records.</p>` : ""}</section>` : ""}`;
 }
 function saDaily() {
-  const d = S.ui.saDate || TODAY, adm = saCanEdit(), notify = S.me.role === "admin", recs = idxRecs((S.data.satt || []).filter(r => r.on_date === d)), list = staffScope(), hol = hdName(d), R = s => hdEff(recs[s.id + "|" + d], d);
+  const d = S.ui.saDate || TODAY, adm = saCanEdit(), notify = S.me.role === "admin", recs = idxRecs((S.data.satt || []).filter(r => r.on_date === d)), list = staffScope(), hol = saHol(d), R = s => hdEff(recs[s.id + "|" + d], d, s.department_id);
   const cnt = k => list.filter(s => R(s)?.status === k).length, none = list.filter(s => !R(s)).length, late = list.filter(s => R(s) && isLate(R(s))).length, away = list.filter(s => ["od", "cl", "pl", "leave"].includes(R(s)?.status)).length;
   const F = S.ui.saF || "", FL = { present: "Present", late: "Late", half: "Half day", absent: "Absent", leave: "On duty / leave", none: "No data" }, PRED = { present: s => R(s)?.status === "present", late: s => R(s) && isLate(R(s)), half: s => R(s)?.status === "half", absent: s => R(s)?.status === "absent", leave: s => ["od", "cl", "pl", "leave"].includes(R(s)?.status), none: s => !R(s) }, shown = (PRED[F] ? list.filter(PRED[F]) : list).filter(s => !(S.ui.saQ || "").trim() || `${s.full_name} ${ecode(s.id)} ${deptName(s.department_id)}`.toLowerCase().includes(S.ui.saQ.trim().toLowerCase()));
   const chips = [["", "All staff", list.length, "all", "users"], ["present", "Present", cnt("present"), "ok", "check"], ["late", "Late", late, "warn", "alert"], ["half", "Half day", cnt("half"), "warn", "clock"], ["absent", "Absent", cnt("absent"), "bad", "x"], ["leave", "OD / leave", away, "info", "calendar"], ["none", "No data", none, "plain", "info"]];
@@ -3598,31 +3603,48 @@ function saDaily() {
   <div class="sa-sum"><div class="sa-rate"><b>${rate == null ? "–" : rate + "%"}</b><small>present of staff with a record</small></div><div class="sa-dist" role="img" aria-label="Attendance split">${list.length ? seg.filter(x => x[1]).map(([t, n, l]) => `<i class="${t}" style="flex:${n}" title="${l}: ${n}"></i>`).join("") : ""}</div></div>
   <div class="sa-bar" role="group" aria-label="Filter staff by status">${chips.map(chip).join("")}</div>
   <div class="sa-tools"><div class="sa-search">${icon("search", "sm")}<input class="input" id="sa-search" type="search" placeholder="Search name, code or department" value="${esc(S.ui.saQ || "")}" aria-label="Search staff"></div><span class="sa-count"><b>${shown.length}</b> of ${list.length} staff${F ? ` · <b>${esc(FL[F])}</b>` : ""}${F || (S.ui.saQ || "").trim() ? ` <button class="btn btn-ghost btn-sm" data-act="sa-clear">Clear filter</button>` : ""}</span></div>
-  ${table(["Code", "Staff", "Department", "In", "Out", "Hours", "Status", ...(adm ? [""] : [])], shown.map(s => { const r = R(s); return `<tr><td>${esc(ecode(s.id))}</td><td><b>${esc(s.full_name)}</b></td><td>${esc(deptName(s.department_id))}</td><td>${r ? fmtT(r.in_time) + (isLate(r) ? ` ${badge("Late", "warn")}` : "") : "–"}</td><td>${r ? fmtT(r.out_time) + (isEarly(r) ? ` ${badge("Early", "info")}` : "") : "–"}</td><td>${r ? hoursOf(r) : "–"}</td><td>${r ? badge(SA_LABEL[r.status], SA_TONE[r.status]) : hol ? badge("Holiday", "info") : `<span class="muted">No data</span>`}</td>${adm ? `<td class="r"><button class="btn btn-ghost btn-sm" data-act="sa-edit" data-pid="${s.id}" data-date="${d}" aria-label="Change attendance of ${esc(s.full_name)}">${icon("pencil", "sm")} Change</button></td>` : ""}</tr>`; }), F ? `No staff in “${FL[F]}” on this day.` : "No staff found.")}`;
+  ${table(["Code", "Staff", "Department", "In", "Out", "Hours", "Status", ...(adm ? [""] : [])], shown.map(s => { const r = R(s); return `<tr><td>${esc(ecode(s.id))}</td><td><b>${esc(s.full_name)}</b></td><td>${esc(deptName(s.department_id))}</td><td>${r ? fmtT(r.in_time) + (isLate(r) ? ` ${badge("Late", "warn")}` : "") : "–"}</td><td>${r ? fmtT(r.out_time) + (isEarly(r) ? ` ${badge("Early", "info")}` : "") : "–"}</td><td>${r ? hoursOf(r) : "–"}</td><td>${r ? badge(saStat(r), SA_TONE[r.status]) : saHol(d, s.department_id) ? badge("HL · " + saHol(d, s.department_id), "info") : `<span class="muted">No data</span>`}</td>${adm ? `<td class="r"><button class="btn btn-ghost btn-sm" data-act="sa-edit" data-pid="${s.id}" data-date="${d}" aria-label="Change attendance of ${esc(s.full_name)}">${icon("pencil", "sm")} Change</button></td>` : ""}</tr>`; }), F ? `No staff in “${FL[F]}” on this day.` : "No staff found.")}`;
 }
 function saRegister() {
   const [a, b] = monthRange(monthOf()), days = saDays(a, b), list = staffScope(), m = idxRecs(S.data.satt || []), adm = saCanEdit();
   const head = `<tr><th class="sa-first">Staff</th>${days.map(d => `<th class="sa-d${dowOf(d) === 0 ? " sun" : ""}"><b>${+d.slice(8)}</b><small>${DOW1[dowOf(d)]}</small></th>`).join("")}${["P", "H", "A", "OD", "CL", "PL", "L", "Late", "%"].map(h => `<th class="sa-t">${h}</th>`).join("")}</tr>`;
-  const rows = list.map(s => { const rs = days.map(d => hdEff(m[s.id + "|" + d], d)).filter(Boolean), c = tally(rs);
-    return `<tr><td class="sa-first"><b>${esc(s.full_name)}</b><small>${esc(ecode(s.id))} · ${esc(deptName(s.department_id))}</small></td>${days.map(d => { const r = hdEff(m[s.id + "|" + d], d), hol = !r && hdName(d), sun = dowOf(d) === 0 ? " sun" : "", edit = adm && d <= TODAY;
-      const cls = `sa-c ${r ? "sa-" + r.status : hol ? "sa-hol" : "sa-none"}${r && isLate(r) ? " late" : ""}${sun}${edit ? " edit" : ""}`, ttl = `${s.full_name} · ${fmtShort(d)} · ${r ? SA_LABEL[r.status] + (r.in_time ? ", in " + fmtT(r.in_time) : "") : hol ? "Holiday: " + hdName(d) : "No data"}`;
-      return `<td class="${cls}" title="${esc(ttl)}"${edit ? ` data-act="sa-edit" data-pid="${s.id}" data-date="${d}" tabindex="0" role="button"` : ""}>${r ? SA_CODE[r.status] : hol ? "HOL" : "·"}</td>`; }).join("")}<td class="sa-t">${c.present}</td><td class="sa-t">${c.half}</td><td class="sa-t">${c.absent}</td><td class="sa-t">${c.od}</td><td class="sa-t">${c.cl}</td><td class="sa-t">${c.pl}</td><td class="sa-t">${c.leave}</td><td class="sa-t">${c.late}</td><td class="sa-t"><b>${c.pct == null ? "–" : c.pct + "%"}</b></td></tr>`; });
-  return `<div class="row between" style="flex-wrap:wrap;gap:8px">${saLegend()}<button class="btn btn-ghost btn-sm" data-act="sa-report" data-kind="monthly" data-m="${monthOf()}" data-busy="Preparing…">${icon("download", "sm")} Monthly report</button></div>
+  const rows = list.map(s => { const rs = days.map(d => hdEff(m[s.id + "|" + d], d, s.department_id)).filter(Boolean), c = tally(rs);
+    return `<tr><td class="sa-first"><b>${esc(s.full_name)}</b><small>${esc(ecode(s.id))} · ${esc(deptName(s.department_id))}</small></td>${days.map(d => { const r = hdEff(m[s.id + "|" + d], d, s.department_id), hol = !r && saHol(d, s.department_id), sun = dowOf(d) === 0 ? " sun" : "", edit = adm && d <= TODAY;
+      const cls = `sa-c ${r ? "sa-" + r.status : hol ? "sa-hol" : "sa-none"}${r && isLate(r) ? " late" : ""}${sun}${edit ? " edit" : ""}`, ttl = `${s.full_name} · ${fmtShort(d)} · ${r ? saStat(r) + (r.in_time ? ", in " + fmtT(r.in_time) : "") : hol ? "Holiday: " + hol : "No data"}`;
+      return `<td class="${cls}" title="${esc(ttl)}"${edit ? ` data-act="sa-edit" data-pid="${s.id}" data-date="${d}" tabindex="0" role="button"` : ""}>${r ? SA_CODE[r.status] : hol ? "HL" : "·"}</td>`; }).join("")}<td class="sa-t">${c.present}</td><td class="sa-t">${c.half}</td><td class="sa-t">${c.absent}</td><td class="sa-t">${c.od}</td><td class="sa-t">${c.cl}</td><td class="sa-t">${c.pl}</td><td class="sa-t">${c.leave}</td><td class="sa-t">${c.late}</td><td class="sa-t"><b>${c.pct == null ? "–" : c.pct + "%"}</b></td></tr>`; });
+  return `<div class="row between" style="flex-wrap:wrap;gap:8px">${saLegend()}<div class="row" style="gap:8px"><button class="btn btn-ghost btn-sm" data-act="sa-report" data-kind="monthly" data-m="${monthOf()}" data-busy="Preparing…">${icon("download", "sm")} Excel</button><button class="btn btn-primary btn-sm" data-act="sa-report" data-kind="monthly" data-fmt="pdf" data-m="${monthOf()}" data-busy="Preparing…">${icon("download", "sm")} PDF</button></div></div>
   ${adm ? `<span class="hint">Tap any day to change it to Present, Absent, On duty, CL, Paid leave and so on.</span>` : ""}
   ${list.length ? `<div class="sa-wrap"><table class="sa-reg"><thead>${head}</thead><tbody>${rows.join("")}</tbody></table></div>` : empty("No staff found.", "search")}`;
 }
 
 /* ---------- reports (Excel) ---------- */
-const saRange = (a, b) => fetchAll(() => sb.from("staff_attendance").select("person_id,on_date,in_time,out_time,status").gte("on_date", a).lte("on_date", b).order("on_date"));
+const saRange = (a, b) => fetchAll(() => sb.from("staff_attendance").select("person_id,on_date,in_time,out_time,status,source,leave_name").gte("on_date", a).lte("on_date", b).order("on_date"));
 function saReports() {
   const d = S.ui.saRepDate || TODAY, w = S.ui.saRepWeek || TODAY, mo = S.ui.saRepMonth || TODAY.slice(0, 7), ws = weekStart(w), we = addDays(ws, 6);
   return `<div class="row filter-row" style="align-items:flex-end;flex-wrap:wrap">${saSeeAll() ? deptSelect("dept_satt") : `<span class="muted">${esc(deptName(S.me.department_id))} staff</span>`}</div>
   <div class="grid g3">
     <div class="card stack sa-rep"><h3>${icon("calendar")} Daily report</h3><p class="muted">One day: in and out time, hours, late and status of every staff.</p><div class="field"><label for="sr-d">Date</label><input class="input" type="date" id="sr-d" value="${d}" max="${TODAY}" data-ui="saRepDate"></div><button class="btn btn-primary" data-act="sa-report" data-kind="daily" data-d="${d}" data-busy="Preparing…">${icon("download", "sm")} Generate daily report</button></div>
     <div class="card stack sa-rep"><h3>${icon("calendar")} Weekly report</h3><p class="muted">Monday to Sunday, day by day: <b>${fmtShort(ws)} – ${fmtShort(we)}</b>.</p><div class="field"><label for="sr-w">Any date in the week</label><input class="input" type="date" id="sr-w" value="${w}" max="${TODAY}" data-ui="saRepWeek"></div><button class="btn btn-primary" data-act="sa-report" data-kind="weekly" data-d="${w}" data-busy="Preparing…">${icon("download", "sm")} Generate weekly report</button></div>
-    <div class="card stack sa-rep"><h3>${icon("calendar")} Monthly report</h3><p class="muted">Whole month, day by day, with totals and attendance %.</p><div class="field"><label for="sr-m">Month</label><input class="input" type="month" id="sr-m" value="${mo}" max="${TODAY.slice(0, 7)}" data-ui="saRepMonth"></div><button class="btn btn-primary" data-act="sa-report" data-kind="monthly" data-m="${mo}" data-busy="Preparing…">${icon("download", "sm")} Generate monthly report</button></div>
+    <div class="card stack sa-rep"><h3>${icon("calendar")} Monthly report</h3><p class="muted">Whole month, day by day, with totals and attendance %.</p><div class="field"><label for="sr-m">Month</label><input class="input" type="month" id="sr-m" value="${mo}" max="${TODAY.slice(0, 7)}" data-ui="saRepMonth"></div><button class="btn btn-primary" data-act="sa-report" data-kind="monthly" data-m="${mo}" data-busy="Preparing…">${icon("download", "sm")} Monthly Excel</button><button class="btn btn-primary" data-act="sa-report" data-kind="monthly" data-fmt="pdf" data-m="${mo}" data-busy="Preparing…">${icon("download", "sm")} Monthly PDF</button></div>
   </div>
-  <p class="hint">Reports open in Excel. Codes: P present, H half day, A absent, OD on duty, CL casual leave, PL paid leave, L leave, HOL holiday, * came late.</p>`;
+  <p class="hint">Codes: P present, H half day, A absent, OD on duty, CL casual leave, PL paid leave, L leave, HL holiday or Sunday, * came late.</p>`;
+}
+const loadJs = src => new Promise((ok, no) => { const e = document.createElement("script"); e.src = src; e.onload = ok; e.onerror = () => { e.remove(); no(new Error("The PDF tool did not load. Check your internet connection and try again.")); }; document.head.appendChild(e); });
+async function saPdf(a, aoa, ln) {
+  if (!window.jspdf) await loadJs("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+  if (!window.jspdf.jsPDF.API.autoTable) await loadJs("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js");
+  const doc = new window.jspdf.jsPDF({ orientation: "landscape", format: "a4" }), clean = x => String(x ?? "").replace(/[\u2013\u2014]/g, "-");
+  const [y, mo] = a.split("-").map(Number), title = new Date(y, mo - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  doc.setFontSize(12); doc.text(clean(S.settings?.college_name || "Tagore College of Arts and Science"), 148.5, 10, { align: "center" });
+  doc.setFontSize(10); doc.text(`Staff attendance - ${title}`, 148.5, 16, { align: "center" });
+  const n = aoa[0].length - 12, head = [["Code", "Staff", ...aoa[0].slice(3, 3 + n).map(h => h.replace(" ", "\n").slice(0, -2)), "P", "H", "A", "OD", "CL", "PL", "L", "Late", "%"]];
+  doc.autoTable({ startY: 20, margin: { left: 5, right: 5, bottom: 12 }, theme: "grid", head, body: aoa.slice(1).map(r => [r[0], r[1], ...r.slice(3)].map(clean)),
+    styles: { fontSize: 5.5, cellPadding: .6, halign: "center", valign: "middle", lineWidth: .1 }, headStyles: { fillColor: [6, 36, 90] }, columnStyles: { 0: { cellWidth: 12 }, 1: { cellWidth: 32, halign: "left" } },
+    didParseCell: h => { if (h.section === "body" && h.cell.raw === "HL") h.cell.styles.fillColor = [255, 241, 214]; } });
+  let yy = doc.lastAutoTable.finalY + 6; if (yy > 195) { doc.addPage(); yy = 12; }
+  doc.setFontSize(7); doc.text("P Present   H Half day   A Absent   OD On duty   CL Casual leave   PL Paid leave   L Leave   HL Holiday / Sunday   * Late", 5, yy);
+  if (ln.length) doc.autoTable({ startY: yy + 4, margin: { left: 5, right: 5 }, theme: "grid", head: [["Code", "Staff", "Date", "Type", "Leave name"]], body: ln.map(r => r.map(clean)), styles: { fontSize: 7, cellPadding: 1 }, headStyles: { fillColor: [6, 36, 90] } });
+  doc.save(`staff-attendance-monthly-${a.slice(0, 7)}.pdf`);
 }
 ACT["sa-report"] = async t => {
   const kind = t.dataset.kind, done = await busyBtn(t);
@@ -3633,12 +3655,17 @@ ACT["sa-report"] = async t => {
     const m = idxRecs(recs), nm = d => dowOf(d), aoa = [];
     if (kind === "daily") {
       aoa.push(["Code", "Staff", "Department", "In", "Out", "Hours", "Status", "Late"]);
-      list.forEach(s => { const r = hdEff(m[s.id + "|" + a], a); aoa.push([ecode(s.id), s.full_name, deptName(s.department_id), r ? fmtT(r.in_time) : "", r ? fmtT(r.out_time) : "", r && r.in_time && r.out_time ? hoursOf(r) : "", r ? SA_LABEL[r.status] : hdName(a) ? "Holiday" : "No data", r && isLate(r) ? "Late" : ""]); });
+      list.forEach(s => { const r = hdEff(m[s.id + "|" + a], a, s.department_id); aoa.push([ecode(s.id), s.full_name, deptName(s.department_id), r ? fmtT(r.in_time) : "", r ? fmtT(r.out_time) : "", r && r.in_time && r.out_time ? hoursOf(r) : "", r ? saStat(r) : saHol(a, s.department_id) ? "HL (" + saHol(a, s.department_id) + ")" : "No data", r && isLate(r) ? "Late" : ""]); });
     } else {
       const days = saDays(a, b);
       aoa.push(["Code", "Staff", "Department", ...days.map(d => `${+d.slice(8)} ${DOW3[nm(d)]}`), "Present", "Half day", "Absent", "On duty", "Casual leave", "Paid leave", "Leave", "Late", "Attendance %"]);
-      list.forEach(s => { const rs = days.map(d => hdEff(m[s.id + "|" + d], d)).filter(Boolean), c = tally(rs);
-        aoa.push([ecode(s.id), s.full_name, deptName(s.department_id), ...days.map(d => { const r = hdEff(m[s.id + "|" + d], d); return r ? SA_CODE[r.status] + (isLate(r) ? "*" : "") : hdName(d) ? "HOL" : ""; }), c.present, c.half, c.absent, c.od, c.cl, c.pl, c.leave, c.late, c.pct ?? ""]); });
+      list.forEach(s => { const rs = days.map(d => hdEff(m[s.id + "|" + d], d, s.department_id)).filter(Boolean), c = tally(rs);
+        aoa.push([ecode(s.id), s.full_name, deptName(s.department_id), ...days.map(d => { const r = hdEff(m[s.id + "|" + d], d, s.department_id); return r ? SA_CODE[r.status] + (isLate(r) ? "*" : "") : saHol(d, s.department_id) ? "HL" : ""; }), c.present, c.half, c.absent, c.od, c.cl, c.pl, c.leave, c.late, c.pct ?? ""]); });
+    }
+    if (kind !== "daily") {
+      const ln = []; list.forEach(s => saDays(a, b).forEach(d => { const r = hdEff(m[s.id + "|" + d], d, s.department_id); if (r?.leave_name) ln.push([ecode(s.id), s.full_name, fmtDate(d), SA_CODE[r.status], r.leave_name]); }));
+      if (t.dataset.fmt === "pdf") { await saPdf(a, aoa, ln); toast("Monthly PDF downloaded", "ok"); return; }
+      if (ln.length) aoa.push([], ["Leave details"], ["Code", "Staff", "Date", "Type", "Leave name"], ...ln);
     }
     saveXlsx(`staff-attendance-${kind}-${a}${kind === "daily" ? "" : "_to_" + b}.xlsx`, aoa, kind[0].toUpperCase() + kind.slice(1));
     toast(`${kind[0].toUpperCase() + kind.slice(1)} report downloaded`, "ok");
@@ -3647,7 +3674,7 @@ ACT["sa-report"] = async t => {
 
 /* ---------- admin: message staff (push / WhatsApp / SMS) ---------- */
 ACT["sa-notify"] = () => {
-  const d = S.ui.saDate || TODAY; if (hdName(d)) return toast("That date is a holiday, so no attendance messages are needed.", "info");
+  const d = S.ui.saDate || TODAY; if (saHol(d)) return toast("That date is a holiday, so no attendance messages are needed.", "info");
   const rs = (S.data.satt || []).filter(r => r.on_date === d); if (!rs.length) return toast("There is no attendance for this date yet.", "info");
   const n = { absent: rs.filter(r => r.status === "absent").length, late: rs.filter(isLate).length, present: rs.filter(r => r.status === "present" && !isLate(r)).length };
   const ck = (name, on, title, sub) => `<label class="san-o"><input type="checkbox" name="${name}" ${on ? "checked" : ""}><span><b>${title}</b><small>${sub}</small></span></label>`;
@@ -3661,6 +3688,7 @@ ACT["sa-notify"] = () => {
 FORM.sanotify = async (v, btn) => {
   const kinds = ["absent", "late", "present"].filter(k => v["k_" + k]), channels = ["push", "whatsapp", "sms"].filter(c => v["c_" + c]);
   if (!kinds.length) throw new Error("Tick at least one of Absent, Late or Present."); if (!channels.length) throw new Error("Choose how to send: app notification, WhatsApp or SMS.");
+  if (saAbsGuard(v.date, kinds)) throw new Error(saAbsGuard(v.date, kinds));
   const done = await busyBtn(btn);
   try {
     const { data, error } = await sb.functions.invoke("send-alert", { body: { action: "attendance", date: v.date, kinds, channels, late_after: hhmm(lateMin(v.date) - 1) } });
@@ -3685,11 +3713,11 @@ const saView = () => { const adm = saCanEdit(), all = saSeeAll(), tab = S.ui.saT
 VIEWS.admin.staffatt = saView; VIEWS.hod.staffatt = saView; VIEWS.office = VIEWS.office || {}; LOAD.office = LOAD.office || {}; VIEWS.office.staffatt = saView; LOAD.office.staffatt = LOAD.admin.staffatt;
 
 /* ---------- Staff: my own attendance (calendar) ---------- */
-FETCH.myatt = () => { const [a, b] = monthRange(monthOf()); return q(sb.from("staff_attendance").select("on_date,in_time,out_time,status").eq("person_id", S.me.id).gte("on_date", a).lte("on_date", b).order("on_date")); };
+FETCH.myatt = () => { const [a, b] = monthRange(monthOf()); return q(sb.from("staff_attendance").select("on_date,in_time,out_time,status,source,leave_name").eq("person_id", S.me.id).gte("on_date", a).lte("on_date", b).order("on_date")); };
 LOAD.faculty.myatt = () => { S.ui.saMonth = S.ui.saMonth || TODAY.slice(0, 7); return need(["myatt"]); }; LOAD.hod.myatt = LOAD.faculty.myatt;
 const myAtt = () => {
-  const rs = S.data.myatt || [], c = tally(rs), m = Object.fromEntries(rs.map(r => [r.on_date, r])), [a, b] = monthRange(monthOf()), lead = (dowOf(a) + 6) % 7, days = saDays(a, b);
-  const cells = [...Array(lead).fill(`<div class="sacal-x"></div>`), ...days.map(d => { const r = m[d]; return `<div class="sacal-d ${r ? "sa-" + r.status : "sa-none"}${r && isLate(r) ? " late" : ""}${d === TODAY ? " today" : ""}${dowOf(d) === 0 ? " sun" : ""}"><b>${+d.slice(8)}</b>${r ? `<span>${SA_CODE[r.status]}</span><small>${r.in_time ? fmtT(r.in_time) : SA_LABEL[r.status]}</small>` : `<small>${d > TODAY ? "" : "–"}</small>`}</div>`; })];
+  const rs = (S.data.myatt || []).filter(r => hdEff(r, r.on_date, S.me.department_id)), c = tally(rs), m = Object.fromEntries(rs.map(r => [r.on_date, r])), [a, b] = monthRange(monthOf()), lead = (dowOf(a) + 6) % 7, days = saDays(a, b);
+  const cells = [...Array(lead).fill(`<div class="sacal-x"></div>`), ...days.map(d => { const r = m[d], hol = !r && saHol(d, S.me.department_id); return `<div class="sacal-d ${r ? "sa-" + r.status : hol ? "sa-hol" : "sa-none"}${r && isLate(r) ? " late" : ""}${d === TODAY ? " today" : ""}${dowOf(d) === 0 ? " sun" : ""}"><b>${+d.slice(8)}</b>${r ? `<span>${SA_CODE[r.status]}</span><small>${r.in_time ? fmtT(r.in_time) : esc(r.leave_name || SA_LABEL[r.status])}</small>` : hol ? `<span>HL</span><small>${esc(hol)}</small>` : `<small>${d > TODAY ? "" : "–"}</small>`}</div>`; })];
   return `${pageHead("My Attendance", "Your attendance, day by day, from the biometric machine.")}
   <section class="card stack"><div class="row filter-row" style="align-items:flex-end"><div class="field" style="max-width:190px"><label for="sa-m">Month</label><input class="input" type="month" id="sa-m" value="${monthOf()}" max="${TODAY.slice(0, 7)}" data-ui="saMonth" data-reload="1"></div></div>
   <div class="grid g4">${stat("Present", c.present, c.od ? `${c.od} on duty` : "", "check", "ok")}${stat("Half day", c.half, "", "clock", "warn")}${stat("Absent", c.absent, "", "x", "bad")}${stat("Leave", c.cl + c.pl + c.leave, `CL ${c.cl} · PL ${c.pl}${c.leave ? " · other " + c.leave : ""}`, "calendar")}${stat("Late", c.late, `after ${fmtT(hhmm(lateMin()))}`, "alert")}${stat("Attendance", c.pct == null ? "–" : c.pct + "%", "", "chart")}</div>
@@ -3794,9 +3822,11 @@ ACT["al-manual"] = async t => {
   try { const d = await manualInvoke({ title: a.title, body: a.body, audience: a.aud, department_ids: adm ? a.dept : [] }); manualSend(`Send from my phone · ${d.items.length} people`, d.items.map(i => ({ ...i, text: `${d.title}\n${d.text}` }))); await refresh(); }
   catch (er) { toast(errMsg(er), "bad"); } finally { done(); }
 };
+const saAbsGuard = (date, kinds) => { if (!kinds.includes("absent")) return ""; const names = new Set((S.data.satt || []).filter(r => r.on_date === date && r.status === "absent" && r.source !== "manual").map(r => byId(L.staff, r.person_id)).filter(p => p && saHol(date, p.department_id)).map(p => deptName(p.department_id))); return names.size ? `${[...names].join(", ")} has a holiday on this date. Untick Absent so those staff do not get an absent message.` : ""; };
 ACT["sa-manual"] = async t => {
   const f = document.getElementById("san-form"), kinds = ["absent", "late", "present"].filter(k => f?.elements["k_" + k]?.checked), date = f?.elements.date.value;
   if (!kinds.length) return toast("Tick at least one of Absent, Late or Present.", "bad");
+  if (saAbsGuard(date, kinds)) return toast(saAbsGuard(date, kinds), "bad");
   const done = await busyBtn(t);
   try { const d = await manualInvoke({ action: "attendance", date, kinds, channels: [], late_after: hhmm(lateMin(date) - 1) }); manualSend(`Send from my phone · ${d.items.length} staff`, d.items); }
   catch (er) { toast(errMsg(er), "bad"); } finally { done(); }
@@ -4025,7 +4055,7 @@ const srAtt = st => st === "present" || st === "on_duty";
 function srCard(fixedDept) {
   const dep = fixedDept || S.ui.srDep || "", type = S.ui.srType || "daily", secs = L.sections.filter(s => (!dep || depOfCourse(courseOf(s)) === dep)).sort((a, b) => sectionLabel(a).localeCompare(sectionLabel(b)));
   const sec = secs.some(s => s.id === S.ui.srSec) ? S.ui.srSec : "";
-  return `<section class="card stack"><div><h3 style="margin:0">${icon("download")} Student attendance reports (Excel)</h3><span class="muted" style="font-size:.84rem">One sheet for each class. Each student is shown P (present) or A (absent) for each date of the month (01/12/2026 style). HOL marks a holiday, which is not counted as a working day (present when they attended at least half of that day's periods), with the percentage.</span></div>
+  return `<section class="card stack"><div><h3 style="margin:0">${icon("download")} Student attendance reports (Excel)</h3><span class="muted" style="font-size:.84rem">One sheet for each class. Each student is shown P (present) or A (absent) for each date of the month (01/12/2026 style). HL marks a holiday, which is not counted as a working day (present when they attended at least half of that day's periods), with the percentage.</span></div>
   <div class="form-grid">
     ${fixedDept ? "" : `<div class="field"><label for="sr-d">Department</label><select class="input" id="sr-d" data-ui="srDep"><option value="">All departments</option>${deptOpts().map(([k, l]) => `<option value="${k}" ${dep === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`}
     <div class="field"><label for="sr-c">Class</label><select class="input" id="sr-c" data-ui="srSec"><option value="">All classes${dep ? " in this department" : ""} (${secs.length})</option>${secs.map(s => `<option value="${s.id}" ${s.id === sec ? "selected" : ""}>${esc(sectionLabel(s))}</option>`).join("")}</select></div>
@@ -4048,10 +4078,11 @@ const srPc = (a, c) => (c ? Math.round(a / c * 1000) / 10 : "");
 const srDayStat = rs => { const c = rs.length; if (!c) return ""; return rs.filter(r => srAtt(r.status)).length * 2 >= c ? "P" : "A"; };
 function srSheet(type, sec, roster, rows, ctx) {
   const by = {}; rows.forEach(r => ((by[r.student_id] ||= {})[r.date] ||= []).push(r));
-  const stats = s => Object.entries(by[s.id] || {}).filter(([d]) => !hdName(d)).map(([, v]) => srDayStat(v)), cnt = s => { const st = stats(s), p = st.filter(x => x === "P").length, a = st.filter(x => x === "A").length; return [p, a, p + a, srPc(p, p + a)]; };
+  const dept = depOfCourse(courseOf(sec)), stHol = d => hdFor(d, dept, "students");
+  const stats = s => Object.entries(by[s.id] || {}).filter(([d]) => !stHol(d)).map(([, v]) => srDayStat(v)), cnt = s => { const st = stats(s), p = st.filter(x => x === "P").length, a = st.filter(x => x === "A").length; return [p, a, p + a, srPc(p, p + a)]; };
   if (type === "weekly" || type === "monthly" || type === "daily") {
     const days = ctx.days;
-    return [["Reg No.", "Name", ...days.map(d => type === "weekly" ? srDay(d) : type === "daily" ? d.slice(8) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : d.slice(8)), "Days present", "Days absent", "Working days", type === "weekly" ? "Week %" : "Month %"], ...roster.map(s => { const [p, a, w, pp] = cnt(s); return [s.reg, s.name, ...days.map(d => hdName(d) ? "HOL" : srDayStat((by[s.id] || {})[d] || [])), p, a, w, pp]; })];
+    return [["Reg No.", "Name", ...days.map(d => type === "weekly" ? srDay(d) : type === "daily" ? d.slice(8) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : d.slice(8)), "Days present", "Days absent", "Working days", type === "weekly" ? "Week %" : "Month %"], ...roster.map(s => { const [p, a, w, pp] = cnt(s); return [s.reg, s.name, ...days.map(d => stHol(d) ? "HL" : srDayStat((by[s.id] || {})[d] || [])), p, a, w, pp]; })];
   }
   const mn = minAtt();
   return [["Reg No.", "Name", "Days present", "Days absent", "Working days", "Total %", "Status"], ...roster.map(s => { const [p, a, w, pp] = cnt(s); return [s.reg, s.name, p, a, w, pp, !w ? "No data" : pp < mn ? `Below ${mn}%` : "OK"]; })];
@@ -4089,7 +4120,7 @@ LOAD.hod.attreports = async () => {};
 NAV.hod[0][1].push(["attreports", "Attendance Reports", "download"]);
 /* ================= Whole-software backup and restore (admin only) ================= */
 /* dependency order: parents before children. Secrets, push subscriptions, live sessions and the login log are never included. */
-const BK_TABLES = ["departments", "people", "courses", "class_sections", "subjects", "class_subjects", "faculty_profiles", "student_profiles", "settings", "holidays", "staff_day_hours", "exam_halls", "events", "exams", "timetables", "day_orders", "announcements", "assignments", "assignment_submissions", "attendance", "internal_marks", "fee_records", "leave_requests", "library_books", "library_issues", "lab_items", "lab_logs", "staff_att_requests", "staff_attendance", "staff_leaves", "student_requests", "study_materials", "event_registrations", "alerts"];
+const BK_TABLES = ["departments", "people", "courses", "class_sections", "subjects", "class_subjects", "faculty_profiles", "student_profiles", "settings", "holidays", "department_holidays", "staff_day_hours", "exam_halls", "events", "exams", "timetables", "day_orders", "announcements", "assignments", "assignment_submissions", "attendance", "internal_marks", "fee_records", "leave_requests", "library_books", "library_issues", "lab_items", "lab_logs", "staff_att_requests", "staff_attendance", "staff_leaves", "student_requests", "study_materials", "event_registrations", "alerts"];
 const BK_PK = { faculty_profiles: "person_id", student_profiles: "person_id", day_orders: "date" };
 const BK_KEEP = ["people", "departments", "settings"]; /* never deleted by "remove newer records" */
 const bkPk = t => BK_PK[t] || "id";
@@ -4181,25 +4212,47 @@ ACT["bk-restore"] = async btn => {
   } catch (e) { toast(errMsg(e), "bad"); } finally { done(); }
 };
 /* ================= Holidays: one list used by student attendance, staff attendance and day orders ================= */
-const hdAll = () => [...(L.holidays || [])].sort((a, b) => a.on_date.localeCompare(b.on_date));
+const loadDeptHol = async () => { L.deptHol = await q(sb.from("department_holidays").select("*").order("on_date")).catch(() => L.deptHol || []); };
+{ const _ll = loadLookups; loadLookups = async () => { await Promise.all([_ll(), loadDeptHol()]); }; }
+const HD_AUD = { both: "Staff and students", staff: "Staff only", students: "Students only" };
 VIEWS.admin.holidays = () => {
-  const yr = S.ui.hdYear || TODAY.slice(0, 4), rows = hdAll().filter(h => h.on_date.startsWith(yr)), legacy = (S.settings?.holidays || []).filter(d => d.startsWith(yr) && !rows.some(r => r.on_date === d));
+  const yr = S.ui.hdYear || TODAY.slice(0, 4), col = L.holidays || [], legacy = (S.settings?.holidays || []).filter(d => d.startsWith(yr) && !col.some(r => r.on_date === d));
+  const rows = [...col.map(h => ({ ...h, id: "", audience: "both", department_id: null })), ...(L.deptHol || []), ...legacy.map(d => ({ on_date: d, name: "Holiday (from College Settings)", audience: "both", legacy: true }))].filter(h => h.on_date.startsWith(yr)).sort((x, y) => x.on_date.localeCompare(y.on_date));
   const dow = d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][parseISO(d).getDay()];
-  return `${pageHead("Holidays", "Dates marked here show as HOL in student and staff attendance, are not counted as working days or absences, and are skipped by the day-order rotation.")}
+  return `${pageHead("Holidays", "Give a holiday to all departments or only some, for staff, students or both. It shows as HL in attendance. Only a holiday for all departments, staff and students, changes the day order.")}
   <section class="card stack"><h3 style="margin:0">${icon("calendar")} Add holiday</h3>
     <form id="hol-form" data-form="holiday" novalidate class="form-grid">${fld({ n: "from", l: "From date", type: "date", req: true })}${fld({ n: "to", l: "To date (optional)", type: "date", hint: "For several days in a row, such as Pongal week." })}${fld({ n: "name", l: "Holiday name", req: true, ph: "e.g. Deepavali", full: true })}
+      <div class="field full"><label for="hol-aud">Holiday for</label><select class="input" id="hol-aud" name="audience">${Object.entries(HD_AUD).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></div>
+      <div class="field full"><label>Departments</label><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px">
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-hol-all checked> <b>All departments</b></label>
+        ${deptOpts().map(([k, l]) => `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-hol-dept value="${k}"> ${esc(l)}</label>`).join("")}</div>
+        <span class="hint">For only some departments, tick those departments.</span></div>
       <div class="full row" style="justify-content:flex-end"><button class="btn btn-primary" type="submit" data-busy="Saving…">${icon("plus", "sm")} Add</button></div></form></section>
-  <section class="card stack"><div class="row between"><h3 style="margin:0">Holidays in ${esc(yr)} <span class="muted">· ${rows.length + legacy.length}</span></h3><select class="input" data-ui="hdYear" aria-label="Year" style="max-width:120px">${[-1, 0, 1].map(o => { const y = String(Number(TODAY.slice(0, 4)) + o); return `<option ${y === yr ? "selected" : ""}>${y}</option>`; }).join("")}</select></div>
-  ${table(["Date", "Day", "Holiday", ""], [...rows.map(h => `<tr><td class="num"><b>${fmtDate(h.on_date)}</b></td><td>${dow(h.on_date)}</td><td>${esc(h.name)}</td><td class="r"><button class="btn btn-ghost btn-sm" data-act="hol-del" data-d="${h.on_date}" aria-label="Remove">${icon("trash", "sm")} Remove</button></td></tr>`), ...legacy.map(d => `<tr><td class="num"><b>${fmtDate(d)}</b></td><td>${dow(d)}</td><td>Holiday <span class="faint">(from College Settings)</span></td><td></td></tr>`)], "No holidays added for this year.")}</section>`;
+  <section class="card stack"><div class="row between"><h3 style="margin:0">Holidays in ${esc(yr)} <span class="muted">· ${rows.length}</span></h3><select class="input" data-ui="hdYear" aria-label="Year" style="max-width:120px">${[-1, 0, 1].map(o => { const y = String(Number(TODAY.slice(0, 4)) + o); return `<option ${y === yr ? "selected" : ""}>${y}</option>`; }).join("")}</select></div>
+  ${table(["Date", "Day", "Holiday", "Department", "For", ""], rows.map(h => `<tr><td class="num"><b>${fmtDate(h.on_date)}</b></td><td>${dow(h.on_date)}</td><td>${esc(h.name)}</td><td>${h.department_id ? esc(deptName(h.department_id)) : "All departments"}</td><td>${HD_AUD[h.audience]}</td><td class="r">${h.legacy ? "" : `<button class="btn btn-ghost btn-sm" data-act="hol-del" data-d="${h.on_date}" data-id="${h.id}" aria-label="Remove">${icon("trash", "sm")} Remove</button>`}</td></tr>`), "No holidays added for this year.")}</section>`;
 };
-LOAD.admin.holidays = async () => { L.holidays = await q(sb.from("holidays").select("*").order("on_date")).catch(() => []); };
+document.addEventListener("change", e => {
+  const t = e.target, f = t.closest?.("#hol-form"); if (!f) return; const all = f.querySelector("[data-hol-all]"), ds = [...f.querySelectorAll("[data-hol-dept]")];
+  if (t === all && all.checked) ds.forEach(x => (x.checked = false)); else if (t.matches("[data-hol-dept]")) all.checked = !ds.some(x => x.checked);
+});
+LOAD.admin.holidays = async () => { await Promise.all([(async () => { L.holidays = await q(sb.from("holidays").select("*").order("on_date")).catch(() => []); })(), loadDeptHol()]); };
 FORM.holiday = async (v, btn) => {
   const to = v.to || v.from; if (to < v.from) throw new Error("The last date cannot be before the first date.");
-  const rows = []; for (let d = v.from; d <= to; d = addDays(d, 1)) { rows.push({ on_date: d, name: v.name.trim() }); if (rows.length > 60) throw new Error("A holiday can cover at most 60 days at a time."); }
-  const done = await busyBtn(btn); try { await q(sb.from("holidays").upsert(rows, { onConflict: "on_date" })); L.holidays = await q(sb.from("holidays").select("*").order("on_date")); } finally { done(); }
-  toast(`${rows.length} holiday date${rows.length > 1 ? "s" : ""} saved`, "ok"); S.ui.hdYear = v.from.slice(0, 4); rerender();
+  const f = document.getElementById("hol-form"), all = f.querySelector("[data-hol-all]").checked, depts = all ? [null] : [...f.querySelectorAll("[data-hol-dept]:checked")].map(x => x.value), aud = f.elements.audience.value;
+  if (!depts.length) throw new Error("Tick All departments, or at least one department.");
+  const dates = []; for (let d = v.from; d <= to; d = addDays(d, 1)) { dates.push(d); if (dates.length > 60) throw new Error("A holiday can cover at most 60 days at a time."); }
+  const name = v.name.trim(), done = await busyBtn(btn);
+  try {
+    if (all && aud === "both") await q(sb.from("holidays").upsert(dates.map(on_date => ({ on_date, name })), { onConflict: "on_date" }));
+    else await q(sb.from("department_holidays").upsert(dates.flatMap(on_date => depts.map(department_id => ({ on_date, department_id, name, audience: aud }))), { onConflict: "on_date,department_id,audience" }));
+    await LOAD.admin.holidays();
+  } finally { done(); }
+  toast("Holiday saved", "ok"); S.ui.hdYear = v.from.slice(0, 4); rerender();
 };
-ACT["hol-del"] = t => confirmBox("Remove this holiday?", `${fmtDate(t.dataset.d)} will count as a working day again.`, "Remove", async () => { await q(sb.from("holidays").delete().eq("on_date", t.dataset.d)); L.holidays = (L.holidays || []).filter(h => h.on_date !== t.dataset.d); toast("Holiday removed", "info"); rerender(); });
+ACT["hol-del"] = t => confirmBox("Remove this holiday?", `${fmtDate(t.dataset.d)} will count as a working day again.`, "Remove", async () => {
+  if (t.dataset.id) await q(sb.from("department_holidays").delete().eq("id", t.dataset.id)); else await q(sb.from("holidays").delete().eq("on_date", t.dataset.d));
+  await LOAD.admin.holidays(); toast("Holiday removed", "info"); rerender();
+});
 NAV.admin.find(g => /academic/i.test(g[0]))[1].push(["holidays", "Holidays", "calendar"]);
 /* ================= Phone layout: label every table cell so a table can show as cards on small screens ================= */
 {
@@ -4552,7 +4605,7 @@ LOAD.admin.attedit = async () => {
 };
 VIEWS.admin.attedit = () => {
   const ui = S.ui.ae || {}, r = S.data.aeRoster || [], st = ui.state || {};
-  const al = L.allocations.filter(a => a.section_id === ui.sec), hol = hdName(ui.date), dOrd = dayOrderFor(parseISO(ui.date));
+  const al = L.allocations.filter(a => a.section_id === ui.sec), hol = hdFor(ui.date, depOfCourse(courseOf(byId(L.sections, ui.sec))), "students"), dOrd = dayOrderFor(parseISO(ui.date));
   const A = r.filter(s => st[s.id] === "absent").length, OD = r.filter(s => st[s.id] === "on_duty").length, P = r.length - A - OD;
   return `${pageHead("Edit attendance", "Correct or fill the attendance of any class, date and hour. Tap a student to change: present, absent, on duty.")}
   <section class="card"><div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">

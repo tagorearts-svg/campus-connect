@@ -21,9 +21,9 @@ const ERP_GROUPS = [
   ["User Permissions", "shield", ["permissions", "passwords"], "SYSTEM"],
   ["Login Activity", "lock", ["logins"], "SYSTEM"],
   ["Backup & Restore", "download", ["backup"], "SYSTEM"],
-  ["Account", "user", ["account"], "hidden"],
+  ["Account", "user", ["account", "notifications"], "hidden"],
 ];
-const ERP_LABEL = { alerts: "Send Alerts", account: "My Account", attendance: "Student Attendance", attedit: "Edit Attendance", attreqs: "Attendance Requests", bulk: "Bulk Upload (Excel)", passwords: "Passwords & Logins" };
+const ERP_LABEL = { notifications: "Notifications", alerts: "Send Alerts", account: "My Account", attendance: "Student Attendance", attedit: "Edit Attendance", attreqs: "Attendance Requests", bulk: "Bulk Upload (Excel)", passwords: "Passwords & Logins" };
 
 Object.assign(IC, {
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
@@ -36,7 +36,7 @@ Object.assign(IC, {
 });
 
 /* Admin-only page: who has which access (reads people.permissions, which the Staff form already writes) */
-NAV.admin[0][1].push(["permissions", "User Permissions", "shield"], ["reports", "Reports", "chart"]);
+NAV.admin[0][1].push(["permissions", "User Permissions", "shield"], ["reports", "Reports", "chart"], ["notifications", "Notifications", "bell"]);
 ["student", "faculty", "hod", "admin", "office", "security"].forEach(r => NAV[r].push(["Account", [["account", "My Account", "user"]]]));
 
 /* Regroup the admin menu. Safe to run repeatedly: other modules add and remove pages at sign-in. */
@@ -72,9 +72,9 @@ const sideBrand = () => `<div class="side-brand">${CREST("side-logo crest-img")}
 const acYear = () => { const y = String(S.settings?.academic_year || ""), m = y.match(/^(\d{4})-(\d{2,4})$/); return m ? `${m[1]}–${m[2].length === 2 ? m[1].slice(0, 2) + m[2] : m[2]}` : y.replace("-", "–"); };
 function topHeader(role) {
   const st = S.settings || {}, hasNotices = navItems(role).some(x => x[0] === "notices");
-  const attn = role === "admin" ? S.data.attnCount : 0;
+  const attn = role === "admin" ? adminAttnCount() : 0;
   const initials = S.me.full_name.split(/\s+/).filter(w => /^[A-Za-z]/.test(w) && !/^(Dr|Mr|Mrs|Ms|Prof)\.?$/i.test(w)).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "U";
-  const bell = role === "admin" ? `<a class="icon-btn" href="#dashboard" aria-label="Pending items" title="Items that need attention">${icon("bell")}${attn ? `<span class="dot">${attn > 99 ? "99+" : attn}</span>` : ""}</a>` : hasNotices ? `<a class="icon-btn" href="#notices" aria-label="Notices" title="Notices">${icon("bell")}</a>` : "";
+  const bell = role === "admin" ? `<a class="icon-btn" href="#notifications" ${S.route === "notifications" ? 'aria-current="page"' : ""} aria-label="Notifications${attn ? `, ${attn} need attention` : ""}" title="Notifications">${icon("bell")}${attn ? `<span class="dot">${attn > 99 ? "99+" : attn}</span>` : ""}</a>` : hasNotices ? `<a class="icon-btn" href="#notices" aria-label="Notices" title="Notices">${icon("bell")}</a>` : "";
   const year = role === "admin" ? `<a class="t-year" href="#settings-page" title="Change the academic year in College Settings">${acYear()}${icon("right", "sm")}</a>` : `<span class="t-year">${acYear()}</span>`;
   return `<header class="topbar">
     <button class="icon-btn menu-btn" data-act="drawer" aria-label="Open menu">${icon("menu")}</button>
@@ -286,12 +286,7 @@ VIEWS.admin.dashboard = () => {
   const fees = D.fees, dueRows = (fees || []).filter(f => f.status === "due"), pendingAmt = dueRows.reduce((a, x) => a + Number(x.amount), 0);
   const leaveWaiting = (S.data.staffLeaves || []).filter(l => l.status === "pending_principal").length;
   const toVerify = 0;
-  const attn = [
-    ["Password reset requests", S.data.resets?.length, "#dashboard", "rs"], ["Staff absent today", bio ? today.absent : null, "#staffatt"],
-    ["Student leave waiting", R.lv, "#attendance"], ["Staff leave waiting", S.data.staffLeaves ? leaveWaiting : null, "#staffleave"],
-    ["Attendance change requests", S.data.reqPending?.length, "#attreqs"], ["Help desk open", R.hd, "#helpdesk"],
-  ];
-  S.data.attnCount = attn.reduce((a, x) => a + (x[1] || 0), 0);
+  const attn = adminAttn("#dashboard");
   const steps = [["departments", "Add departments", L.departments.length], ["courses", "Add courses", L.courses.length], ["sections", "Add classes", L.sections.length], ["subjects", "Add subjects", L.subjects.length], ["staff", "Add HODs and faculty", staffN], ["students", "Add students", c.student], ["allocations", "Allocate subjects to faculty", L.allocations.length], ["timetables", "Build the timetable", c.tt]];
   const todo = steps.filter(s => !s[2]);
 
@@ -345,6 +340,47 @@ VIEWS.admin.dashboard = () => {
   ${todo.length ? card(`Finish setting up · ${steps.length - todo.length} of ${steps.length} done`, `<div class="att-list">${todo.map(([r, l]) => `<a class="att-item" href="#${r}"><span>${l}</span>${icon("right", "sm")}</a>`).join("")}</div>`) : ""}
   ${quickLinks()}`;
 };
+/* ---------- Notifications: one list feeds the bell badge, the dashboard card and the Notifications page ---------- */
+/* Each row: [label, count (null = no data), link, "rs" for the reset-codes card, icon] */
+function adminAttn(resetHref = "#notifications") {
+  const R = S.data.report || {}, sa = S.data.dash?.staffAtt, today = sa ? erpStaffDay(sa, TODAY) : null, bio = today && today.n;
+  const leaveWaiting = (S.data.staffLeaves || []).filter(l => l.status === "pending_principal").length;
+  return [
+    ["Password reset requests", S.data.resets?.length, resetHref, "rs", "lock"], ["Staff absent today", bio ? today.absent : null, "#staffatt", "", "clock"],
+    ["Student leave waiting", R.lv, "#attendance", "", "file"], ["Staff leave waiting", S.data.staffLeaves ? leaveWaiting : null, "#staffleave", "", "ok"],
+    ["Attendance change requests", S.data.reqPending?.length, "#attreqs", "", "check"], ["Help desk open", R.hd, "#helpdesk", "", "buoy"],
+  ];
+}
+const adminAttnCount = () => (S.data.attnCount = adminAttn().reduce((a, x) => a + (x[1] || 0), 0));
+
+LOAD.admin.notifications = async () => {
+  S.ui.logDate = TODAY;
+  const prev = new Date(NOW); prev.setDate(prev.getDate() - 10);
+  const [staffAtt] = await Promise.all([
+    erpSafe(fetchAll(() => sb.from("staff_attendance").select("on_date,status").gte("on_date", iso(prev)).lte("on_date", TODAY))),
+    ...["notices", "events", "report", "staffLeaves", "reqPending"].map(k => erpSafe(need([k]))),
+    erpSafe(q(sb.from("password_resets").select("id,code,created_at,expires_at,attempts,people(full_name,role,email)").is("used_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }))).then(r => { S.data.resets = r; }),
+  ]);
+  S.data.dash = { ...(S.data.dash || {}), staffAtt: staffAtt ?? S.data.dash?.staffAtt };
+};
+VIEWS.admin.notifications = () => {
+  const R = S.data.report || {}, total = adminAttnCount();
+  const items = adminAttn().map((x, i) => [...x, i]).sort((a, b) => (b[1] || 0) - (a[1] || 0) || (a[1] == null) - (b[1] == null) || a[5] - b[5]);
+  const evName = id => (S.data.events || []).find(e => e.id === id)?.title || "an event", week = Date.now() - 7 * 864e5;
+  const ups = [
+    ...(R.lvR || []).map(r => ({ at: r.created_at, ic: "file", tn: "warn", t: `<b>${esc(one(r.student)?.full_name || "A student")}</b> applied for ${esc((r.leave_type || "leave").toLowerCase())} leave`, s: `${fmtShort(r.from_date)}${r.to_date && r.to_date !== r.from_date ? " – " + fmtShort(r.to_date) : ""} · ${esc(r.status)}` })),
+    ...(R.hdR || []).map(r => ({ at: r.created_at, ic: "buoy", tn: "bad", t: `<b>${esc(one(r.student)?.full_name || "A student")}</b> raised a help desk request`, s: `${esc(r.request_type || "")} · ${esc(r.subject || "")}` })),
+    ...(R.rgR || []).map(r => ({ at: r.created_at, ic: "star", tn: "ok", t: `<b>${esc(one(r.student)?.full_name || "A student")}</b> registered for ${esc(evName(r.event_id))}`, s: "Event registration" })),
+    ...(S.data.staffLeaves || []).filter(l => l.created_at && new Date(l.created_at).getTime() > week).slice(0, 15).map(l => ({ at: l.created_at, ic: "ok", tn: "warn", t: `<b>${esc(one(l.person)?.full_name || "A staff member")}</b> requested leave`, s: "Staff leave" })),
+    ...(S.data.notices || []).slice(0, 6).map(n => ({ at: n.published_at, ic: "mega", tn: "plain", t: `Circular published: <b>${esc(n.title)}</b>`, s: esc(n.issued_by || "") })),
+  ].filter(x => x.at).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20);
+  return `${pageHead("Notifications", total ? `${total} item${total === 1 ? "" : "s"} need your attention.` : "You are all caught up. Nothing needs your attention right now.", `<button class="btn btn-ghost btn-sm" data-act="rs-refresh">${icon("trend", "sm")} Refresh</button>`)}
+    ${card(`${icon("alert")} Needs your attention`, `<div class="att-list">${items.map(([l, v, h, k, ic]) => `<a class="att-item" href="${h}" ${k ? 'data-act="rs-jump"' : ""}><span class="row" style="gap:8px">${icon(ic, "sm")}${esc(l)}</span>${v == null ? `<span class="badge plain">No data</span>` : badge(String(v), v ? "warn" : "ok")}</a>`).join("")}</div>`)}
+    ${S.data.resets?.length ? resetCard() : ""}
+    ${card(`${icon("clock")} Latest updates`, ups.length ? `<ol class="tl">${ups.map((u, i) => `<li style="--i:${i}"><span class="tl-ic ${u.tn}">${icon(u.ic, "sm")}</span><div style="min-width:0"><p>${u.t}</p><span class="muted">${u.s}</span></div><time>${ago(u.at)}</time></li>`).join("")}</ol>` : empty("Updates from students and staff will appear here.", "bell"))}`;
+};
+setInterval(() => { if (S.route === "notifications" && S.me?.role === "admin" && !document.hidden && !document.querySelector(".modal, #modal-root .sheet")) refresh(); }, 60000);
+
 ACT["rs-jump"] = () => document.getElementById("rs-card")?.scrollIntoView({ behavior: "smooth" });
 
 /* Quick actions: open the real page, then the same form its own button opens */
@@ -513,13 +549,13 @@ function erpCountUp(el) {
     }
   };
   let raf = 0;
-  document.addEventListener("pointermove", ev => {
+  document.addEventListener("pointermove", ev => { if (ev.pointerType === "touch") return;
     const b = ev.target.closest?.(".login-brand"); if (!b || erpReduced() || raf) return;
     raf = requestAnimationFrame(() => { raf = 0; const r = b.getBoundingClientRect(); b.style.setProperty("--mx", ((ev.clientX - r.left) / r.width - .5).toFixed(3)); b.style.setProperty("--my", ((ev.clientY - r.top) / r.height - .5).toFixed(3)); });
   });
 }
 /* chart hover readout: a guide line and a small bubble that follow the pointer to the nearest day */
-document.addEventListener("pointermove", ev => {
+document.addEventListener("pointermove", ev => { if (ev.pointerType === "touch") return;
   const w = ev.target.closest?.(".wk"); document.querySelectorAll(".wk.hot").forEach(x => { if (x !== w) { x.classList.remove("hot"); x.querySelector(".wk-tip").hidden = true; } });
   if (!w) return;
   const svg = w.querySelector("svg"), r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, px = (ev.clientX - r.left) / r.width * vb.width;
@@ -536,7 +572,7 @@ document.addEventListener("pointermove", ev => {
   tick(); setInterval(tick, 20000); const b0 = render; render = function () { b0.apply(this, arguments); tick(); }; }
 /* 3D tilt: cards turn slightly toward the pointer */
 { let raf = 0;
-  document.addEventListener("pointermove", ev => {
+  document.addEventListener("pointermove", ev => { if (ev.pointerType === "touch") return;
     if (erpReduced() || ev.pointerType === "touch" || raf) return;
     const t = ev.target.closest?.(".sc,.qa-grid .qa,.promo,.card.stat"); document.querySelectorAll(".tilting").forEach(x => { if (x !== t) { x.classList.remove("tilting"); x.style.removeProperty("--rx"); x.style.removeProperty("--ry"); } });
     if (!t) return;

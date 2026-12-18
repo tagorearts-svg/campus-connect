@@ -924,3 +924,49 @@ tbody tr:hover .badge{transform:scale(1.05)}
 @media (prefers-reduced-motion:reduce){.sa-dist i{animation:none}}
 .ic3d.ok{--c1:#4FD6A4;--c2:#12926A;--edge:#0B6B4C;--glow:rgba(21,150,107,.5)}
 .ic3d.warn{--c1:#FFB45E;--c2:#EE7A12;--edge:#B65A06;--glow:rgba(238,122,18,.5)}
+
+/* ---------- Full-width pages + dark green sidebar ---------- */
+.content,#content{max-width:none!important}
+.app .side{--side:#0B3D2E;--side-ink:#DCEFE6;--side-hi:#15966B}
+.app .side .side-brand span,.app .side .side-user span{color:#BFE3D2}
+.app .side .nav a[aria-current="page"]{box-shadow:0 4px 14px rgba(21,150,107,.4)}
+
+/* ---------- Phone layout: header and dashboard ---------- */
+@media (max-width:640px){
+  .topbar{top:env(safe-area-inset-top,0px);gap:8px;padding-inline:10px}
+  .topbar::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:140px;background:var(--card);pointer-events:none}
+  .t-brand h2{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;font-size:.72rem;line-height:1.2;letter-spacing:0}
+  .t-brand p{display:none}
+  .stats .sc{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;align-items:center;gap:4px 10px;padding:12px 10px 12px 12px;min-height:88px}
+  .stats .sc .ic3d{width:38px;height:38px;border-radius:12px}
+  .stats .sc .ic3d svg{width:21px;height:21px}
+  .stats .sc>span:not(.ic3d){min-width:0}
+  .stats .sc b{font-size:clamp(1.05rem,5.4vw,1.35rem);white-space:normal;overflow-wrap:anywhere}
+  .stats .sc small{font-size:.7rem;line-height:1.25}
+  .stats .sc .sc-tr{grid-column:2;position:static;font-size:.7rem}
+  .dash-r1 .card-h,.dash-r2 .card-h{flex-wrap:wrap}
+  .dash-r1 .card-h h3,.dash-r2 .card-h h3{flex:1 1 auto}
+  .dash-r1 .card-t,.dash-r2 .card-t{white-space:nowrap;font-size:.88rem}
+}
+
+/* ---------- Performance on phones and tablets: no always-running decoration, no blur, no 3D layers ---------- */
+@media (hover:none),(max-width:900px){
+  .wb::before,.wb-quote,.wb-photo img,.sc-ic svg,.promo svg,.ic3d,.sc .ic3d,.qa-grid .ic3d,.card.stat .ic3d,.card.stat [class*="ic"],
+  .fx .orb,.fx .pt,.fx .chip,.login-brand .crest-mark,.do-dial::after,.ev-sparks,.nt-new,.tk-badge i,.sl-st.now i{animation:none!important}
+  .login-hero h2{animation-iteration-count:1!important}
+  .fx .orb,.fx .pt{display:none}
+  .fx .chip,.overlay{backdrop-filter:none!important}
+  .sc,.qa-grid .qa,.promo,.card.stat{will-change:auto!important;transform:none!important;transition:box-shadow .15s!important}
+  .ic3d{transform-style:flat!important}
+  .sc:active,.qa-grid .qa:active,.bottom-nav a:active,.bottom-nav button:active,.btn:active{opacity:.75}
+}
+
+/* ---------- Latest updates timeline (Notifications and Reports pages) ---------- */
+ol.tl{list-style:none;margin:0;padding:0;display:grid}
+ol.tl li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}
+ol.tl li:last-child{border-bottom:0}
+ol.tl .tl-ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--sky-soft);color:var(--royal)}
+ol.tl .tl-ic.warn{background:var(--warn-soft);color:var(--warn)}ol.tl .tl-ic.bad{background:var(--bad-soft);color:var(--bad)}ol.tl .tl-ic.ok{background:var(--ok-soft);color:var(--ok)}
+ol.tl p{margin:0;font-size:.88rem;line-height:1.35;overflow-wrap:anywhere}
+ol.tl .muted{font-size:.76rem}
+ol.tl time{font-size:.72rem;color:var(--muted);white-space:nowrap}
