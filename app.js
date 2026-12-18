@@ -1076,9 +1076,10 @@ VIEWS.student.idcard = () => {
   const s = S.sp || {}, sec = mySection(), st = S.settings;
   AFTER.push(() => {
     const box = $("#qr-box"); if (!box) return;
-    const data = `CAMPUS-CONNECT|${st.college_name}|${(s.roll_no || s.register_no || "").toUpperCase()}|${S.me.full_name}|${sectionLabel(sec)}|${st.academic_year}`;
-    if (window.QRCode) { box.innerHTML = ""; new QRCode(box, { text: data, width: 130, height: 130, colorDark: "#0B2545", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M }); }
-    else box.innerHTML = `<span class="mono" style="font-size:.6rem;word-break:break-all;color:#0B2545">${esc(data)}</span>`;
+    const data = String(s.roll_no || s.register_no || "").trim().toUpperCase();
+    if (!data) { box.innerHTML = `<span style="font-size:.7rem;color:#5A6A80">Roll No. not added yet. Contact the college office.</span>`; return; }
+    if (window.QRCode) { box.innerHTML = ""; try { new QRCode(box, { text: data, width: 130, height: 130, colorDark: "#0B2545", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H }); } catch (e) { box.innerHTML = `<b class="mono" style="color:#0B2545">${esc(data)}</b>`; } }
+    else box.innerHTML = `<b class="mono" style="color:#0B2545">${esc(data)}</b>`;
   });
   return `${pageHead("Digital student ID", "Show this card at the gate, library and examination hall. For digital use inside the college only.")}
   <div class="idc-wrap" id="idcard-print">
@@ -1089,7 +1090,7 @@ VIEWS.student.idcard = () => {
       <div class="idc-foot"><span>STUDENT</span><span>${esc(st.academic_year.replace("-", "–"))}</span></div>
     </article>
     <article class="idc" aria-label="Student ID card back"><div class="idc-wm"></div>
-      <div class="idc-top"><div><b>VERIFICATION</b><span>Scan to read the student's details</span></div></div>
+      <div class="idc-top"><div><b>VERIFICATION</b><span>Scan to read the College Roll No.</span></div></div>
       <div class="idc-body"><div class="qr" id="qr-box"></div>
         <dl class="idc-dl"><dt>Address</dt><dd>${esc(s.address || "–")}</dd><dt>Emergency</dt><dd>${esc(s.parent_phone || "–")}</dd></dl>
         <p style="font-size:.66rem;color:#5A6A80">If found, please return to the Principal, ${esc(st.college_name)}${st.college_place ? ", " + esc(st.college_place) : ""}.</p></div>

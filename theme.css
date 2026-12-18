@@ -927,9 +927,9 @@ tbody tr:hover .badge{transform:scale(1.05)}
 
 /* ---------- Full-width pages + dark green sidebar ---------- */
 .content,#content{max-width:none!important}
-.app .side{--side:#0B3D2E;--side-ink:#DCEFE6;--side-hi:#15966B}
-.app .side .side-brand span,.app .side .side-user span{color:#BFE3D2}
-.app .side .nav a[aria-current="page"]{box-shadow:0 4px 14px rgba(21,150,107,.4)}
+.app .side{--side-hi:#15966B}
+.app .side .nav a[aria-current="page"]{background:linear-gradient(180deg,#1DB383,#15966B);box-shadow:0 4px 14px rgba(21,150,107,.45)}
+.app .side .nav-grp.has-active>.nav-toggle,.app .side .nav-grp.open>.nav-items a:hover{background:rgba(29,179,131,.28)}
 
 /* ---------- Phone layout: header and dashboard ---------- */
 @media (max-width:640px){
