@@ -970,3 +970,10 @@ ol.tl .tl-ic.warn{background:var(--warn-soft);color:var(--warn)}ol.tl .tl-ic.bad
 ol.tl p{margin:0;font-size:.88rem;line-height:1.35;overflow-wrap:anywhere}
 ol.tl .muted{font-size:.76rem}
 ol.tl time{font-size:.72rem;color:var(--muted);white-space:nowrap}
+
+/* Logo: show the whole emblem, not cropped into a circle */
+.crest-img{border-radius:12px;object-fit:contain;padding:4px;background:#fff}
+.side-logo{width:88px;height:88px}
+.topbar .mob-crest{width:52px;height:52px}
+html.side-mini .side-logo{width:48px;height:48px}
+@media (max-width:900px){.topbar .mob-crest{width:44px;height:44px}}
