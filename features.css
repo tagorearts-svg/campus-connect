@@ -584,3 +584,4 @@ input.sel,input.sel-all{width:20px;height:20px;accent-color:var(--brand);vertica
 .rcpt-wrap{overflow-x:auto}
 @media (max-width:560px){.pay-qr{grid-template-columns:1fr;justify-items:center;text-align:center}.pay-qr .btn{width:100%;justify-content:center}.pay-cta .btn{width:100%;justify-content:center}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.gp-scanbig b,.gp-scanbig small{min-width:0;white-space:normal;overflow-wrap:anywhere}.gp-scanbig{min-width:0;max-width:100%;box-sizing:border-box}

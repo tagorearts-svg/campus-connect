@@ -3488,10 +3488,14 @@ function saBuild({ rows, idx }) {
   const exact = {}, num = {}, dup = new Set();
   L.fprofiles.forEach(p => { if (!p.employee_id) return; const k = nkey(p.employee_id); exact[k] = p.person_id; const d = (String(p.employee_id).match(/(\d+)\s*$/) || [])[1]; if (d) { const n = String(+d); if (num[n] && num[n] !== p.person_id) dup.add(n); num[n] = p.person_id; } });
   const find = c => { const k = nkey(c); if (!k) return null; if (exact[k]) return exact[k]; const d = String(c).match(/^\D*(\d+)$/); if (d) { const n = String(+d[1]); if (!dup.has(n) && num[n]) return num[n]; } return null; };
-  const map = new Map(), bad = []; let skipped = 0;
+  const map = new Map(), bad = [], fresh = new Map(); let skipped = 0;
   rows.forEach(r => {
-    const code = String(r.emp ?? "").trim(); if (!code) return; const pid = find(code);
-    if (!pid) { bad.push({ n: r._n, code, why: "No staff with this Employee ID" }); return; }
+    const code = String(r.emp ?? "").trim(); if (!code) return; let pid = find(code);
+    if (!pid) { /* a new person in the biometric sheet: the admin's upload adds them to the app */
+      const nm = String(r.name ?? "").trim().replace(/\s+/g, " ");
+      if (S.me.role === "admin" && nm.length >= 2 && !/^\d+$/.test(nm)) { const ck = nkey(code); if (!fresh.has(ck)) fresh.set(ck, { code, name: nm }); pid = "new:" + ck; }
+      else { bad.push({ n: r._n, code, why: S.me.role === "admin" ? "New Employee ID and the sheet has no Name column" : "No staff with this Employee ID (only the admin can add new staff)" }); return; }
+    }
     let date = saDate(r.date), tin = saTime(r.tin), tout = saTime(r.tout, true), single = "";
     if (r.punch !== "" && r.punch != null && !tin && !tout) { single = saTime(r.punch); const pd = typeof r.punch === "number" && r.punch >= 1 ? saDate(r.punch) : (typeof r.punch === "string" ? saDate(r.punch) : ""); if (!date || date === "INVALID") date = pd && pd !== "INVALID" ? pd : date; }
     if (!date || date === "INVALID") { bad.push({ n: r._n, code, why: "Date missing or not understood" }); return; }
@@ -3502,7 +3506,7 @@ function saBuild({ rows, idx }) {
   const out = [...map.values()].map(e => { e.times.sort(); const a = e.times[0] || null, b = e.times.length > 1 ? e.times[e.times.length - 1] : null; let st = e.status;
     if (!st) { if (!a) st = "absent"; else if (b && toMin(b) - toMin(a) < 270) st = "half"; else st = "present"; }
     return { person_id: e.person_id, on_date: e.on_date, in_time: st === "absent" ? null : a, out_time: st === "absent" ? null : b, status: st, source: "biometric" }; });
-  return { rows: out.sort((x, y) => x.on_date.localeCompare(y.on_date)), bad, skipped };
+  return { rows: out.sort((x, y) => x.on_date.localeCompare(y.on_date)), bad, skipped, fresh: [...fresh.values()] };
 }
 document.addEventListener("change", async e => {
   if (e.target.dataset.change !== "satt-file") return; const f = e.target.files[0]; e.target.value = ""; if (!f) return;
@@ -3513,7 +3517,18 @@ document.addEventListener("change", async e => {
 ACT["satt-clear"] = () => { S.ui.satt = null; rerender(); };
 ACT["satt-save"] = async t => {
   const B = S.ui.satt; if (!B?.rows.length) return; const done = await busyBtn(t);
-  try { const lo = B.rows[0].on_date, hi = B.rows[B.rows.length - 1].on_date; const man = await fetchAll(() => sb.from("staff_attendance").select("person_id,on_date").eq("source", "manual").gte("on_date", lo).lte("on_date", hi)); const lock = new Set(man.map(m => m.person_id + "|" + m.on_date)); const rows = B.rows.filter(r => !lock.has(r.person_id + "|" + r.on_date)); const kept = B.rows.length - rows.length;
+  try {
+    if ((B.fresh || []).length) {
+      const idOf = {};
+      for (const f of B.fresh) {
+        let fp = L.fprofiles.find(p => nkey(p.employee_id) === nkey(f.code));
+        if (!fp) { const id = (await q(sb.from("people").insert({ full_name: f.name, role: "faculty", department_id: null, permissions: {} }).select("id").single())).id; await q(sb.from("faculty_profiles").insert({ person_id: id, employee_id: f.code, designation: "Faculty" })); idOf[nkey(f.code)] = id; }
+        else idOf[nkey(f.code)] = fp.person_id;
+      }
+      B.rows.forEach(r => { if (String(r.person_id).startsWith("new:")) r.person_id = idOf[r.person_id.slice(4)]; });
+      await reloadLookups();
+    }
+    const lo = B.rows[0].on_date, hi = B.rows[B.rows.length - 1].on_date; const man = await fetchAll(() => sb.from("staff_attendance").select("person_id,on_date").eq("source", "manual").gte("on_date", lo).lte("on_date", hi)); const lock = new Set(man.map(m => m.person_id + "|" + m.on_date)); const rows = B.rows.filter(r => !lock.has(r.person_id + "|" + r.on_date)); const kept = B.rows.length - rows.length;
     for (let i = 0; i < rows.length; i += 500) await q(sb.from("staff_attendance").upsert(rows.slice(i, i + 500), { onConflict: "person_id,on_date" }));
     const mo = B.rows[0].on_date.slice(0, 7); S.ui.saMonth = mo; S.ui.saDate = B.rows[B.rows.length - 1].on_date; S.ui.satt = null; S.ui.saTab = "daily"; toast(kept ? `Saved. ${kept} record${kept > 1 ? "s" : ""} edited by hand were kept as they are.` : "Staff attendance saved", "ok"); await refresh(); } catch (er) { toast(errMsg(er), "bad"); } finally { done(); } };
 ACT["satt-template"] = () => saveXlsx("staff-attendance-template.xlsx", [["Employee Code", "Name", "Date", "In Time", "Out Time", "Status"], ["TCAS-001", "Example Staff", TODAY, "09:02", "16:45", "Present"], ["TCAS-002", "Example Staff 2", TODAY, "", "", "Absent"]], "Attendance");
@@ -3588,8 +3603,9 @@ function saUpload() {
   <div class="alert info">${icon("info")}<div><p>Staff are matched by <b>Employee Code</b> = the Employee ID in this app. Columns understood: Employee Code, Date, In Time, Out Time, Punch Time, Status. Uploading the same day again simply updates it, except days you changed by hand.</p></div></div></section>
   ${B ? `<section class="card stack"><div class="row between"><div><h2 style="margin:0">${esc(B.file)}</h2><span class="muted">Hours ${esc(whLine())} · ${B.rows.filter(isLate).length} late · ${B.rows.filter(isEarly).length} left early · ${B.rows.length} records · ${new Set(B.rows.map(r => r.person_id)).size} staff · ${B.rows.length ? fmtShort(B.rows[0].on_date) + " – " + fmtShort(B.rows[B.rows.length - 1].on_date) : ""}${B.skipped ? ` · ${B.skipped} holiday/week-off rows skipped` : ""}</span></div>
     <div class="row"><button class="btn btn-ghost" data-act="satt-clear">Cancel</button><button class="btn btn-primary" data-act="satt-save" data-busy="Saving…" ${B.rows.length ? "" : "disabled"}>Save ${B.rows.length} records</button></div></div>
+    ${(B.fresh || []).length ? `<div class="alert info">${icon("info")}<div><p><b>${B.fresh.length} new staff will be added to the app:</b> ${B.fresh.slice(0, 8).map(f => `${esc(f.name)} (${esc(f.code)})`).join(", ")}${B.fresh.length > 8 ? "…" : ""}. Open Staff later to set their department and login.</p></div></div>` : ""}
     ${B.bad.length ? `<div class="alert warn">${icon("alert")}<div><p><b>${B.bad.length} row${B.bad.length > 1 ? "s" : ""} will be skipped:</b> ${[...new Set(B.bad.map(b => `${esc(b.code)} (${esc(b.why)})`))].slice(0, 8).join(", ")}${new Set(B.bad.map(b => b.code + b.why)).size > 8 ? "…" : ""}</p></div></div>` : ""}
-    ${table(["Staff", "Date", "In", "Out", "Hours", "Status"], B.rows.slice(0, N).map(r => `<tr><td>${esc(staffName(r.person_id))}</td><td>${fmtShort(r.on_date)}</td><td>${fmtT(r.in_time)}${isLate(r) ? ` ${badge("Late", "warn")}` : ""}</td><td>${fmtT(r.out_time)}${isEarly(r) ? ` ${badge("Early", "info")}` : ""}</td><td>${hoursOf(r)}</td><td>${badge(SA_LABEL[r.status], SA_TONE[r.status])}</td></tr>`), "Nothing to import.")}
+    ${table(["Staff", "Date", "In", "Out", "Hours", "Status"], B.rows.slice(0, N).map(r => `<tr><td>${esc(String(r.person_id).startsWith("new:") ? ((B.fresh || []).find(f => "new:" + nkey(f.code) === r.person_id)?.name || "New staff") : staffName(r.person_id))}</td><td>${fmtShort(r.on_date)}</td><td>${fmtT(r.in_time)}${isLate(r) ? ` ${badge("Late", "warn")}` : ""}</td><td>${fmtT(r.out_time)}${isEarly(r) ? ` ${badge("Early", "info")}` : ""}</td><td>${hoursOf(r)}</td><td>${badge(SA_LABEL[r.status], SA_TONE[r.status])}</td></tr>`), "Nothing to import.")}
     ${B.rows.length > N ? `<p class="muted">Showing the first ${N} of ${B.rows.length} records.</p>` : ""}</section>` : ""}`;
 }
 function saDaily() {
@@ -4948,6 +4964,7 @@ VIEWS.security.dashboard = () => {
   const order = g => g.return_at ? 2 : g.exit_at ? 0 : 1;
   return `${pageHead("Gate", `${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })} · approved gate passes and visitors`, `<a class="btn btn-ghost" href="#visitors">${icon("users", "sm")} Register visitor</a>`)}
   <button class="btn btn-primary gp-scanbig" data-act="gp-scan"><span>${icon("id")}</span><b>Scan gate pass QR</b><small>Student or staff shows the QR from their login</small></button>
+  <a class="btn btn-primary gp-scanbig" href="#late" style="background:linear-gradient(90deg,#0E7A58,#15966B);box-shadow:0 10px 24px rgba(21,150,107,.3);text-decoration:none;color:#fff"><span>${icon("clock")}</span><b>Student Late Register</b><small>Scan the student ID card to note late arrival</small></a>
   <div class="grid g4">${stat("Passes today", todays.length, "approved", "id", "")}${stat("Out of campus", out.length, "not yet returned", "clock", out.length ? "warn" : "")}${stat("Visitors inside", inside, "not yet left", "users", "")}</div>
   <section class="card stack"><h3 style="margin:0">Approved gate passes</h3><span class="muted" style="font-size:.82rem">Check the person's ID card, then tap Mark OUT. Mark IN when they return.</span>
     ${todays.length ? todays.sort((a, b) => order(a) - order(b)).map(g => gpCard(g, { who: true, actions: act(g) })).join("") : empty("No approved gate passes for today.", "id")}</section>`;
@@ -5086,3 +5103,105 @@ FORM["gp-edit"] = async (v, btn) => {
 ACT["gp-del"] = t => confirmBox("Delete this gate pass?", "It is removed for good, including its approval history. This cannot be undone.", "Delete", async () => { await q(sb.rpc("gate_pass_admin_delete", { p_id: t.dataset.id })); toast("Gate pass deleted"); await refresh(); }, true);
 
 /* boot() is called at the end of erp.js, after every page is registered */
+
+
+/* ================= Student late register =================
+   Gate security scans the Roll No. QR on the student's ID card. The date and time are stored.
+   Students see their own entries. Admin and HOD see the report by department and year. */
+const lateT = ts => ts ? new Date(ts).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "";
+const lateD = d => d ? new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
+const lateYear = y => y ? (ROMAN[y] || y) + " year" : "–";
+FETCH.lateToday = () => q(sb.from("student_late_entries").select("*").eq("late_date", gpIST()).order("scanned_at", { ascending: false }));
+FETCH.myLate = () => q(sb.from("student_late_entries").select("*").eq("student_id", S.me.id).order("late_date", { ascending: false }).limit(300));
+FETCH.lateRep = () => { const a = S.ui.lFrom, b = S.ui.lTo; return fetchAll(() => sb.from("student_late_entries").select("*").gte("late_date", a).lte("late_date", b).order("late_date", { ascending: false }).order("scanned_at", { ascending: false })); };
+
+/* ----- security: scanner + today's list ----- */
+NAV.security[0][1].push(["late", "Late Register", "clock"]); BOTTOM.security.push("late");
+VIEWS.security.late = () => {
+  const rows = S.data.lateToday || [];
+  return `${pageHead("Student Late Register", `${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })} · scan the student's ID card`)}
+  <button class="btn btn-primary gp-scanbig" data-act="late-scan"><span>${icon("clock")}</span><b>Scan student ID card</b><small>The QR on the ID card holds the College Roll No.</small></button>
+  <section class="card stack"><h3 style="margin:0">Type or scan with a handheld scanner</h3>
+    <form data-form="late-code" novalidate class="row" style="gap:8px"><input class="input" name="roll" placeholder="College Roll No." autocomplete="off" autocapitalize="characters" style="flex:1"><button class="btn btn-primary" type="submit">Add late entry</button></form></section>
+  <div class="grid g4">${stat("Late today", rows.length, "students", "clock", rows.length ? "warn" : "")}</div>
+  <section class="card stack"><h3 style="margin:0">Late today</h3>
+    ${table(["Time", "Roll No.", "Name", "Class"], rows.map(r => `<tr><td>${esc(lateT(r.scanned_at))}</td><td class="mono">${esc(r.roll_no)}</td><td><b>${esc(r.student_name)}</b></td><td>${esc(r.class_label || "–")}</td></tr>`), "No late entries yet today.")}</section>`;
+};
+LOAD.security.late = () => need(["lateToday"]);
+const lateBox = () => document.querySelector(".modal-b") || document.querySelector(".modal");
+async function lateRecord(roll) {
+  gpStop(); openModal({ title: "Late entry", body: `<div class="muted" style="padding:24px;text-align:center">Saving…</div>` });
+  try {
+    const r = await q(sb.rpc("record_late_entry", { p_roll: roll })), dup = r.status === "duplicate";
+    S.ui.lateDirty = true;
+    lateBox().innerHTML = `<div class="gpq-verdict ${dup ? "warn" : "ok"}"><b>${dup ? "ALREADY RECORDED TODAY" : "LATE ENTRY SAVED"}</b><span>${dup ? "First scan was at " : "Time: "}${esc(lateT(r.at))}</span></div>
+    <div class="gpq-rows"><div><span>Name</span><b>${esc(r.name)}</b></div><div><span>Roll No.</span><b>${esc(r.roll_no)}</b></div><div><span>Class</span><b>${esc(r.class || "–")}</b></div><div><span>Department</span><b>${esc(r.department || "–")}</b></div></div>
+    <button class="btn btn-primary" style="width:100%;margin-top:12px" data-act="late-scan">Scan next student</button><button class="btn btn-ghost" style="width:100%;margin-top:8px" data-act="late-done">Done</button>`;
+  } catch (e) {
+    lateBox().innerHTML = `<div class="gpq-verdict bad"><b>NOT SAVED</b><span>${esc(errMsg(e))}</span></div><button class="btn btn-primary" style="width:100%;margin-top:10px" data-act="late-scan">Scan again</button><button class="btn btn-ghost" style="width:100%;margin-top:8px" data-act="late-done">Close</button>`;
+  }
+}
+async function lateAfter() { if (!S.ui.lateDirty) return; S.ui.lateDirty = false; if (S.route === "late") { try { await refresh(); } catch (_) { } } }
+ACT["late-done"] = () => { closeModal(); lateAfter(); };
+ACT["late-scan"] = async () => {
+  gpStop();
+  openModal({ title: "Scan student ID card", body: `<div class="gpq-cam"><video id="gp-vid" playsinline muted></video><i class="gpq-frame"></i></div><p id="gp-cammsg" class="muted" style="font-size:.8rem;text-align:center;margin:8px 0">Point the camera at the QR on the ID card.</p>
+  <form data-form="late-code" novalidate class="row" style="gap:8px"><input class="input" name="roll" placeholder="or type College Roll No." autocomplete="off" autocapitalize="characters" style="flex:1"><button class="btn btn-primary">Add</button></form>` });
+  const msg = t => { const m = document.getElementById("gp-cammsg"); if (m) m.textContent = t; };
+  if (!navigator.mediaDevices?.getUserMedia) return msg("Camera not available here. Type the Roll No. below.");
+  if (!("BarcodeDetector" in window)) return msg("This browser cannot scan inside the app. Type the Roll No., or use a handheld scanner.");
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false }); S.ui.gpStream = stream; S.ui.gpScan = true;
+    const vid = document.getElementById("gp-vid"); if (!vid) return gpStop(); vid.srcObject = stream; await vid.play();
+    const det = new BarcodeDetector({ formats: ["qr_code"] });
+    const loop = async () => { if (!S.ui.gpScan || !document.getElementById("gp-vid")) return gpStop(); try { const r = await det.detect(vid); const k = r[0] && String(r[0].rawValue || "").trim(); if (k) return lateRecord(k.slice(0, 40)); } catch (_) { } setTimeout(loop, 250); };
+    loop();
+  } catch (e) { msg("Camera blocked. Allow camera access, or type the Roll No."); }
+};
+FORM["late-code"] = async (v, btn, form) => { const k = String(v.roll || "").trim(); if (!k) throw new Error("Type the College Roll No. or scan the ID card."); if (form?.reset) form.reset(); lateRecord(k.slice(0, 40)); };
+document.addEventListener("click", e => { if (S.ui?.lateDirty && e.target.closest?.(".modal-x,.modal-bg,[data-act='close-modal']")) setTimeout(lateAfter, 50); });
+
+/* ----- student: my late entries ----- */
+NAV.student.find(g => g[0] === "Services")?.[1].push(["mylate", "My Late Entries", "clock"]);
+VIEWS.student.mylate = () => {
+  const rows = S.data.myLate || [], mo = TODAY.slice(0, 7), inMo = rows.filter(r => r.late_date.startsWith(mo)).length;
+  return `${pageHead("My Late Entries", "Days you were marked late at the college gate")}
+  <div class="grid g4">${stat("This month", inMo, "late entries", "clock", inMo ? "warn" : "ok")}${stat("Total", rows.length, "all time", "list", "")}</div>
+  <section class="card stack">${table(["Date", "Time"], rows.map(r => `<tr><td>${esc(lateD(r.late_date))}</td><td>${esc(lateT(r.scanned_at))}</td></tr>`), "No late entries. Keep it up!")}</section>`;
+};
+LOAD.student.mylate = () => need(["myLate"]);
+
+/* ----- admin and HOD: report by department and year ----- */
+grpPush("admin", /office/i, ["latereport", "Student Late Register", "clock"]); grpPush("hod", /^students/i, ["latereport", "Student Late Register", "clock"]);
+const lateFilter = () => {
+  const dep = S.ui.lDept || "", yr = S.ui.lYear || "", qs = (S.ui.lQ || "").trim().toLowerCase();
+  return (S.data.lateRep || []).filter(r => (!dep || r.department_id === dep) && (!yr || String(r.year) === yr) && (!qs || (r.roll_no + " " + r.student_name).toLowerCase().includes(qs)));
+};
+function lateView() {
+  const isAdmin = S.me.role === "admin", rows = lateFilter(), YRS = [1, 2, 3, 4];
+  const stu = new Map(); rows.forEach(r => { const o = stu.get(r.student_id) || { r, n: 0, last: r.late_date }; o.n++; if (r.late_date > o.last) o.last = r.late_date; stu.set(r.student_id, o); });
+  const depIds = [...new Set(rows.map(r => r.department_id || ""))].sort((a, b) => (a ? deptName(a) : "~").localeCompare(b ? deptName(b) : "~"));
+  const cell = (d, y) => rows.filter(r => (r.department_id || "") === d && (y == null || r.year === y)).length;
+  const matrix = table(["Department", ...YRS.map(lateYear), "Total"], depIds.map(d => `<tr><td><b>${esc(d ? deptName(d) : "Not set")}</b></td>${YRS.map(y => `<td>${cell(d, y) || '<span class="faint">–</span>'}</td>`).join("")}<td><b>${cell(d, null)}</b></td></tr>`), "No late entries in this period.");
+  const studs = [...stu.values()].sort((a, b) => b.n - a.n || a.r.student_name.localeCompare(b.r.student_name));
+  const SHOW = 500;
+  return `${pageHead("Student Late Register", isAdmin ? "Late entries scanned at the gate, by department and year" : "Late entries of your department's students", `<button class="btn btn-ghost" data-act="late-xlsx">${icon("download", "sm")} Excel</button>`)}
+  <section class="card"><div class="form-grid">
+    <div class="field"><label>From</label><input class="input" type="date" value="${esc(S.ui.lFrom)}" max="${TODAY}" data-ui="lFrom" data-reload="1"></div>
+    <div class="field"><label>To</label><input class="input" type="date" value="${esc(S.ui.lTo)}" max="${TODAY}" data-ui="lTo" data-reload="1"></div>
+    ${isAdmin ? deptSelect("lDept") : ""}
+    <div class="field"><label>Year</label><select class="input" data-ui="lYear"><option value="">All years</option>${YRS.map(y => `<option value="${y}" ${S.ui.lYear === String(y) ? "selected" : ""}>${lateYear(y)}</option>`).join("")}</select></div>
+    <div class="field"><label>Search</label><input class="input" data-ui="lQ" value="${esc(S.ui.lQ || "")}" placeholder="Roll No. or name" autocomplete="off"></div></div></section>
+  <div class="grid g4">${stat("Late entries", rows.length, "in this period", "clock", rows.length ? "warn" : "")}${stat("Students", stu.size, "were late", "users", "")}${stat("Most late", studs[0] ? studs[0].n : "–", studs[0] ? studs[0].r.student_name : "", "alert", "")}</div>
+  <section class="card stack"><h3 style="margin:0">Department and year wise</h3>${matrix}</section>
+  <section class="card stack"><h3 style="margin:0">Student wise</h3>${table(["Roll No.", "Name", "Department", "Class", "Times late", "Last late"], studs.slice(0, SHOW).map(o => `<tr><td class="mono">${esc(o.r.roll_no)}</td><td><b>${esc(o.r.student_name)}</b></td><td>${esc(o.r.department_id ? deptName(o.r.department_id) : "–")}</td><td>${esc(o.r.class_label || "–")}</td><td>${badge(String(o.n), o.n >= 3 ? "bad" : "warn")}</td><td>${esc(lateD(o.last))}</td></tr>`), "No late entries in this period.")}</section>
+  <section class="card stack"><h3 style="margin:0">All entries</h3>${table(["Date", "Time", "Roll No.", "Name", "Department", "Class", ...(isAdmin ? [""] : [])], rows.slice(0, SHOW).map(r => `<tr><td>${esc(lateD(r.late_date))}</td><td>${esc(lateT(r.scanned_at))}</td><td class="mono">${esc(r.roll_no)}</td><td><b>${esc(r.student_name)}</b></td><td>${esc(r.department_id ? deptName(r.department_id) : "–")}</td><td>${esc(r.class_label || "–")}</td>${isAdmin ? `<td><button class="btn btn-ghost btn-sm" data-act="late-del" data-id="${r.id}">Delete</button></td>` : ""}</tr>`), "No late entries in this period.")}${rows.length > SHOW ? `<span class="muted" style="font-size:.8rem">Showing the latest ${SHOW} of ${rows.length}. Narrow the dates, or use Excel for everything.</span>` : ""}</section>`;
+}
+VIEWS.admin.latereport = lateView; VIEWS.hod.latereport = lateView;
+LOAD.admin.latereport = () => { S.ui.lFrom = S.ui.lFrom || TODAY.slice(0, 8) + "01"; S.ui.lTo = S.ui.lTo || TODAY; return need(["lateRep"]); };
+LOAD.hod.latereport = LOAD.admin.latereport;
+ACT["late-xlsx"] = () => {
+  const rows = lateFilter(); if (!rows.length) return toast("No late entries to export.", "bad");
+  saveXlsx(`student-late-register-${S.ui.lFrom}-to-${S.ui.lTo}.xlsx`, [["Date", "Time", "Roll No", "Name", "Department", "Year", "Class"], ...rows.map(r => [r.late_date, lateT(r.scanned_at), r.roll_no, r.student_name, r.department_id ? deptName(r.department_id) : "", r.year ? ROMAN[r.year] || r.year : "", r.class_label || ""])], "Late register");
+};
+ACT["late-del"] = t => confirmBox("Delete this late entry?", "It is removed from the register for good.", "Delete", async () => { await q(sb.from("student_late_entries").delete().eq("id", t.dataset.id)); toast("Entry deleted"); await refresh(); });

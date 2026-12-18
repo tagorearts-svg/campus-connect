@@ -12,7 +12,7 @@ const ERP_GROUPS = [
   ["Student Management", "cap", ["students", "bulk"], "MAIN MENU"],
   ["Staff Management", "users", ["staff", "staffleave"], "MAIN MENU"],
   ["Academics", "book", ["departments", "courses", "sections", "subjects", "allocations", "timetables", "holidays", "library", "lab"], "MAIN MENU"],
-  ["Attendance", "check", ["attendance", "attedit", "staffatt", "attreqs"], "MAIN MENU"],
+  ["Attendance", "check", ["attendance", "attedit", "staffatt", "attreqs", "latereport"], "MAIN MENU"],
   ["Fees & Finance", "wallet", ["fees"], "MAIN MENU"],
   ["Examination", "file", ["exams"], "MAIN MENU"],
   ["Events & Circulars", "mega", ["circulars", "events", "alerts"], "MAIN MENU"],
@@ -23,7 +23,7 @@ const ERP_GROUPS = [
   ["Backup & Restore", "download", ["backup"], "SYSTEM"],
   ["Account", "user", ["account", "notifications"], "hidden"],
 ];
-const ERP_LABEL = { notifications: "Notifications", alerts: "Send Alerts", account: "My Account", attendance: "Student Attendance", attedit: "Edit Attendance", attreqs: "Attendance Requests", bulk: "Bulk Upload (Excel)", passwords: "Passwords & Logins" };
+const ERP_LABEL = { notifications: "Notifications", alerts: "Send Alerts", account: "My Account", attendance: "Student Attendance", attedit: "Edit Attendance", attreqs: "Attendance Requests", latereport: "Student Late Register", bulk: "Bulk Upload (Excel)", passwords: "Passwords & Logins" };
 
 Object.assign(IC, {
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
