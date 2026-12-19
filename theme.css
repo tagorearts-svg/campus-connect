@@ -977,3 +977,25 @@ ol.tl time{font-size:.72rem;color:var(--muted);white-space:nowrap}
 .topbar .mob-crest{width:52px;height:52px}
 html.side-mini .side-logo{width:48px;height:48px}
 @media (max-width:900px){.topbar .mob-crest{width:44px;height:44px}}
+
+/* ---------- Students list: one line per student ---------- */
+.stu-list td,.stu-list th{white-space:nowrap}
+.stu-list .inl{display:inline-flex;align-items:center;gap:10px}
+.stu-list td .faint{display:inline;margin-left:10px}
+.stu-list td:nth-child(3) b{margin-right:0}
+
+/* ---------- Side menu: calm and clear. White pill = the page you are on. ---------- */
+.app{--side-w:262px}
+.nav a,.nav .nav-toggle{min-height:42px;padding-inline:12px;gap:12px;font-size:.86rem;font-weight:500;color:#E3ECFB;border-radius:10px}
+.nav a svg.i,.nav .nav-toggle svg.i{opacity:.9}
+.nav a:hover,.nav .nav-toggle:hover{background:rgba(255,255,255,.07);color:#fff}
+.nav a:hover svg.i,.nav .nav-toggle:hover svg.i{transform:none}
+.app .side .nav a[aria-current="page"]{background:#fff;color:#0A3A8A;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+.app .side .nav a[aria-current="page"] svg{opacity:1}
+.app .side .nav-grp.has-active>.nav-toggle{background:none;color:#fff;font-weight:700;box-shadow:inset 3px 0 0 #fff;border-radius:2px 10px 10px 2px}
+.app .side .nav-grp.has-active>.nav-toggle:hover{background:rgba(255,255,255,.07)}
+.app .side .nav-grp.open>.nav-items a:hover{background:rgba(255,255,255,.07)}
+.nav-in{margin:2px 0 6px 22px;padding-left:2px;border-left:1px solid rgba(255,255,255,.2)}
+.nav-in a{padding-left:14px;min-height:38px;font-size:.84rem;color:#D3DFF5}
+html.side-mini .nav-in{margin-left:0;border-left:0}
+.nav .nav-label{color:#9FB6DE;font-size:.68rem}
