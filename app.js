@@ -299,7 +299,7 @@ const toneAtt = p => (p >= minAtt() + 10 ? "ok" : p >= minAtt() ? "warn" : "bad"
 
 /* ---------- Lookups (small reference tables, loaded once after sign-in) ---------- */
 async function loadLookups() {
-  const [st, d, c, s, sub, staff, fp, cs, hol, dh] = await Promise.all([
+  const [st, d, c, s, sub, staff, fp, cs, hol, dh, ph] = await Promise.all([
     q(sb.from("settings").select("*").maybeSingle()),
     q(sb.from("departments").select("*").order("name")),
     q(sb.from("courses").select("*").order("name")),
@@ -310,8 +310,9 @@ async function loadLookups() {
     q(sb.from("class_subjects").select("*")),
     q(sb.from("holidays").select("*").order("on_date")).catch(() => []),
     q(sb.from("staff_day_hours").select("*").order("on_date")).catch(() => []),
+    q(sb.from("staff_person_hours").select("*")).catch(() => []),
   ]);
-  S.settings = st; Object.assign(L, { departments: d, courses: c, sections: s, subjects: sub, staff, fprofiles: fp.map(x => ({ ...x, id: x.person_id })), allocations: cs, holidays: hol, dayHours: dh });
+  S.settings = st; Object.assign(L, { departments: d, courses: c, sections: s, subjects: sub, staff, fprofiles: fp.map(x => ({ ...x, id: x.person_id })), allocations: cs, holidays: hol, dayHours: dh, personHours: ph });
 }
 const byId = (arr, id) => arr.find(x => x.id === id) || null;
 const deptName = id => byId(L.departments, id)?.name || "–";
@@ -3537,12 +3538,24 @@ ACT["satt-template"] = () => saveXlsx("staff-attendance-template.xlsx", [["Emplo
 const monthOf = () => S.ui.saMonth || TODAY.slice(0, 7);
 const monthRange = m => { const [y, mo] = m.split("-").map(Number); return [`${m}-01`, `${m}-${pad(new Date(y, mo, 0).getDate())}`]; };
 FETCH.satt = () => { const [a, b] = monthRange(monthOf()); return fetchAll(() => sb.from("staff_attendance").select("person_id,on_date,in_time,out_time,status,source,leave_name").gte("on_date", a).lte("on_date", b).order("on_date")); };
-const WH = d => { const o = d && (L.dayHours || []).find(x => x.on_date === d), t = v => v ? String(v).slice(0, 5) : ""; return { start: t(o?.work_start) || S.settings?.staff_work_start || "08:00", end: t(o?.work_end) || S.settings?.staff_work_end || "16:00", late: t(o?.late_after) || S.settings?.staff_late_after || "08:15", custom: !!o }; };
-const lateMin = d => toMin(WH(d).late);
-const isLate = r => (r.status === "present" || r.status === "half") && r.in_time && toMin(r.in_time) >= lateMin(r.on_date);
-const isEarly = r => (r.status === "present" || r.status === "half") && r.out_time && toMin(r.out_time) < toMin(WH(r.on_date).end);
+const WH = (d, pid) => { const o = d && (L.dayHours || []).find(x => x.on_date === d), pp = pid && (L.personHours || []).find(x => x.person_id === pid), t = v => v ? String(v).slice(0, 5) : ""; return { start: t(pp?.work_start) || t(o?.work_start) || S.settings?.staff_work_start || "08:00", end: t(pp?.work_end) || t(o?.work_end) || S.settings?.staff_work_end || "16:00", late: t(pp?.late_after) || t(o?.late_after) || S.settings?.staff_late_after || "08:15", custom: !!o, own: !!pp }; };
+const lateMin = (d, pid) => toMin(WH(d, pid).late);
+const isLate = r => (r.status === "present" || r.status === "half") && r.in_time && toMin(r.in_time) >= lateMin(r.on_date, r.person_id);
+const isEarly = r => (r.status === "present" || r.status === "half") && r.out_time && toMin(r.out_time) < toMin(WH(r.on_date, r.person_id).end);
 const whLine = d => { const w = WH(d); return `${fmtT(w.start + ":00")} to ${fmtT(w.end + ":00")} · late from ${fmtT(w.late + ":00")}${w.custom ? " (set for this day)" : ""}`; };
-const whFields = d => { const w = WH(d); return fld({ n: "start", l: "Work starts", type: "time", req: true, val: w.start }) + fld({ n: "late", l: "Late from", type: "time", req: true, val: w.late, hint: "Someone who punches in at this time or later is shown as Late." }) + fld({ n: "end", l: "Work ends", type: "time", req: true, val: w.end }); };
+const whFields = (d, pid) => { const w = WH(d, pid); return fld({ n: "start", l: "Work starts", type: "time", req: true, val: w.start }) + fld({ n: "late", l: "Late from", type: "time", req: true, val: w.late, hint: "Someone who punches in at this time or later is shown as Late." }) + fld({ n: "end", l: "Work ends", type: "time", req: true, val: w.end }); };
+const reloadPersonHours = async () => { L.personHours = await q(sb.from("staff_person_hours").select("*")).catch(() => []); };
+ACT["sa-person-hours"] = t => {
+  const p = (L.staff || []).find(x => x.id === t.dataset.pid), d = S.ui.saDate || TODAY, w = WH(d, t.dataset.pid); if (!p) return;
+  openModal({ title: `Own working hours · ${p.full_name}`, body: `<form id="ph-form" data-form="saphours" novalidate class="form-grid"><input type="hidden" name="pid" value="${p.id}">${whFields(d, p.id)}<p class="muted" style="grid-column:1/-1;margin:0">${w.own ? "This person has their own hours." : "This person uses the college hours."} Late and early-leave badges for ${esc(p.full_name)} use these times on every day.</p></form>`, foot: `${w.own ? `<button class="btn btn-ghost" data-act="sa-person-hours-reset" data-pid="${p.id}">Use college hours</button>` : ""}<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="ph-form" data-busy="Saving…">Save</button>` });
+};
+ACT["sa-person-hours-reset"] = async t => { try { await q(sb.from("staff_person_hours").delete().eq("person_id", t.dataset.pid)); await reloadPersonHours(); closeModal(); toast("This person now uses the college hours", "ok"); rerender(); } catch (e) { toast(errMsg(e), "bad"); } };
+FORM.saphours = async (v, btn) => {
+  if (!(v.start < v.late && v.late <= v.end)) throw new Error("Order the times: work starts, then late from, then work ends.");
+  const done = await busyBtn(btn);
+  try { await q(sb.from("staff_person_hours").upsert({ person_id: v.pid, work_start: v.start, late_after: v.late, work_end: v.end }, { onConflict: "person_id" })); await reloadPersonHours(); } finally { done(); }
+  closeModal(); toast("Hours saved for this person", "ok"); rerender();
+};
 const reloadDayHours = async () => { L.dayHours = await q(sb.from("staff_day_hours").select("*").order("on_date")).catch(() => []); };
 ACT["sa-hours"] = () => { const d = S.ui.saDate || TODAY; openModal({ title: `Working hours · ${fmtDate(d)}`, body: `<form id="wh-form" data-form="sahours" novalidate class="form-grid">${whFields(d)}${fld({ n: "scope", l: "Apply to", type: "select", req: true, val: "day", opts: [["day", "Only " + fmtDate(d)], ["all", "Every day (the default hours)"]], hint: "Late and early-leave badges for that date use these times.", full: true })}<input type="hidden" name="date" value="${d}"></form>`, foot: `${WH(d).custom ? `<button class="btn btn-ghost" data-act="sa-hours-reset" data-d="${d}">Back to default hours</button>` : ""}<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="wh-form" data-busy="Saving…">Save</button>` }); };
 ACT["sa-hours-reset"] = async t => { try { await q(sb.from("staff_day_hours").delete().eq("on_date", t.dataset.d)); await reloadDayHours(); closeModal(); toast("This day now uses the default hours", "ok"); rerender(); } catch (e) { toast(errMsg(e), "bad"); } };
@@ -3620,7 +3633,7 @@ function saDaily() {
   <div class="sa-sum"><div class="sa-rate"><b>${rate == null ? "–" : rate + "%"}</b><small>present of staff with a record</small></div><div class="sa-dist" role="img" aria-label="Attendance split">${list.length ? seg.filter(x => x[1]).map(([t, n, l]) => `<i class="${t}" style="flex:${n}" title="${l}: ${n}"></i>`).join("") : ""}</div></div>
   <div class="sa-bar" role="group" aria-label="Filter staff by status">${chips.map(chip).join("")}</div>
   <div class="sa-tools"><div class="sa-search">${icon("search", "sm")}<input class="input" id="sa-search" type="search" placeholder="Search name, code or department" value="${esc(S.ui.saQ || "")}" aria-label="Search staff"></div><span class="sa-count"><b>${shown.length}</b> of ${list.length} staff${F ? ` · <b>${esc(FL[F])}</b>` : ""}${F || (S.ui.saQ || "").trim() ? ` <button class="btn btn-ghost btn-sm" data-act="sa-clear">Clear filter</button>` : ""}</span></div>
-  ${table(["Code", "Staff", "Department", "In", "Out", "Hours", "Status", ...(adm ? [""] : [])], shown.map(s => { const r = R(s); return `<tr><td>${esc(ecode(s.id))}</td><td><b>${esc(s.full_name)}</b></td><td>${esc(deptName(s.department_id))}</td><td>${r ? fmtT(r.in_time) + (isLate(r) ? ` ${badge("Late", "warn")}` : "") : "–"}</td><td>${r ? fmtT(r.out_time) + (isEarly(r) ? ` ${badge("Early", "info")}` : "") : "–"}</td><td>${r ? hoursOf(r) : "–"}</td><td>${r ? badge(saStat(r), SA_TONE[r.status]) : saHol(d, s.department_id) ? badge("HL · " + saHol(d, s.department_id), "info") : `<span class="muted">No data</span>`}</td>${adm ? `<td class="r"><button class="btn btn-ghost btn-sm" data-act="sa-edit" data-pid="${s.id}" data-date="${d}" aria-label="Change attendance of ${esc(s.full_name)}">${icon("pencil", "sm")} Change</button></td>` : ""}</tr>`; }), F ? `No staff in “${FL[F]}” on this day.` : "No staff found.")}`;
+  ${table(["Code", "Staff", "Department", "In", "Out", "Hours", "Status", ...(adm ? [""] : [])], shown.map(s => { const r = R(s); return `<tr><td>${esc(ecode(s.id))}</td><td><b>${esc(s.full_name)}</b>${WH(d, s.id).own ? ` ${badge("Own hours " + fmtT(WH(d, s.id).start + ":00") + "–" + fmtT(WH(d, s.id).end + ":00"), "info")}` : ""}</td><td>${esc(deptName(s.department_id))}</td><td>${r ? fmtT(r.in_time) + (isLate(r) ? ` ${badge("Late", "warn")}` : "") : "–"}</td><td>${r ? fmtT(r.out_time) + (isEarly(r) ? ` ${badge("Early", "info")}` : "") : "–"}</td><td>${r ? hoursOf(r) : "–"}</td><td>${r ? badge(saStat(r), SA_TONE[r.status]) : saHol(d, s.department_id) ? badge("HL · " + saHol(d, s.department_id), "info") : `<span class="muted">No data</span>`}</td>${adm ? `<td class="r"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn btn-ghost btn-sm" data-act="sa-person-hours" data-pid="${s.id}" aria-label="Working hours of ${esc(s.full_name)}" title="Set this person's own working hours">${icon("clock", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="sa-edit" data-pid="${s.id}" data-date="${d}" aria-label="Change attendance of ${esc(s.full_name)}">${icon("pencil", "sm")} Change</button></div></td>` : ""}</tr>`; }), F ? `No staff in “${FL[F]}” on this day.` : "No staff found.")}`;
 }
 function saRegister() {
   const [a, b] = monthRange(monthOf()), days = saDays(a, b), list = staffScope(), m = idxRecs(S.data.satt || []), adm = saCanEdit();
