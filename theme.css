@@ -1017,3 +1017,72 @@ a,button,.btn,select,input,label,[data-act]{-webkit-tap-highlight-color:transpar
   .fx .chip,.overlay{backdrop-filter:none!important}
 }
 @media (hover:none){.sc:hover,.rep-link:hover{transform:none}}
+
+/* =====================================================================
+   Refined look: calm, warm and editorial. College navy and blue stay.
+   ===================================================================== */
+:root{
+  --surface:#F7F6F2; --line:#E8E6DE; --line-2:#D9D6CB;
+  --ink:#1B2744; --muted:#667085; --faint:#98A0B3;
+  --f-serif:"Source Serif 4","Iowan Old Style","Palatino Linotype",Georgia,serif;
+  --r:16px; --r-sm:10px;
+  --shadow:0 1px 2px rgba(31,36,48,.04);
+}
+body{letter-spacing:-.003em}
+
+/* Titles: quiet serif, no coloured bar */
+.page-head h1,.login-card h1,.card>h2:first-child{font-family:var(--f-serif);font-weight:500;letter-spacing:-.02em}
+.page-head h1{font-size:1.85rem;line-height:1.15;padding-left:0;color:var(--navy)}
+.page-head h1::before{display:none}
+.page-head p{padding-left:0;margin-top:6px;font-size:.9rem;color:var(--muted)}
+h2{font-weight:600}
+
+/* Cards: flat, light edge, room to breathe */
+.content{gap:22px;padding:22px 28px 48px}
+.card{padding:22px;border-radius:var(--r)}
+.content>.card,.content>section.card{border-color:var(--line);box-shadow:var(--shadow)}
+.card:hover{box-shadow:var(--shadow)}
+
+/* Tables: light header, thin rules, soft hover */
+.tbl-wrap{border-color:var(--line);box-shadow:none;border-radius:14px;background:var(--card)}
+th{background:var(--surface);color:var(--muted);font-weight:600;font-size:.68rem;letter-spacing:.06em;border-bottom:1px solid var(--line)}
+td{padding:13px 14px;border-bottom:1px solid #F0EEE7}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:#FAF9F6}
+
+/* Buttons: still raised, but gentle */
+.btn{border-radius:10px;font-weight:600;letter-spacing:0}
+.btn-primary,.btn-sky{background:linear-gradient(180deg,#1F77F0,#0866EA);border:1px solid #0757C8;box-shadow:0 1px 2px rgba(6,36,90,.18),inset 0 1px 0 rgba(255,255,255,.2)}
+.btn-primary:hover,.btn-sky:hover{transform:none;background:linear-gradient(180deg,#2C83F5,#0B6EF2);box-shadow:0 2px 8px rgba(8,102,234,.28),inset 0 1px 0 rgba(255,255,255,.22)}
+.btn-primary:active,.btn-sky:active{transform:scale(.98);box-shadow:inset 0 1px 2px rgba(6,36,90,.25)}
+.btn-ghost{background:var(--card);border-color:var(--line-2);color:var(--ink);box-shadow:0 1px 0 rgba(31,36,48,.03)}
+.btn-ghost:hover{background:#FAF9F6;border-color:#C9C5B8;color:var(--ink)}
+
+/* Fields */
+.input,select.input,textarea.input{border-color:var(--line-2);border-radius:10px;background:var(--card)}
+.input:hover,select.input:hover,textarea.input:hover{border-color:#C9C5B8}
+.input:focus,select.input:focus,textarea.input:focus{border-color:var(--royal);box-shadow:0 0 0 4px rgba(8,102,234,.12)}
+.field>label,label.lbl{font-weight:600;font-size:.8rem;color:#3A4560}
+
+/* Tabs: understated underline */
+.tabs{border-bottom-color:var(--line)}
+.tabs button{font-weight:500;color:var(--muted)}
+.tabs button:hover{color:var(--ink);background:transparent}
+.tabs button[aria-selected="true"]{color:var(--navy);font-weight:600}
+
+/* Badges: soft, readable */
+.badge{font-weight:600;border-color:transparent}
+
+/* Top bar: clean hairline, no weight */
+.topbar{border-bottom-color:var(--line);box-shadow:none}
+.icon-btn{border-radius:12px}
+
+/* Popups */
+.modal,.sheet{border-radius:18px}
+.modal-h h2,.modal-h h3,.sheet h2{font-family:var(--f-serif);font-weight:500;font-size:1.3rem}
+
+@media (max-width:820px){
+  .content{gap:16px;padding:14px 14px 40px}
+  .page-head h1{font-size:1.5rem}
+  .card{padding:16px}
+}
