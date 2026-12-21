@@ -299,7 +299,7 @@ const toneAtt = p => (p >= minAtt() + 10 ? "ok" : p >= minAtt() ? "warn" : "bad"
 
 /* ---------- Lookups (small reference tables, loaded once after sign-in) ---------- */
 async function loadLookups() {
-  const [st, d, c, s, sub, staff, fp, cs, hol, dh, ph] = await Promise.all([
+  const [st, d, c, s, sub, staff, fp, cs, hol, dh, ph, cst] = await Promise.all([
     q(sb.from("settings").select("*").maybeSingle()),
     q(sb.from("departments").select("*").order("name")),
     q(sb.from("courses").select("*").order("name")),
@@ -311,8 +311,9 @@ async function loadLookups() {
     q(sb.from("holidays").select("*").order("on_date")).catch(() => []),
     q(sb.from("staff_day_hours").select("*").order("on_date")).catch(() => []),
     q(sb.from("staff_person_hours").select("*")).catch(() => []),
+    q(sb.from("class_subject_staff").select("*")).catch(() => []),
   ]);
-  S.settings = st; Object.assign(L, { departments: d, courses: c, sections: s, subjects: sub, staff, fprofiles: fp.map(x => ({ ...x, id: x.person_id })), allocations: cs, holidays: hol, dayHours: dh, personHours: ph });
+  S.settings = st; Object.assign(L, { departments: d, courses: c, sections: s, subjects: sub, staff, fprofiles: fp.map(x => ({ ...x, id: x.person_id })), allocations: cs.map(a => ({ ...a, co: cst.filter(x => x.class_subject_id === a.id).map(x => x.faculty_id) })), holidays: hol, dayHours: dh, personHours: ph });
 }
 const byId = (arr, id) => arr.find(x => x.id === id) || null;
 const deptName = id => byId(L.departments, id)?.name || "–";
@@ -321,7 +322,9 @@ function sectionLabel(secOrId) { const s = typeof secOrId === "string" ? byId(L.
 const subjectOf = cs => byId(L.subjects, cs?.subject_id);
 const csLabel = cs => { const c = typeof cs === "string" ? byId(L.allocations, cs) : cs; return c ? `${sectionLabel(c.section_id)} · ${subjectOf(c)?.name || "?"}` : "–"; };
 const staffName = id => byId(L.staff, id)?.full_name || "Not assigned";
-const myAllocations = () => S.me?.role === "office" ? L.allocations.filter(a => secInScope(a.section_id)) : L.allocations.filter(a => a.faculty_id === S.me?.id);
+const teachesAlloc = (a, id) => !!a && !!id && (a.faculty_id === id || (a.co || []).includes(id));
+const allocStaff = a => [a.faculty_id, ...(a.co || [])].filter(Boolean).map(staffName).join(" + ") || "Not assigned";
+const myAllocations = () => S.me?.role === "office" ? L.allocations.filter(a => secInScope(a.section_id)) : L.allocations.filter(a => teachesAlloc(a, S.me?.id));
 const myAdvised = () => L.sections.filter(s => s.advisor_id === S.me?.id);
 const deptOfSection = sec => courseOf(typeof sec === "string" ? byId(L.sections, sec) : sec)?.department_id;
 
@@ -1444,8 +1447,9 @@ const CRUD = {
     fields: r => fld({ n: "code", l: "Subject code", req: true, val: r.code || "", ph: "e.g. 24UCS301" }) + fld({ n: "name", l: "Subject name", req: true, val: r.name || "" }) + fld({ n: "course_id", l: "Course", req: true, val: r.course_id || "", opts: courseOpts() }) + fld({ n: "semester", l: "Semester", type: "number", req: true, val: r.semester || "", attrs: 'min="1" max="12"' }) + fld({ n: "subject_type", l: "Type", req: true, val: r.subject_type || "Core", opts: ["Core", "Allied", "Language", "Elective", "Practical", "Skill Enhancement"] }),
     toRow: v => ({ code: v.code.toUpperCase(), name: v.name, course_id: v.course_id, semester: Number(v.semester), subject_type: v.subject_type }) },
   allocations: { table: "class_subjects", title: "teaching allocation", rows: () => L.allocations, reload: true,
-    fields: r => fld({ n: "section_id", l: "Class", req: true, val: r.section_id || "", opts: secOpts() }) + fld({ n: "subject_id", l: "Subject", req: true, val: r.subject_id || "", opts: L.subjects.map(s => [s.id, `${s.code} – ${s.name} (${byId(L.courses, s.course_id)?.code || ""}, Sem ${s.semester})`]) }) + fld({ n: "faculty_id", l: "Faculty", req: true, val: r.faculty_id || "", opts: teacherOpts(), full: true }),
-    check: v => { const sec = byId(L.sections, v.section_id), sub = byId(L.subjects, v.subject_id); if (sec && sub && sec.course_id !== sub.course_id) throw new Error("This subject belongs to a different course than the class."); },
+    fields: r => fld({ n: "section_id", l: "Class", req: true, val: r.section_id || "", opts: secOpts() }) + fld({ n: "subject_id", l: "Subject", req: true, val: r.subject_id || "", opts: L.subjects.map(s => [s.id, `${s.code} – ${s.name} (${byId(L.courses, s.course_id)?.code || ""}, Sem ${s.semester})`]) }) + fld({ n: "faculty_id", l: "Faculty", req: true, val: r.faculty_id || "", opts: teacherOpts(), full: true }) + fld({ n: "co_faculty_id", l: "Second staff member (optional)", val: (r.co || [])[0] || "", opts: [["", "None"], ...teacherOpts()], full: true, hint: "Use this when two staff members handle the same subject in this class, for example two batches of a practical. Both can mark attendance and enter marks." }),
+    after: async (v, id) => { await q(sb.from("class_subject_staff").delete().eq("class_subject_id", id)); if (v.co_faculty_id) await q(sb.from("class_subject_staff").insert({ class_subject_id: id, faculty_id: v.co_faculty_id })); },
+    check: v => { const sec = byId(L.sections, v.section_id), sub = byId(L.subjects, v.subject_id); if (sec && sub && sec.course_id !== sub.course_id) throw new Error("This subject belongs to a different course than the class."); if (v.co_faculty_id && v.co_faculty_id === v.faculty_id) throw new Error("Choose two different staff members."); },
     toRow: v => ({ section_id: v.section_id, subject_id: v.subject_id, faculty_id: v.faculty_id }) },
   exams: { table: "exams", title: "exam", rows: () => S.data.exams || [],
     fields: r => fld({ n: "exam_type", l: "Exam", req: true, val: r.exam_type || "", opts: ["CIA", "Model", "University", "Practical"] }) + fld({ n: "subject_id", l: "Subject", req: true, val: r.subject_id || "", opts: L.subjects.map(s => [s.id, `${s.code} – ${s.name} (${byId(L.courses, s.course_id)?.code || ""})`]) }) + fld({ n: "exam_date", l: "Date", type: "date", req: true, val: r.exam_date || "" }) + fld({ n: "session", l: "Session", req: true, val: r.session || "FN", opts: [["FN", "Forenoon"], ["AN", "Afternoon"]] }) + fld({ n: "hall", l: "Hall", val: r.hall || "" }),
@@ -3344,7 +3348,7 @@ const myDeptCourse = id => byId(L.courses, id)?.department_id === S.me.departmen
   cs.check = v => { if (k0) k0(v); if (S.me.role === "hod" && !myDeptCourse(v.course_id)) throw new Error("You can add subjects only for your department's courses."); }; }
 { const ca = CRUD.allocations, r0 = ca.rows, k0 = ca.check;
   ca.rows = () => S.me.role === "hod" ? r0().filter(a => deptOfSection(a.section_id) === S.me.department_id) : r0();
-  ca.check = v => { if (k0) k0(v); { const ex = L.allocations.find(x => x.section_id === v.section_id && x.subject_id === v.subject_id && x.id !== v._id); if (ex) throw new Error(`${sectionLabel(byId(L.sections, v.section_id))} already has this subject with ${staffName(ex.faculty_id)}. Click Edit on that row to change the teacher, or pick a different class.`); } if (S.me.role === "hod" && deptOfSection(v.section_id) !== S.me.department_id) throw new Error("You can allocate subjects only for your department's classes."); }; }
+  ca.check = v => { if (k0) k0(v); { const ex = L.allocations.find(x => x.section_id === v.section_id && x.subject_id === v.subject_id && x.id !== v._id); if (ex) throw new Error(`${sectionLabel(byId(L.sections, v.section_id))} already has this subject with ${staffName(ex.faculty_id)}. Click Edit on that row to change the teacher or add a second staff member, or pick a different class.`); } if (S.me.role === "hod" && deptOfSection(v.section_id) !== S.me.department_id) throw new Error("You can allocate subjects only for your department's classes."); }; }
 const hodNote = what => `<div class="alert info">${icon("info")}<div><p>${what} for <b>${esc(deptName(S.me.department_id))}</b>. ${S.me.department_id ? "" : "You are not linked to a department yet — ask the administrator."}</p></div></div>`;
 LOAD.hod.subjects = async () => {}; LOAD.hod.allocations = async () => {};
 VIEWS.hod.subjects = () => S.me.department_id ? VIEWS.admin.subjects().replace(/<section class="card stack">/, m => hodNote("Subjects of your department's courses") + m) : hodNote("Subjects");
@@ -3352,9 +3356,9 @@ VIEWS.hod.allocations = () => S.me.department_id ? VIEWS.admin.allocations().rep
 
 /* ---------- Timetable editing: admin (all), HOD (department), faculty (classes they advise / their own periods) ---------- */
 const ttSections = () => S.me.role === "admin" ? L.sections : S.me.role === "hod" ? L.sections.filter(s => deptOfSection(s) === S.me.department_id)
-  : L.sections.filter(s => s.advisor_id === S.me.id || L.allocations.some(a => a.section_id === s.id && a.faculty_id === S.me.id));
+  : L.sections.filter(s => s.advisor_id === S.me.id || L.allocations.some(a => a.section_id === s.id && teachesAlloc(a, S.me.id)));
 const ttAdvisorOrUp = sec => S.me.role === "admin" || (S.me.role === "hod" && deptOfSection(sec) === S.me.department_id) || byId(L.sections, sec)?.advisor_id === S.me.id;
-const ttCanCell = (sec, r) => ttAdvisorOrUp(sec) || !r || byId(L.allocations, r.class_subject_id)?.faculty_id === S.me.id;
+const ttCanCell = (sec, r) => ttAdvisorOrUp(sec) || !r || teachesAlloc(byId(L.allocations, r.class_subject_id), S.me.id);
 function ttEditor() {
   const secs = ttSections(), head = S.me.role === "admin" ? "Day Order I–VI × Periods I–VI. Click a cell to set the subject." : S.me.role === "hod" ? `Timetables of ${esc(deptName(S.me.department_id))}. Click a cell to change it.` : "Classes you advise (all periods) and classes where you teach (your own periods). Click a cell to change it.";
   if (!secs.length) return `${pageHead("Edit timetable", "")}${periodCard()}<section class="card">${empty(S.me.role === "faculty" ? "You are not a class advisor and have no subjects allocated yet." : "Create classes and teaching allocations first.", "grid")}</section>`;
@@ -3372,7 +3376,7 @@ VIEWS.admin.timetables = ttEditor;
 LOAD.hod.timetables = () => need(["allTT"]); VIEWS.hod.timetables = ttEditor;
 LOAD.faculty.timetables = () => need(["allTT"]); VIEWS.faculty.timetables = ttEditor;
 { const o = ACT["tt-cell"]; ACT["tt-cell"] = t => { o(t); if (S.me.role !== "faculty" || ttAdvisorOrUp(t.dataset.sec)) return;
-    const sel = document.querySelector('#tt-form select[name="cs"]'); if (!sel) return; [...sel.options].forEach(op => { if (op.value && byId(L.allocations, op.value)?.faculty_id !== S.me.id) op.remove(); }); }; }
+    const sel = document.querySelector('#tt-form select[name="cs"]'); if (!sel) return; [...sel.options].forEach(op => { if (op.value && !teachesAlloc(byId(L.allocations, op.value), S.me.id)) op.remove(); }); }; }
 
 NAV.hod[0][1].push(["subjects", "Subjects", "book"], ["allocations", "Teaching Allocation", "pencil"], ["timetables", "Edit Timetable", "grid"]);
 NAV.faculty[0][1].push(["timetables", "Edit Timetable", "grid"]);
@@ -4032,9 +4036,9 @@ VIEWS.admin.allocations = () => {
   const act = id => `<td class="r"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn btn-ghost btn-sm" data-act="crud-edit" data-kind="allocations" data-id="${id}">Edit</button><button class="btn btn-ghost btn-sm" data-act="crud-del" data-kind="allocations" data-id="${id}" aria-label="Delete">${icon("trash", "sm")}</button></div></td>`;
   const blocks = depts.map(d => {
     const bySub = {}; byDept[d].forEach(x => (bySub[x.sub.code] ||= []).push(x));
-    const rows = Object.keys(bySub).sort().flatMap(code => { const xs = bySub[code].sort((p, q2) => p.sec.year - q2.sec.year || sectionLabel(p.sec).localeCompare(sectionLabel(q2.sec))), staff = [...new Set(xs.map(x => staffName(x.a.faculty_id)))];
+    const rows = Object.keys(bySub).sort().flatMap(code => { const xs = bySub[code].sort((p, q2) => p.sec.year - q2.sec.year || sectionLabel(p.sec).localeCompare(sectionLabel(q2.sec))), staff = [...new Set(xs.flatMap(x => [x.a.faculty_id, ...(x.a.co || [])].map(staffName)))];
       return [`<tr style="background:var(--bg-soft,rgba(120,140,170,.1))"><td colspan="4"><b class="mono">${esc(code)}</b> · ${esc(xs[0].sub.name)} <span class="muted">· ${staff.length} staff${staff.length > 1 ? " (" + esc(staff.join(", ")) + ")" : ""} · ${xs.length} class${xs.length === 1 ? "" : "es"}</span></td></tr>`,
-        ...xs.map(x => `<tr><td class="mono">${esc(code)}</td><td>${esc(sectionLabel(x.sec))}<div class="faint" style="font-size:.74rem">Sem ${x.sub.semester} · ${esc(x.sub.subject_type)}</div></td><td><b>${esc(staffName(x.a.faculty_id))}</b></td>${act(x.a.id)}</tr>`)]; });
+        ...xs.map(x => `<tr><td class="mono">${esc(code)}</td><td>${esc(sectionLabel(x.sec))}<div class="faint" style="font-size:.74rem">Sem ${x.sub.semester} · ${esc(x.sub.subject_type)}</div></td><td><b>${esc(allocStaff(x.a))}</b></td>${act(x.a.id)}</tr>`)]; });
     return `<section class="card stack"><h3 style="margin:0">${esc(deptName(d) || "No department")}</h3>${table(["Code", "Class", "Staff", ""], rows)}</section>`;
   }).join("");
   return `${head}<section class="card stack">${filters}</section>${blocks || `<section class="card">${empty(all.length ? "No allocations match." : (L.sections.length && L.subjects.length && teacherOpts().length ? "No allocations yet." : "Add classes, subjects and faculty first."))}</section>`}`;
@@ -4042,7 +4046,7 @@ VIEWS.admin.allocations = () => {
 ACT["al-xlsx"] = () => {
   const rows = L.allocations.map(a => ({ a, sec: byId(L.sections, a.section_id), sub: subjectOf(a) })).filter(x => x.sec && x.sub), byDept = {};
   rows.forEach(x => (byDept[allocDept(x.a)] ||= []).push(x));
-  const sheets = Object.keys(byDept).sort().map(d => ({ name: byId(L.departments, d)?.code || "Other", aoa: [["Subject code", "Subject", "Course", "Sem", "Class", "Staff"], ...byDept[d].sort((p, q2) => p.sub.code.localeCompare(q2.sub.code) || sectionLabel(p.sec).localeCompare(sectionLabel(q2.sec))).map(x => [x.sub.code, x.sub.name, courseOf(x.sec)?.code || "", x.sub.semester, sectionLabel(x.sec), staffName(x.a.faculty_id)])] }));
+  const sheets = Object.keys(byDept).sort().map(d => ({ name: byId(L.departments, d)?.code || "Other", aoa: [["Subject code", "Subject", "Course", "Sem", "Class", "Staff"], ...byDept[d].sort((p, q2) => p.sub.code.localeCompare(q2.sub.code) || sectionLabel(p.sec).localeCompare(sectionLabel(q2.sec))).map(x => [x.sub.code, x.sub.name, courseOf(x.sec)?.code || "", x.sub.semester, sectionLabel(x.sec), allocStaff(x.a)])] }));
   if (!sheets.length) { toast("Nothing to export yet.", "info"); return; }
   saveXlsxSheets(`teaching-allocation-${TODAY}.xlsx`, sheets);
 };
