@@ -3940,7 +3940,7 @@ const PERM_LBL = { view: "View only", manage: "Full access" };
 const grantedGroups = (skip = new Set(), pre = "") => { const g = {}; OFFICE_MODULES.filter(m => canView(m.key)).forEach(m => m.pages.forEach(p => { if (!skip.has(p[0])) (g[pre + (m.group || "Your pages")] ||= []).push(p); })); return Object.entries(g); };
 function officeNav() {
   const groups = grantedGroups();
-  NAV.office = [["Overview", [["dashboard", "Dashboard", "home"]]], ...groups];
+  NAV.office = [["Overview", [["dashboard", "Dashboard", "home"], ["myatt", "My Attendance", "check"]]], ...groups];
   BOTTOM.office = ["dashboard", ...groups.flatMap(g => g[1]).slice(0, 3).map(p => p[0])];
 }
 officeNav();
@@ -4507,6 +4507,9 @@ OFFICE_MODULES.push(
   { key: "events", label: "Events", desc: "College events and registrations.", group: "Office", pages: [["events", "Events", "star"]] },
   { key: "helpdesk", label: "Help desk", desc: "Student requests. Can change updates the status and reply.", group: "Office", pages: [["helpdesk", "Help Desk", "buoy"]] },
   { key: "attendance", label: "Class attendance", desc: "Attendance overview of every class.", group: "Office", viewOnly: true, pages: [["attendance", "Class Attendance", "check"]] });
+OFFICE_MODULES.push({ key: "mark_attendance", label: "Mark and edit student attendance", desc: "Mark or change daily attendance for classes in the chosen departments.", group: "People", viewOnly: true, pages: [["mark", "Mark Attendance", "check"]] });
+LOAD.office.mark = LOAD.faculty.mark; VIEWS.office.mark = VIEWS.faculty.mark;
+LOAD.office.myatt = LOAD.faculty.myatt; VIEWS.office.myatt = VIEWS.faculty.myatt;
 OFFICE_MODULES.push({ key: "internal_marks", label: "Internal marks", desc: "See internal marks of the chosen departments. Full access can enter and change marks.", group: "People", pages: [["marks", "Internal Marks", "pencil"]] });
 OFFICE_MODULES.forEach(m => { m.group = m.group || MOD_GROUP[m.key] || "Your pages"; });
 LOAD.office.marks = LOAD.faculty.marks; VIEWS.office.marks = () => { let h = VIEWS.faculty.marks(); if (!canManage("internal_marks")) h = h.replace(/<input class="input" type="number"/g, '<input disabled class="input" type="number"').replace(/<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn btn-primary" type="submit"[^]*?<\/button><\/div>/, ""); return h; };
