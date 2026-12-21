@@ -499,7 +499,8 @@ const permBadges = p => {
   if (p.role === "admin") return badge("Full access to everything", "navy");
   const own = { hod: "Own department, approvals", faculty: "Own classes, attendance marking", office: "Only the pages granted below" }[p.role];
   const extra = OFFICE_MODULES.map(m => { const v = p.permissions?.[m.key]; return v ? badge(`${m.label}: ${v === "manage" ? "full" : "view"}`, v === "manage" ? "ok" : "info") : ""; }).join(" ");
-  return `<span class="muted">${own}</span> ${extra}`;
+  const ds = p.role === "office" && Array.isArray(p.permissions?._depts) && p.permissions._depts.length ? ` <span class="muted">· Departments: ${p.permissions._depts.map(i => esc(byId(L.departments, i)?.code || byId(L.departments, i)?.name || "")).join(", ")}</span>` : (p.role === "office" ? ` <span class="muted">· All departments</span>` : "");
+  return `<span class="muted">${own}</span> ${extra}${ds}`;
 };
 VIEWS.admin.permissions = () => {
   const list = S.data.permPeople || [], q0 = (S.ui.permQ || "").toLowerCase();
