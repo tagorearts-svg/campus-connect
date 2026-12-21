@@ -404,7 +404,7 @@ function render() {
   if (!items.some(i => i[0] === S.route)) S.route = "dashboard";
   const view = VIEWS[role][S.route];
   const initials = S.me.full_name.split(/\s+/).filter(w => /^[A-Za-z]/.test(w) && !/^(Dr|Mr|Mrs|Ms|Prof)\.?$/i.test(w)).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "U";
-  const roleLabel = { student: "Student", faculty: "Faculty", hod: "Head of Department", admin: "Administrator", office: "Office", security: "Gate Security" }[role]; const roleTitle = role === "office" && S.me.permissions?._title ? S.me.permissions._title : roleLabel;
+  const roleLabel = { student: "Student", faculty: "Faculty", hod: "Head of Department", admin: S.me.realRole ? ROLE_LABEL[S.me.realRole] : "Admin", office: "Office", security: "Gate Security" }[role]; const roleTitle = role === "office" && S.me.permissions?._title ? S.me.permissions._title : roleLabel;
   const avatar = S.ui.photoUrl ? `<img src="${esc(S.ui.photoUrl)}" alt="">` : esc(initials);
   root.innerHTML = `<div class="app"><div class="drawer-ov" data-act="drawer"></div>
     <aside class="side" aria-label="Main navigation">
@@ -496,6 +496,7 @@ async function loadMe() {
   const me = await q(sb.from("people").select("*").eq("auth_user_id", S.session.user.id).maybeSingle());
   if (!me) { await sb.auth.signOut(); S.ui.loginError = "Your sign-in is not linked to a college record. Contact the college office."; return; }
   if (!me.is_active) { await sb.auth.signOut(); S.ui.loginError = "Your account has been deactivated. Contact the college office."; return; }
+  if (me.role === "principal" || me.role === "super_admin") { me.realRole = me.role; me.role = "admin"; }
   S.me = me;
   await loadLookups();
   if (me.role === "student") {
@@ -1532,24 +1533,27 @@ ACT["ev-list"] = async t => {
 ACT["ev-csv"] = t => downloadText(`registrations-${safeName(t.dataset.name)}.csv`, toCSV([["Register No", "Name", "Class", "Details"], ...S.data.evList]));
 
 /* ---------- Staff ---------- */
-const ROLE_LABEL = { faculty: "Faculty", hod: "HOD", admin: "Administrator", student: "Student", office: "Office", security: "Gate Security" };
+const ROLE_LABEL = { faculty: "Faculty", hod: "HOD", admin: "Admin", principal: "Principal", super_admin: "Super admin", student: "Student", office: "Office", security: "Gate Security" };
+const PRIV = ["admin", "principal", "super_admin"], isSuper = () => S.me?.realRole === "super_admin";
+const privBlock = id => { const p = byId(L.staff, id); if (p && PRIV.includes(p.role) && p.id !== S.me.id && !isSuper()) { toast("Only the Super admin can change Admin, Principal and Super admin accounts.", "info"); return true; } return false; };
 VIEWS.admin.staff = () => {
   const qq = (S.ui.crudQ || "").toLowerCase(), list = L.staff.filter(p => !qq || (p.full_name + p.email + (byId(L.fprofiles, p.id)?.employee_id || "")).toLowerCase().includes(qq));
   return `${pageHead("Staff", "HODs, faculty and administrators. Set each person's sign-in email and password here.", `<a class="btn btn-ghost" href="#bulk" data-act="ui-go" data-k="bulkTab" data-v="staff">${icon("upload", "sm")} Excel upload</a><a class="btn btn-ghost" href="#passwords">${icon("shield", "sm")} Passwords</a><button class="btn btn-primary" data-act="staff-edit">${icon("plus", "sm")} Add staff member</button>`)}
   ${!L.departments.length ? `<div class="alert info">${icon("info")}<div><p><b>No departments yet.</b> When you add a HOD or faculty member, choose <b>+ Add a new department…</b> in the Department box to create one on the spot, or <a class="link" href="#departments">add departments first</a>.</p></div></div>` : ""}
   <section class="card stack"><div class="row">${searchBox("Search name, email or employee ID")}</div>
-  ${selToolbar("staff", list.filter(p => p.id !== S.me.id && p.role !== "admin").map(p => p.id), L.staff.length)}
-  ${table(["Name", "Role", "Department", "Employee ID", "Account", ""], list.map(p => { const fp = byId(L.fprofiles, p.id); return `<tr style="${p.is_active ? "" : "opacity:.55"}"><td>${p.id !== S.me.id && p.role !== "admin" ? selBox("staff", p.id) : ""}<b>${esc(p.full_name)}</b><div class="faint" style="font-size:.74rem">${p.email ? esc(p.email) : '<span style="color:var(--warn)">No email yet</span>'}${fp ? " · " + esc(fp.designation) : ""}</div></td><td>${badge((p.role === "office" && p.permissions?._title) || ROLE_LABEL[p.role], p.role === "admin" ? "navy" : p.role === "hod" ? "warn" : "info")}</td><td>${esc(deptName(p.department_id))}</td><td class="mono">${esc(fp?.employee_id || "")}</td><td>${!p.is_active ? sbadge("Disabled") : p.auth_user_id ? badge("Can sign in", "ok") : !p.email ? badge("Needs email", "warn") : badge("No password yet", "warn")}</td><td class="r">${p.id === S.me.id ? '<span class="faint">You</span>' : `<div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${p.is_active ? `<button class="btn btn-ghost btn-sm" data-act="pw-one" data-id="${p.id}" aria-label="Set password" title="Set password">${icon("shield", "sm")}</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="staff-view" data-id="${p.id}" aria-label="View profile" title="View profile">${icon("eye", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="staff-edit" data-id="${p.id}" aria-label="Edit">${icon("pencil", "sm")}</button><button class="btn btn-ghost btn-sm del-btn" data-act="person-del" data-id="${p.id}" aria-label="Delete" title="Delete">${icon("trash", "sm")}</button></div>`}</td></tr>`; }), "No staff yet.")}</section>`;
+  ${selToolbar("staff", list.filter(p => p.id !== S.me.id && !PRIV.includes(p.role)).map(p => p.id), L.staff.length)}
+  ${table(["Name", "Role", "Department", "Employee ID", "Account", ""], list.map(p => { const fp = byId(L.fprofiles, p.id); return `<tr style="${p.is_active ? "" : "opacity:.55"}"><td>${p.id !== S.me.id && !PRIV.includes(p.role) ? selBox("staff", p.id) : ""}<b>${esc(p.full_name)}</b><div class="faint" style="font-size:.74rem">${p.email ? esc(p.email) : '<span style="color:var(--warn)">No email yet</span>'}${fp ? " · " + esc(fp.designation) : ""}</div></td><td>${badge((p.role === "office" && p.permissions?._title) || ROLE_LABEL[p.role], PRIV.includes(p.role) ? "navy" : p.role === "hod" ? "warn" : "info")}</td><td>${esc(deptName(p.department_id))}</td><td class="mono">${esc(fp?.employee_id || "")}</td><td>${!p.is_active ? sbadge("Disabled") : p.auth_user_id ? badge("Can sign in", "ok") : !p.email ? badge("Needs email", "warn") : badge("No password yet", "warn")}</td><td class="r">${p.id === S.me.id ? '<span class="faint">You</span>' : `<div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${p.is_active ? `<button class="btn btn-ghost btn-sm" data-act="pw-one" data-id="${p.id}" aria-label="Set password" title="Set password">${icon("shield", "sm")}</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="staff-view" data-id="${p.id}" aria-label="View profile" title="View profile">${icon("eye", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="staff-edit" data-id="${p.id}" aria-label="Edit">${icon("pencil", "sm")}</button><button class="btn btn-ghost btn-sm del-btn" data-act="person-del" data-id="${p.id}" aria-label="Delete" title="Delete">${icon("trash", "sm")}</button></div>`}</td></tr>`; }), "No staff yet.")}</section>`;
 };
-ACT["person-del"] = t => { const p = byId(L.staff, t.dataset.id); if (!p) return; const hodOf = L.departments.filter(d => d.hod_id === p.id).map(d => d.name);
+ACT["person-del"] = t => { const p = byId(L.staff, t.dataset.id); if (!p || privBlock(p.id)) return; const hodOf = L.departments.filter(d => d.hod_id === p.id).map(d => d.name);
   confirmBox(`Delete ${esc(p.full_name)}?`, `This removes ${ROLE_LABEL[p.role] === "HOD" ? "this HOD" : "this staff member"} and their sign-in account permanently.${hodOf.length ? ` They will also be removed as Head of ${esc(hodOf.join(", "))}.` : ""} Classes they teach or advise will show “Not assigned”; attendance and marks they entered are kept. To keep the person but stop sign-in, edit them and set the account to Disabled instead.`, "Delete permanently", async () => { await q(sb.rpc("admin_delete_person", { p_person: p.id })); await reloadLookups(); toast(`${p.full_name} deleted`, "info"); await refresh(); }); };
 ACT["staff-edit"] = t => {
+  if (t.dataset.id && privBlock(t.dataset.id)) return;
   const p = t.dataset.id ? byId(L.staff, t.dataset.id) : {}, fp = p.id ? byId(L.fprofiles, p.id) || {} : {};
   openModal({ title: p.id ? "Edit staff member" : "Add staff member", wide: true, body: `<form id="staff-form" data-form="staff" novalidate class="form-grid"><input type="hidden" name="id" value="${p.id || ""}">
     ${fld({ n: "full_name", l: "Full name", req: true, val: p.full_name || "", ph: "e.g. Dr. R. Lakshmi", attrs: 'minlength="2"' })}
     ${fld({ n: "email", l: "Email (used to sign in)", type: "email", req: false, val: p.email || "", hint: p.auth_user_id ? "Changing it also changes the email they sign in with." : "Needed to sign in. You can add it later." })}
     ${pwField(p)}
-    ${fld({ n: "role", l: "Role", req: true, val: p.role || "faculty", opts: [["faculty", "Faculty"], ["hod", "Head of Department (HOD)"], ["admin", "Administrator"], ["office", "Office staff (Accounts, Librarian, Lab, Stores, Placement…)"], ["security", "Gate security (visitors and gate passes only)"]], attrs: 'data-rolesel="1"' })}
+    ${fld({ n: "role", l: "Role", req: true, val: p.role || "faculty", opts: [["faculty", "Faculty"], ["hod", "Head of Department (HOD)"], ...(isSuper() ? [["admin", "Admin"], ["principal", "Principal"], ["super_admin", "Super admin"]] : PRIV.includes(p.role) ? [[p.role, ROLE_LABEL[p.role]]] : []), ["office", "Office staff (Accounts, Librarian, Lab, Stores, Placement…)"], ["security", "Gate security (visitors and gate passes only)"]], attrs: 'data-rolesel="1"' })}
     <div class="field full" id="perm-box" ${["office", "faculty", "hod"].includes(p.role || "faculty") ? "" : "hidden"}><div class="note-box"><b>What can this person open?</b><span class="hint">Pick the extra pages this person can open, on top of what their role already has. An Office user sees only the pages you allow. "View only" hides every add, edit and delete button.</span><div class="stack" style="margin-top:10px"><div class="perm-row" id="title-row" ${p.role === "office" ? "" : "hidden"}><div><b>Job title</b><small>Picking a title fills in the usual pages. You can still change them.</small></div><select class="input" name="office_title" data-titlesel="1" aria-label="Job title">${[["", "Choose…"], ...OFFICE_PRESETS.map(x => [x[0], x[0]])].map(([k, l]) => `<option value="${esc(k)}" ${(p.permissions?._title || "") === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>${OFFICE_MODULES.map(m => { const cur = p.permissions?.[m.key] || ""; return `<div class="perm-row"><div><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" name="perm_${m.key}" data-permchk="${m.key}" ${cur ? "checked" : ""}><b>${m.label}</b></label><small>${m.desc}</small></div>${m.viewOnly ? `<span class="faint" style="font-size:.78rem">View only</span>` : `<label style="display:flex;gap:6px;align-items:center;font-size:.82rem;white-space:nowrap"><input type="checkbox" name="permfull_${m.key}" ${cur === "manage" ? "checked" : ""} ${cur ? "" : "disabled"}>Can add / change</label>`}</div>`; }).join("")}</div></div></div>
     <div class="field full" id="scope-box" ${p.role === "office" ? "" : "hidden"}><div class="note-box"><b>Which departments does this person handle?</b><span class="hint">Used for student attendance, internal marks and the student list. Tick none to allow every department.</span><div class="stack" style="margin-top:8px">${L.departments.map(d => `<label class="check"><input type="checkbox" name="scope_${d.id}" ${(p.permissions?._depts || []).includes(d.id) ? "checked" : ""}> ${esc(d.name)}</label>`).join("") || '<span class="muted">No departments yet.</span>'}</div></div></div>
     ${fld({ n: "department_id", l: "Department", val: p.department_id || (L.departments.length ? "" : "__new"), opts: [...deptOpts(), ["__new", "+ Add a new department…"]], hint: "Required for HOD and faculty.", attrs: 'data-newdept="1"' })}
@@ -1564,7 +1568,7 @@ ACT["staff-edit"] = t => {
 };
 document.addEventListener("change", e => { if (e.target.dataset?.rolesel) { const bx = document.getElementById("perm-box"); if (bx) bx.hidden = !["office", "faculty", "hod"].includes(e.target.value); const tr = document.getElementById("title-row"); if (tr) tr.hidden = e.target.value !== "office"; const sb2 = document.getElementById("scope-box"); if (sb2) sb2.hidden = e.target.value !== "office"; } if (e.target.dataset?.newdept) { const box = document.getElementById("newdept"); if (box) box.hidden = e.target.value !== "__new"; } });
 FORM.staff = async (v, btn) => {
-  const teach = v.role !== "admin" && v.role !== "office" && v.role !== "security";
+  const teach = !PRIV.includes(v.role) && v.role !== "office" && v.role !== "security";
   const perms = ["office", "faculty", "hod"].includes(v.role) ? Object.fromEntries(OFFICE_MODULES.filter(m => v["perm_" + m.key]).map(m => [m.key, !m.viewOnly && v["permfull_" + m.key] ? "manage" : "view"])) : {};
   const needPages = v.role === "office" && !/Placement|Class in-charge/.test(v.office_title || "");
   if (v.role === "office" && v.office_title) perms._title = v.office_title;
@@ -1586,7 +1590,7 @@ FORM.staff = async (v, btn) => {
   const done = await busyBtn(btn); let id = v.id;
   try {
     if (id) await q(sb.from("people").update(row).eq("id", id)); else id = (await q(sb.from("people").insert(row).select("id").single())).id;
-    if (v.employee_id) await q(sb.from("faculty_profiles").upsert({ person_id: id, employee_id: v.employee_id, designation: v.designation || (v.role === "hod" ? "Head of Department" : v.role === "admin" ? "Administrator" : v.role === "office" ? "Office staff" : "Faculty") }));
+    if (v.employee_id) await q(sb.from("faculty_profiles").upsert({ person_id: id, employee_id: v.employee_id, designation: v.designation || (v.role === "hod" ? "Head of Department" : v.role === "principal" ? "Principal" : v.role === "super_admin" ? "Super admin" : v.role === "admin" ? "Admin" : v.role === "office" ? "Office staff" : "Faculty") }));
     if (v.role === "hod" && v.department_id) await q(sb.from("departments").update({ hod_id: id }).eq("id", v.department_id));
     if (v.role !== "hod") await q(sb.from("departments").update({ hod_id: null }).eq("hod_id", id));
     else await q(sb.from("departments").update({ hod_id: null }).eq("hod_id", id).neq("id", v.department_id || "00000000-0000-0000-0000-000000000000"));
@@ -2402,10 +2406,10 @@ LOAD.admin.passwords = () => need(["students"]);
 function pwTargets(group) {
   const staff = L.staff.filter(p => p.id !== S.me.id).map(p => ({ id: p.id, name: p.full_name, email: p.email, idno: byId(L.fprofiles, p.id)?.employee_id || "", role: p.role, active: p.is_active, account: !!p.auth_user_id, where: deptName(p.department_id) }));
   const studs = (S.data.students || []).map(s => { const p = one(s.person) || {}; return { id: s.person_id, name: p.full_name || "", email: p.email || "", idno: s.register_no, role: "student", active: p.is_active !== false, account: !!p.auth_user_id, where: s.section_id ? sectionLabel(s.section_id) : "", sec: s.section_id }; });
-  if (group === "staff") return staff.filter(p => p.role !== "admin");
+  if (group === "staff") return staff.filter(p => !PRIV.includes(p.role));
   if (group === "faculty") return staff.filter(p => p.role === "faculty");
   if (group === "hod") return staff.filter(p => p.role === "hod");
-  if (group === "admin") return staff.filter(p => p.role === "admin");
+  if (group === "admin") return staff.filter(p => PRIV.includes(p.role));
   if (group === "students") return studs;
   if (group && group.startsWith("sec:")) return studs.filter(s => s.sec === group.slice(4));
   return [...staff, ...studs];
@@ -2453,6 +2457,7 @@ ACT["pw-bulk"] = async t => {
 };
 ACT["pw-sheet"] = () => { const R = S.data.pwResult; saveXlsx(`login-sheet-${TODAY}.xlsx`, [["Name", "Role", "Email (login)", "ID", "Password", "Status"], ...R.items.map(x => [x.name, ROLE_LABEL[x.role] || "", x.email, x.idno || "", x.ok ? x.password : "", x.ok ? "Ready" : "Failed: " + x.error])], "logins"); };
 ACT["pw-one"] = t => {
+  if (t.dataset.id && privBlock(t.dataset.id)) return;
   const p = pwTargets("all").find(x => x.id === t.dataset.id) || { id: t.dataset.id, name: "", email: "" };
   openModal({ title: `Sign-in details · ${esc(p.name)}`, body: `<form id="pw-form" data-form="pwone" novalidate class="stack"><input type="hidden" name="id" value="${p.id}"><input type="hidden" name="old_email" value="${esc(p.email)}">
     ${fld({ n: "email", l: "Sign-in email", type: "email", req: true, val: p.email, hint: "Change it here if the person should use a different email." })}

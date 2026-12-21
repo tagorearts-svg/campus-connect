@@ -493,10 +493,10 @@ function erpPaginate() {
 
 /* ---------- User permissions (admin) ---------- */
 LOAD.admin.permissions = async () => {
-  S.data.permPeople = await q(sb.from("people").select("id,full_name,role,department_id,permissions,is_active,email").in("role", ["admin", "office", "hod", "faculty"]).order("full_name"));
+  S.data.permPeople = await q(sb.from("people").select("id,full_name,role,department_id,permissions,is_active,email").in("role", ["super_admin", "principal", "admin", "office", "hod", "faculty"]).order("full_name"));
 };
 const permBadges = p => {
-  if (p.role === "admin") return badge("Full access to everything", "navy");
+  if (["admin", "principal", "super_admin"].includes(p.role)) return badge("Full access to everything", "navy");
   const own = { hod: "Own department, approvals", faculty: "Own classes, attendance marking", office: "Only the pages granted below" }[p.role];
   const extra = OFFICE_MODULES.map(m => { const v = p.permissions?.[m.key]; return v ? badge(`${m.label}: ${v === "manage" ? "full" : "view"}`, v === "manage" ? "ok" : "info") : ""; }).join(" ");
   const ds = p.role === "office" && Array.isArray(p.permissions?._depts) && p.permissions._depts.length ? ` <span class="muted">· Departments: ${p.permissions._depts.map(i => esc(byId(L.departments, i)?.code || byId(L.departments, i)?.name || "")).join(", ")}</span>` : (p.role === "office" ? ` <span class="muted">· All departments</span>` : "");
