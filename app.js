@@ -3344,7 +3344,7 @@ const myDeptCourse = id => byId(L.courses, id)?.department_id === S.me.departmen
   cs.check = v => { if (k0) k0(v); if (S.me.role === "hod" && !myDeptCourse(v.course_id)) throw new Error("You can add subjects only for your department's courses."); }; }
 { const ca = CRUD.allocations, r0 = ca.rows, k0 = ca.check;
   ca.rows = () => S.me.role === "hod" ? r0().filter(a => deptOfSection(a.section_id) === S.me.department_id) : r0();
-  ca.check = v => { if (k0) k0(v); if (S.me.role === "hod" && deptOfSection(v.section_id) !== S.me.department_id) throw new Error("You can allocate subjects only for your department's classes."); }; }
+  ca.check = v => { if (k0) k0(v); { const ex = L.allocations.find(x => x.section_id === v.section_id && x.subject_id === v.subject_id && x.id !== v._id); if (ex) throw new Error(`${sectionLabel(byId(L.sections, v.section_id))} already has this subject with ${staffName(ex.faculty_id)}. Click Edit on that row to change the teacher, or pick a different class.`); } if (S.me.role === "hod" && deptOfSection(v.section_id) !== S.me.department_id) throw new Error("You can allocate subjects only for your department's classes."); }; }
 const hodNote = what => `<div class="alert info">${icon("info")}<div><p>${what} for <b>${esc(deptName(S.me.department_id))}</b>. ${S.me.department_id ? "" : "You are not linked to a department yet — ask the administrator."}</p></div></div>`;
 LOAD.hod.subjects = async () => {}; LOAD.hod.allocations = async () => {};
 VIEWS.hod.subjects = () => S.me.department_id ? VIEWS.admin.subjects().replace(/<section class="card stack">/, m => hodNote("Subjects of your department's courses") + m) : hodNote("Subjects");
