@@ -4027,7 +4027,7 @@ VIEWS.admin.allocations = () => {
   const list = all.filter(x => (!dF || allocDept(x.a) === dF) && (!yF || String(x.sec.year) === yF) && (!qq || (x.sub.code + x.sub.name + staffName(x.a.faculty_id) + sectionLabel(x.sec)).toLowerCase().includes(qq)));
   const byDept = {}; list.forEach(x => (byDept[allocDept(x.a)] ||= []).push(x));
   const depts = Object.keys(byDept).sort((a, b) => (deptName(a) || "~").localeCompare(deptName(b) || "~"));
-  const head = pageHead("Teaching allocation", "Which faculty member teaches which subject to which class. The same subject code can have a different staff member for each class.", `<button class="btn btn-ghost" data-act="al-xlsx">${icon("download", "sm")} Excel</button><button class="btn btn-primary" data-act="crud-new" data-kind="allocations">${icon("plus", "sm")} Add teaching allocation</button>`);
+  const head = pageHead("Teaching allocation", "Which faculty member teaches which subject to which class. The same subject code can have a different staff member for each class.", `<button class="btn btn-ghost" data-act="al-xlsx">${icon("download", "sm")} Excel</button><button class="btn btn-ghost" data-act="al-multi">${icon("users", "sm")} One staff, many classes</button><button class="btn btn-primary" data-act="crud-new" data-kind="allocations">${icon("plus", "sm")} Add teaching allocation</button>`);
   const filters = `<div class="row" style="gap:8px;flex-wrap:wrap"><select class="input" data-ui="alDept" aria-label="Department" style="max-width:240px"><option value="">All departments</option>${deptOpts().map(([k, l]) => `<option value="${k}" ${dF === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select><select class="input" data-ui="alYear" aria-label="Year" style="max-width:140px"><option value="">All years</option>${[1, 2, 3, 4].map(y => `<option value="${y}" ${yF === String(y) ? "selected" : ""}>${ROMAN[y]} year</option>`).join("")}</select>${searchBox("Search subject, staff or class")}<span class="muted" style="align-self:center">${list.length} allocation${list.length === 1 ? "" : "s"}</span></div>`;
   const act = id => `<td class="r"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn btn-ghost btn-sm" data-act="crud-edit" data-kind="allocations" data-id="${id}">Edit</button><button class="btn btn-ghost btn-sm" data-act="crud-del" data-kind="allocations" data-id="${id}" aria-label="Delete">${icon("trash", "sm")}</button></div></td>`;
   const blocks = depts.map(d => {
@@ -5241,3 +5241,29 @@ ACT["late-xlsx"] = () => {
   saveXlsx(`student-late-register-${S.ui.lFrom}-to-${S.ui.lTo}.xlsx`, [["Date", "Time", "Roll No", "Name", "Department", "Year", "Class"], ...rows.map(r => [r.late_date, lateT(r.scanned_at), r.roll_no, r.student_name, r.department_id ? deptName(r.department_id) : "", r.year ? ROMAN[r.year] || r.year : "", r.class_label || ""])], "Late register");
 };
 ACT["late-del"] = t => confirmBox("Delete this late entry?", "It is removed from the register for good.", "Delete", async () => { await q(sb.from("student_late_entries").delete().eq("id", t.dataset.id)); toast("Entry deleted"); await refresh(); });
+
+
+/* ---------- One staff member for the same subject in many classes ---------- */
+const almultiClasses = subId => {
+  const sub = byId(L.subjects, subId); if (!sub) return `<span class="muted">Choose a subject to see its classes.</span>`;
+  const taken = new Set(L.allocations.filter(a => a.subject_id === subId).map(a => a.section_id));
+  const secs = L.sections.filter(x => x.course_id === sub.course_id);
+  return secs.length ? secs.map(x => `<label class="check" style="${taken.has(x.id) ? "opacity:.5" : ""}"><input type="checkbox" name="sec_${x.id}" ${taken.has(x.id) ? "disabled" : ""}> ${esc(sectionLabel(x))}${taken.has(x.id) ? ` <span class="muted">· already has ${esc(staffName(L.allocations.find(a => a.subject_id === subId && a.section_id === x.id)?.faculty_id))}</span>` : ""}</label>`).join("") : `<span class="muted">No classes for this course yet.</span>`;
+};
+ACT["al-multi"] = () => {
+  const dep = S.me.role === "hod" ? S.me.department_id : "", subs = L.subjects.filter(x => !dep || byId(L.courses, x.course_id)?.department_id === dep).sort((a, b) => a.code.localeCompare(b.code)), t = teacherOpts();
+  openModal({ title: "One staff member, many classes", body: `<form id="almulti-form" data-form="almulti" novalidate class="form-grid">
+    <div class="field full"><label for="am-f">Staff member</label><select class="input" id="am-f" name="faculty_id"><option value="">Select…</option>${t.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}</select></div>
+    <div class="field full"><label for="am-s">Subject</label><select class="input" id="am-s" name="subject_id" data-almulti="1"><option value="">Select…</option>${subs.map(x => `<option value="${x.id}">${esc(`${x.code} – ${x.name} (${byId(L.courses, x.course_id)?.code || ""}, Sem ${x.semester})`)}</option>`).join("")}</select></div>
+    <div class="field full"><label>Classes this staff member teaches</label><div class="stack" id="am-secs">${almultiClasses("")}</div><span class="hint">Tick every class. Classes that already have a teacher for this subject are greyed out; edit those from the list.</span></div></form>`,
+    foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="almulti-form" data-busy="Saving…">Save</button>` });
+};
+document.addEventListener("change", e => { if (e.target.dataset?.almulti) { const b = document.getElementById("am-secs"); if (b) b.innerHTML = almultiClasses(e.target.value); } });
+FORM.almulti = async v => {
+  if (!v.faculty_id) throw new Error("Choose the staff member.");
+  if (!v.subject_id) throw new Error("Choose the subject.");
+  const rows = Object.keys(v).filter(k => k.startsWith("sec_") && v[k]).map(k => ({ section_id: k.slice(4), subject_id: v.subject_id, faculty_id: v.faculty_id }));
+  if (!rows.length) throw new Error("Tick at least one class.");
+  await q(sb.from("class_subjects").insert(rows)); await reloadLookups(); closeModal();
+  toast(`${staffName(v.faculty_id)} added to ${rows.length} class${rows.length === 1 ? "" : "es"}`); await refresh();
+};

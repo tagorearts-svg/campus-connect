@@ -1086,3 +1086,7 @@ tbody tr:hover td{background:#FAF9F6}
   .page-head h1{font-size:1.5rem}
   .card{padding:16px}
 }
+
+/* tick-box rows in forms */
+label.check{display:flex;gap:8px;align-items:center;font-weight:400;cursor:pointer;padding:2px 0}
+label.check input{width:auto;margin:0}
