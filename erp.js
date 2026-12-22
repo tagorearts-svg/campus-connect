@@ -209,10 +209,13 @@ const kpi = (label, value, sub, ic, href, tn = "") => `<a class="card kpi ${tn}"
 /* Mon..Sun averages for a month, from real attendance rows. null = no data for that weekday. */
 const WK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], wkIdx = d => (new Date(d + "T00:00:00").getDay() + 6) % 7;
 const erpMonthRange = off => { const f = new Date(NOW.getFullYear(), NOW.getMonth() + off, 1), l = off ? new Date(NOW.getFullYear(), NOW.getMonth() + off + 1, 0) : NOW; return [iso(f), iso(l)]; };
+let ERP_FAST_OFF = false;
 async function erpWeekly(off) {
   const [from, to] = erpMonthRange(off), days = []; for (let d = new Date(from + "T00:00:00"); iso(d) <= to; d.setDate(d.getDate() + 1)) days.push(iso(d));
+  /* One query for the whole month when the database function exists; otherwise count day by day (slow). */
+  const fast = async () => { const r = await sb.rpc("dash_att_days", { p_from: from, p_to: to }); if (r.error) { ERP_FAST_OFF = true; return null; } return (r.data || []).filter(x => Number(x.total)).map(x => ({ d: x.d, all: Number(x.total), present: Number(x.present) })); };
   const [stuDays, staffRows] = await Promise.all([
-    erpSafe((async () => { const out = []; for (let i = 0; i < days.length; i += 10) out.push(...await Promise.all(days.slice(i, i + 10).map(async d => { const all = await erpCount(d); return all ? { d, all, present: await erpCount(d, ["present", "on_duty"]) } : null; }))); return out.filter(Boolean); })()),
+    erpSafe((async () => { if (!ERP_FAST_OFF) { const f = await fast(); if (f) return f; } const out = []; for (let i = 0; i < days.length; i += 10) out.push(...await Promise.all(days.slice(i, i + 10).map(async d => { const all = await erpCount(d); return all ? { d, all, present: await erpCount(d, ["present", "on_duty"]) } : null; }))); return out.filter(Boolean); })()),
     erpSafe(fetchAll(() => sb.from("staff_attendance").select("on_date,status").gte("on_date", from).lte("on_date", to))),
   ]);
   const agg = (items, fn) => WK.map((_, w) => { const v = items.filter(x => wkIdx(fn.d(x)) === w).map(fn.p).filter(p => p != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; });
@@ -221,25 +224,32 @@ async function erpWeekly(off) {
   if (staffRows) { const by = {}; staffRows.forEach(r => (by[r.on_date] ||= []).push(r)); const list = Object.entries(by).map(([d, rs]) => ({ d, p: pct(rs.filter(r => ["present", "half", "od"].includes(r.status)).length, rs.length) })); staff = agg(list, { d: x => x.d, p: x => x.p }); }
   return { stu, staff };
 }
-async function erpDashData() {
+/* Redraw the dashboard as each piece arrives, at most a few times a second. */
+let _dashT = null;
+const dashTick = () => { clearTimeout(_dashT); _dashT = setTimeout(() => { if (S.me && S.route === "dashboard" && S.me.role === "admin") rerender(); }, 150); };
+function erpDashData() {
   const since = new Date(NOW); since.setDate(since.getDate() - 30); const sinceIso = since.toISOString(), prev = new Date(NOW); prev.setDate(prev.getDate() - 10);
   const cnt = role => erpSafe(sb.from("people").select("id", { count: "exact", head: true }).in("role", role).gte("created_at", sinceIso).then(r => r.error ? null : r.count));
-  const [wk, fees, newStu, newStaff, staffAtt, lastAdm, lastAtt, lastFee] = await Promise.all([
-    erpWeekly(0),
-    erpSafe(fetchAll(() => sb.from("fee_records").select("amount,status,due_date"))),
-    cnt(["student"]), cnt(["faculty", "hod"]),
-    erpSafe(fetchAll(() => sb.from("staff_attendance").select("on_date,status").gte("on_date", iso(prev)).lte("on_date", TODAY))),
-    erpSafe(q(sb.from("people").select("full_name,created_at,department_id").eq("role", "student").order("created_at", { ascending: false }).limit(1))),
-    erpSafe(q(sb.from("attendance").select("date,period,updated_at").order("updated_at", { ascending: false }).limit(1))),
-    erpSafe(q(sb.from("fee_records").select("amount,fee_head,updated_at,paid_on,student:people!fee_records_student_id_fkey(full_name)").eq("status", "paid").order("updated_at", { ascending: false }).limit(1))),
+  const D = S.data.dash = S.data.dash || { wk: {}, act: {} };
+  const put = (p, fn) => erpSafe(p).then(v => { fn(v); dashTick(); });
+  return Promise.all([
+    put(erpWeekly(0), v => { D.wk[0] = v; }),
+    put(fetchAll(() => sb.from("fee_records").select("amount,status,due_date")), v => { D.fees = v; }),
+    put(cnt(["student"]), v => { D.newStu = v; }), put(cnt(["faculty", "hod"]), v => { D.newStaff = v; }),
+    put(fetchAll(() => sb.from("staff_attendance").select("on_date,status").gte("on_date", iso(prev)).lte("on_date", TODAY)), v => { D.staffAtt = v; }),
+    put(q(sb.from("people").select("full_name,created_at,department_id").eq("role", "student").order("created_at", { ascending: false }).limit(1)), v => { D.act.lastAdm = v; }),
+    put(q(sb.from("attendance").select("date,period,updated_at").order("updated_at", { ascending: false }).limit(1)), v => { D.act.lastAtt = v; }),
+    put(q(sb.from("fee_records").select("amount,fee_head,updated_at,paid_on,student:people!fee_records_student_id_fkey(full_name)").eq("status", "paid").order("updated_at", { ascending: false }).limit(1)), v => { D.act.lastFee = v; }),
   ]);
-  S.data.dash = { wk: { 0: wk }, fees, newStu, newStaff, staffAtt, act: { lastAdm, lastAtt, lastFee } };
 }
+/* Open the dashboard at once: wait only for the head counts, then fill in the rest in the background. */
 LOAD.admin.dashboard = async () => {
   S.ui.logDate = TODAY; S.ui.wkMonth ||= 0;
-  await Promise.all([need(["counts"]), erpDashData(), ...["notices", "events", "logins", "report", "staffLeaves", "reqPending"].map(k => erpSafe(need([k]))),
-    erpSafe(q(sb.from("password_resets").select("id,code,created_at,expires_at,attempts,people(full_name,role,email)").is("used_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }))).then(r => { S.data.resets = r; })]);
+  if (!S.data.counts) await erpSafe(need(["counts"]));
   S.ui.wkMonth = 0;
+  const bg = [erpDashData(), ...["counts", "notices", "events", "logins", "report", "staffLeaves", "reqPending"].map(k => erpSafe(need([k])).then(dashTick)),
+    erpSafe(q(sb.from("password_resets").select("id,code,created_at,expires_at,attempts,people(full_name,role,email)").is("used_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }))).then(r => { S.data.resets = r; dashTick(); })];
+  Promise.all(bg).catch(() => {});
 };
 document.addEventListener("change", async e => {
   const el = e.target.closest?.("[data-sel]"); if (!el) return;
@@ -302,7 +312,7 @@ VIEWS.admin.dashboard = () => {
   const inRange = f => fr === "all" || (f.due_date >= `${y0}-06-01` && f.due_date <= `${y0 + 1}-05-31`);
   const fset = (fees || []).filter(inRange), col = fset.filter(f => f.status === "paid").reduce((a, f) => a + Number(f.amount), 0), pen = fset.filter(f => f.status === "due").reduce((a, f) => a + Number(f.amount), 0), tot = col + pen;
   const P = tot ? Math.round(col / tot * 100) : 0, CIR = 2 * Math.PI * 52;
-  const donut = !fees ? noData("Fee records could not be loaded.", "alert") : !tot ? noData("No fee records for this period.", "wallet") : `<div class="fee-wrap"><div class="donut"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#F28A25" stroke-width="14"/><circle cx="60" cy="60" r="52" fill="none" stroke="#0866EA" stroke-width="14" stroke-dasharray="${CIR * col / tot} ${CIR}"/></svg><div class="donut-c"><b>${P}%</b><span>Collected</span></div></div>
+  const donut = fees === undefined ? noData("Loading…") : !fees ? noData("Fee records could not be loaded.", "alert") : !tot ? noData("No fee records for this period.", "wallet") : `<div class="fee-wrap"><div class="donut"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#F28A25" stroke-width="14"/><circle cx="60" cy="60" r="52" fill="none" stroke="#0866EA" stroke-width="14" stroke-dasharray="${CIR * col / tot} ${CIR}"/></svg><div class="donut-c"><b>${P}%</b><span>Collected</span></div></div>
     <div class="fee-leg"><div><i style="background:#0866EA"></i><span>Collected</span><b>${inr(col)}</b></div><div><i style="background:#F28A25"></i><span>Pending</span><b>${inr(pen)}</b></div><div><i style="background:#06245A"></i><span>Total Fee</span><b>${inr(tot)}</b></div></div></div>`;
 
   const evs = (S.data.events || []).filter(e => e.event_date >= TODAY).slice(0, 3);
@@ -314,8 +324,8 @@ VIEWS.admin.dashboard = () => {
       <div class="wb-mid"><span class="wb-pill">${greet()}</span><em>Welcome Back,</em><h1>${nm}</h1><p>Administrator – ${coll}</p></div>
       <div class="wb-quote"><span>Knowledge</span><span>Builds a Better Tomorrow...</span><i></i></div></section>
   <div class="stats">
-    ${stat("blue", "cap", c.student ?? "–", "Total Students", trend(c.student, (c.student || 0) - (D.newStu || 0)).replace("Compared with the earlier figure", `${D.newStu} added in the last 30 days`), "#students")}
-    ${stat("green", "users", staffN, "Total Staff", trend(staffN, staffN - (D.newStaff || 0)).replace("Compared with the earlier figure", `${D.newStaff} added in the last 30 days`), "#staff")}
+    ${stat("blue", "cap", c.student ?? "–", "Total Students", trend(c.student, (c.student || 0) - (D.newStu || 0)).replace("Compared with the earlier figure", `${D.newStu ?? 0} added in the last 30 days`), "#students")}
+    ${stat("green", "users", staffN, "Total Staff", trend(staffN, staffN - (D.newStaff || 0)).replace("Compared with the earlier figure", `${D.newStaff ?? 0} added in the last 30 days`), "#staff")}
     ${stat("purple", "calck", bio ? today.present : "–", "Staff Present Today", bio && prevPresent ? trend(today.present, prevPresent).replace("Compared with the earlier figure", "Compared with the last day with a record") : "", "#staffatt")}
     ${stat("orange", "rupee", fees ? inr(pendingAmt) : "–", "Pending Fees", "", "#fees")}
   </div>
