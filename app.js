@@ -4522,8 +4522,9 @@ OFFICE_MODULES.push(
   { key: "attendance", label: "Class attendance", desc: "Attendance overview of every class. Full access also opens Edit Attendance.", group: "Office", managePages: [["attedit", "Edit Attendance", "check"]], pages: [["attendance", "Class Attendance", "check"]] });
 OFFICE_MODULES.push({ key: "settings", label: "College settings", desc: "College name, academic year, Day Order calendar and attendance rules. Full access can change them.", group: "Setup", pages: [["settings-page", "College Settings", "building"]] });
 OFFICE_MODULES.push({ key: "holidays", label: "Holidays", desc: "Holiday list. Full access can add and remove holidays.", group: "Setup", pages: [["holidays", "Holidays", "calendar"]] });
-OFFICE_MODULES.push({ key: "mark_attendance", label: "Mark and edit student attendance", desc: "Mark or change daily attendance for classes in the chosen departments.", group: "People", viewOnly: true, onLabel: "Allowed", pages: [["mark", "Mark Attendance", "check"]] });
-LOAD.office.mark = LOAD.faculty.mark; VIEWS.office.mark = VIEWS.faculty.mark;
+OFFICE_MODULES.push({ key: "mark_attendance", label: "Mark and edit student attendance", desc: "See the Mark Attendance page. Full access can save and change attendance for classes in the chosen departments.", group: "People", pages: [["mark", "Mark Attendance", "check"]] });
+LOAD.office.mark = LOAD.faculty.mark;
+VIEWS.office.mark = () => { let h = VIEWS.faculty.mark(); if (!canManage("mark_attendance")) h = h.replace(/data-act="att-(save|cycle|all)"/g, 'data-act="noop" disabled').replace('<section class="card stack"><div class="row between">', '<div class="alert info">' + icon("info") + '<div><p>You can view this page. Ask the administrator for "Can add / change" to save attendance.</p></div></div><section class="card stack"><div class="row between">'); return h; };
 LOAD.office.myatt = LOAD.faculty.myatt; VIEWS.office.myatt = VIEWS.faculty.myatt;
 OFFICE_MODULES.push({ key: "internal_marks", label: "Internal marks", desc: "See internal marks of the chosen departments. Full access can enter and change marks.", group: "People", pages: [["marks", "Internal Marks", "pencil"]] });
 OFFICE_MODULES.forEach(m => { m.group = m.group || MOD_GROUP[m.key] || "Your pages"; });
@@ -5320,3 +5321,5 @@ NAV.admin[0][1].push(["myatt", "My Attendance", "check"]);
 });
 NAV.security[0][1].push(["myleave", "Leave request", "file"], ["attreq", "Attendance request", "file"]);
 { const _on = officeNav; officeNav = function () { _on(); NAV.office[0][1].push(["myleave", "Leave request", "file"], ["attreq", "Attendance request", "file"]); }; officeNav(); }
+
+{ const _as = ACT["att-save"]; ACT["att-save"] = function (t) { if (S.me?.role === "office" && !canManage("mark_attendance")) { toast("You have view-only access to attendance.", "info"); return; } return _as.apply(this, arguments); }; }
