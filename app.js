@@ -3968,11 +3968,15 @@ function extraNav() {
 LOAD.office = LOAD.office || {}; VIEWS.office = VIEWS.office || {};
 LOAD.office.fees = LOAD.admin.fees;
 VIEWS.office.fees = () => VIEWS.admin.fees();
+LOAD.office.dashboard = async () => { await need(["notices", "events"]).catch(() => {}); };
 VIEWS.office.dashboard = () => {
-  const mods = OFFICE_MODULES.filter(m => canView(m.key)), hr = new Date().getHours(), greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
-  return `<section class="ad-hero"><div class="ad-top"><div><span class="ad-live"><i></i>Live · ${new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" })}</span><h1>${greet}, ${esc(firstName(S.me.full_name))}</h1><p>${esc(S.settings.college_name)} · Office access</p></div></div>
-    <div class="ad-kpis">${mods.map((m, i) => `<a class="ad-kpi" style="--i:${i};text-decoration:none;color:inherit" href="#${m.pages[0][0]}"><div class="ad-kh"><span class="ad-ki">${icon(m.pages[0][2])}</span><small>${m.label}</small></div><div class="ad-kv"><b style="font-size:1.15rem">${PERM_LBL[permOf(m.key)]}</b></div><span class="ad-ks">Open ${m.pages[0][1]}</span></a>`).join("")}</div></section>
+  const mods = OFFICE_MODULES.filter(m => canView(m.key));
+  const nm = esc(S.me.full_name), coll = esc(S.settings.college_name || "Tagore College of Arts and Science");
+  return `<section class="wb"><div class="wb-photo">${campusSvg}<img src="campus.jpg" alt="" onerror="this.remove()"></div>
+      <div class="wb-mid"><span class="wb-pill">${greet()}</span><em>Welcome Back,</em><h1>${nm}</h1><p>${esc(S.me.permissions?._title || "Office staff")} – ${coll}</p></div>
+      <div class="wb-quote"><span>Knowledge</span><span>Builds a Better Tomorrow...</span><i></i></div></section>
   ${mods.length ? "" : `<div class="alert warn">${icon("alert")}<div><p>No pages have been given to your account yet. Please ask the administrator.</p></div></div>`}
+  ${typeof feedTop === "function" ? feedTop() : ""}
   ${typeof quickLinks === "function" ? quickLinks() : ""}`;
 };
 
