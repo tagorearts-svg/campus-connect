@@ -462,8 +462,8 @@ html,body{overflow-x:clip}
   .tbl-wrap.cards.t2 td:nth-child(2)::before{display:none}
   .tbl-wrap.cards.t2 td:first-child{order:0;justify-content:space-between;text-align:right;font-size:inherit;padding-bottom:5px;margin-bottom:0;border-bottom:0}
   .tbl-wrap.cards.t2 td:first-child::before{display:block}
-  .row:has(> [data-act="att-save"]){position:sticky;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:5;padding:8px 0;justify-content:stretch!important}
-  .row:has(> [data-act="att-save"]) .btn{width:100%}
+  .content .row.save-bar{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:5;padding:8px 0;justify-content:stretch!important}
+  .content .row.save-bar .btn{width:100%}
   .tabs{scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
   .tabs button{padding:12px 14px}
   .sa-wrap,.tbl-wrap:not(.cards){-webkit-overflow-scrolling:touch}

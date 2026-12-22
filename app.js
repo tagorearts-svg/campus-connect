@@ -1192,7 +1192,7 @@ VIEWS.faculty.mark = () => {
   <section class="card stack"><div class="row between"><div><b>${P}</b> present · <b>${r.length - P}</b> absent · ${r.length} students</div>
     <div class="row"><button class="btn btn-ghost btn-sm" data-act="att-all" data-v="present">All present</button><button class="btn btn-ghost btn-sm" data-act="att-all" data-v="absent">All absent</button></div></div>
     ${r.length ? `<div class="att-grid">${r.map((s, i) => { const v = st[s.id] || "present"; return `<button class="att-st ${v === "absent" ? "a" : v === "on_duty" ? "od" : "p"}" data-act="att-cycle" data-id="${s.id}" aria-label="${esc(s.name)}: ${stLabel(v)}"><b>${i + 1}</b><span>${esc(s.name)}</span><small>${s.roll ? "Roll " + esc(s.roll) + " · " : ""}${stLabel(v)}</small></button>`; }).join("")}</div>
-    <div class="row" style="justify-content:flex-end"><button class="btn btn-primary" data-act="att-save" ${warn ? "disabled" : ""}>${icon("ok", "sm")} Save attendance</button></div>` : empty("No active students in this class yet.")}
+    <div class="row save-bar" style="justify-content:flex-end"><button class="btn btn-primary" data-act="att-save" ${warn ? "disabled" : ""}>${icon("ok", "sm")} Save attendance</button></div>` : empty("No active students in this class yet.")}
   </section>`;
 };
 ACT["att-cycle"] = t => { const order = ["present", "absent", "on_duty"], cur = S.ui.mState[t.dataset.id] || "present"; S.ui.mState[t.dataset.id] = order[(order.indexOf(cur) + 1) % 3]; rerender(); };
