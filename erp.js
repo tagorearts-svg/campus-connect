@@ -10,7 +10,7 @@
 const ERP_GROUPS = [
   ["Dashboard", "home", ["dashboard"], "MAIN MENU"],
   ["Student Management", "cap", ["students", "bulk"], "MAIN MENU"],
-  ["Staff Management", "users", ["staff", "staffleave"], "MAIN MENU"],
+  ["Staff Management", "users", ["staff", "staffleave", "myatt"], "MAIN MENU"],
   ["Academics", "book", ["departments", "courses", "sections", "subjects", "allocations", "timetables", "holidays", "library", "lab"], "MAIN MENU"],
   ["Attendance", "check", ["attendance", "attedit", "staffatt", "attreqs", "latereport"], "MAIN MENU"],
   ["Fees & Finance", "wallet", ["fees"], "MAIN MENU"],

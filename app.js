@@ -3945,7 +3945,7 @@ const PERM_LBL = { view: "View only", manage: "Full access" };
 const grantedGroups = (skip = new Set(), pre = "") => { const g = {}; OFFICE_MODULES.filter(m => canView(m.key)).forEach(m => m.pages.forEach(p => { if (!skip.has(p[0])) (g[pre + (m.group || "Your pages")] ||= []).push(p); })); return Object.entries(g); };
 function officeNav() {
   const groups = grantedGroups();
-  NAV.office = [["Overview", [["dashboard", "Dashboard", "home"], ["myatt", "My Attendance", "check"]]], ...groups];
+  NAV.office = [["Overview", [["dashboard", "Dashboard", "home"], ["myatt", "My Attendance", "check"], ["notices", "Circulars", "mega"], ["events", "Events", "star"]]], ...groups];
   BOTTOM.office = ["dashboard", ...groups.flatMap(g => g[1]).slice(0, 3).map(p => p[0])];
 }
 officeNav();
@@ -5279,3 +5279,25 @@ FORM.almulti = async v => {
   await q(sb.from("class_subjects").insert(rows)); await reloadLookups(); closeModal();
   toast(`${staffName(v.faculty_id)} added to ${rows.length} class${rows.length === 1 ? "" : "es"}`); await refresh();
 };
+
+
+/* ---------- Every staff member: My Attendance, Circulars and Events ---------- */
+LOAD.staffEv = () => need(["events"]);
+const viewStaffEvents = () => {
+  const cat = S.ui.evCat || "all", all = S.data.events || [];
+  const list = [...all.filter(e => e.event_date >= TODAY).sort((a, b) => a.event_date.localeCompare(b.event_date)), ...all.filter(e => e.event_date < TODAY).sort((a, b) => b.event_date.localeCompare(a.event_date))].filter(e => cat === "all" || e.category === cat);
+  return `${pageHead("College events", "Upcoming and past events of the college.")}
+  ${chips("evCat", [["all", "All events"], ["Cultural", "Cultural"], ["NSS", "NSS"], ["Sports", "Sports"], ["Technical", "Technical"], ["Academic", "Academic"]], cat)}
+  ${list.length ? `<div class="grid g2">${list.map(e => `<section class="card stack"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><div class="date-tile"><b>${parseISO(e.event_date).getDate()}</b><span>${parseISO(e.event_date).toLocaleDateString("en-IN", { month: "short" })}</span></div><div style="flex:1;min-width:0"><div class="row" style="gap:6px">${badge(e.category, EV_TONE[e.category])}${e.event_date < TODAY ? badge("Completed", "plain") : ""}</div><h3 style="margin-top:6px">${esc(e.title)}</h3><div class="muted" style="font-size:.8rem;margin-top:2px">${e.venue ? esc(e.venue) : ""}</div></div></div>
+    ${e.description ? `<p style="font-size:.86rem;white-space:pre-wrap">${esc(e.description)}</p>` : ""}${typeof mediaOf === "function" && mediaOf(e).length ? mediaGallery(mediaOf(e)) : ""}</section>`).join("")}</div>` : `<section class="card">${empty("No events to show.", "star")}</section>`}`;
+};
+["faculty", "hod", "office", "security"].forEach(r => {
+  LOAD[r].events = () => (r !== "security" && canView("events") && LOAD.admin.events ? LOAD.admin.events() : LOAD.staffEv());
+  VIEWS[r].events = () => (r !== "security" && canView("events") && VIEWS.admin.events ? VIEWS.admin.events() : viewStaffEvents());
+});
+["office", "security"].forEach(r => { VIEWS[r].notices = viewNotices; LOAD[r].notices = () => need(["notices"]); });
+["security", "admin"].forEach(r => { LOAD[r].myatt = LOAD.faculty.myatt; VIEWS[r].myatt = VIEWS.faculty.myatt; });
+NAV.faculty[0][1].push(["events", "Events", "star"]);
+NAV.hod[0][1].push(["events", "Events", "star"]);
+NAV.security[0][1].push(["myatt", "My Attendance", "check"], ["notices", "Circulars", "mega"], ["events", "Events", "star"]);
+NAV.admin[0][1].push(["myatt", "My Attendance", "check"]);
