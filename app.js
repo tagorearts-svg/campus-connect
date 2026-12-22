@@ -378,7 +378,7 @@ const NAV = {
 NAV.office = [["Overview", [["dashboard", "Dashboard", "home"]]]];
 NAV.security = [["Gate", [["dashboard", "Gate", "shield"], ["visitors", "Visitors", "users"]]]];
 const BOTTOM = { security: ["dashboard", "visitors"], office: ["dashboard"], student: ["dashboard", "attendance", "timetable", "notices"], faculty: ["dashboard", "mark", "approvals", "timetable"], hod: ["dashboard", "students", "mark", "approvals"], admin: ["dashboard", "students", "staff", "circulars"] };
-const navItems = role => NAV[role].flatMap(g => g[1]);
+const navItems = role => navG(role).flatMap(g => g[1]);
 const navLabel = (role, r) => (navItems(role).find(x => x[0] === r) || [r, "Page"])[1];
 const VIEWS = { student: {}, faculty: {}, hod: {}, admin: {}, office: {}, security: {} };
 const LOAD = { student: {}, faculty: {}, hod: {}, admin: {}, office: {}, security: {} };
@@ -387,9 +387,9 @@ const AFTER = [];
 /* sidebar: long menus (admin) fold into groups that open and close */
 function navHtml(role) {
   const links = its => its.map(([r, l, ic]) => `<a href="#${r}" ${r === S.route ? 'aria-current="page"' : ""}>${icon(ic)}<span>${l}</span></a>`).join("");
-  if (navItems(role).length <= 14) return NAV[role].map(([g, its]) => `<div class="nav-label">${g}</div>` + links(its)).join("");
+  if (navItems(role).length <= 14) return navG(role).map(([g, its]) => `<div class="nav-label">${g}</div>` + links(its)).join("");
   const st = (S.ui.navOpen ||= {});
-  return NAV[role].map(([g, its]) => { const open = st[g] ?? its.some(x => x[0] === S.route); return `<div class="nav-grp ${open ? "open" : ""}"><button type="button" class="nav-label nav-toggle" data-act="nav-g" data-g="${esc(g)}" aria-expanded="${open}"><span>${g}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="nav-items"><div class="nav-in">${links(its)}</div></div></div>`; }).join("");
+  return navG(role).map(([g, its]) => { const open = st[g] ?? its.some(x => x[0] === S.route); return `<div class="nav-grp ${open ? "open" : ""}"><button type="button" class="nav-label nav-toggle" data-act="nav-g" data-g="${esc(g)}" aria-expanded="${open}"><span>${g}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="nav-items"><div class="nav-in">${links(its)}</div></div></div>`; }).join("");
 }
 
 /* ---------- Render ---------- */
@@ -483,7 +483,7 @@ ACT.logout = () => confirmBox("Sign out?", "You will return to the sign-in page.
 ACT.more = () => {
   const role = S.me.role;
   $("#sheet-root").innerHTML = `<div class="overlay" data-act="close-sheet" style="place-items:end stretch;padding:0"></div><div class="sheet" role="dialog" aria-label="All pages"><div class="row between"><h3>All pages</h3><button class="icon-btn" data-act="close-sheet" aria-label="Close">${icon("x")}</button></div>
-  ${NAV[role].map(([g, its]) => `<div class="sheet-g">${esc(g)}</div><div class="sheet-grid">${its.map(([r, l, ic]) => `<a href="#${r}" ${r === S.route ? 'aria-current="page"' : ""}>${icon(ic, "lg")}<span>${l}</span></a>`).join("")}</div>`).join("")}
+  ${navG(role).map(([g, its]) => `<div class="sheet-g">${esc(g)}</div><div class="sheet-grid">${its.map(([r, l, ic]) => `<a href="#${r}" ${r === S.route ? 'aria-current="page"' : ""}>${icon(ic, "lg")}<span>${l}</span></a>`).join("")}</div>`).join("")}
   <button class="btn btn-ghost btn-block" style="margin-top:14px" data-act="logout">${icon("logout")} Sign out</button></div>`;
 };
 ACT["close-sheet"] = () => { $("#sheet-root").innerHTML = ""; };
@@ -1555,6 +1555,7 @@ ACT["staff-edit"] = t => {
     ${pwField(p)}
     ${fld({ n: "role", l: "Role", req: true, val: p.role || "faculty", opts: [["faculty", "Faculty"], ["hod", "Head of Department (HOD)"], ...(isSuper() ? [["admin", "Admin"], ["principal", "Principal"], ["super_admin", "Super admin"]] : PRIV.includes(p.role) ? [[p.role, ROLE_LABEL[p.role]]] : []), ["office", "Office staff (Accounts, Librarian, Lab, Stores, Placement…)"], ["security", "Gate security (visitors and gate passes only)"]], attrs: 'data-rolesel="1"' })}
     <div class="field full" id="perm-box" ${["office", "faculty", "hod"].includes(p.role || "faculty") ? "" : "hidden"}><div class="note-box"><b>What can this person open?</b><span class="hint">Pick the extra pages this person can open, on top of what their role already has. An Office user sees only the pages you allow. "View only" hides every add, edit and delete button.</span><div class="stack" style="margin-top:10px"><div class="perm-row" id="title-row" ${p.role === "office" ? "" : "hidden"}><div><b>Job title</b><small>Picking a title fills in the usual pages. You can still change them.</small></div><select class="input" name="office_title" data-titlesel="1" aria-label="Job title">${[["", "Choose…"], ...OFFICE_PRESETS.map(x => [x[0], x[0]])].map(([k, l]) => `<option value="${esc(k)}" ${(p.permissions?._title || "") === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>${OFFICE_MODULES.map(m => { const cur = p.permissions?.[m.key] || ""; return `<div class="perm-row"><div><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" name="perm_${m.key}" data-permchk="${m.key}" ${cur ? "checked" : ""}><b>${m.label}</b></label><small>${m.desc}</small></div>${m.viewOnly ? `<span class="faint" style="font-size:.78rem">View only</span>` : `<label style="display:flex;gap:6px;align-items:center;font-size:.82rem;white-space:nowrap"><input type="checkbox" name="permfull_${m.key}" ${cur === "manage" ? "checked" : ""} ${cur ? "" : "disabled"}>Can add / change</label>`}</div>`; }).join("")}</div></div></div>
+    <div class="field full" id="own-box" ${["faculty", "hod", "office", "security"].includes(p.role || "faculty") ? "" : "hidden"}><div class="note-box"><b>Pages in this person's own menu</b><span class="hint">Tick the pages this person sees after signing in. Untick to hide one.</span><div class="stack" style="margin-top:8px">${OWN_PAGES.map(([k, l, d]) => `<label class="check"><input type="checkbox" name="own_${k}" data-own="1" ${((Array.isArray(p.permissions?._own) ? p.permissions._own : OWN_DEFAULT[p.role || "faculty"] || []).includes(k)) ? "checked" : ""}> <span><b>${l}</b> <span class="muted">· ${d}</span></span></label>`).join("")}</div></div></div>
     <div class="field full" id="scope-box" ${p.role === "office" ? "" : "hidden"}><div class="note-box"><b>Which departments does this person handle?</b><span class="hint">Used for student attendance, internal marks and the student list. Tick none to allow every department.</span><div class="stack" style="margin-top:8px">${L.departments.map(d => `<label class="check"><input type="checkbox" name="scope_${d.id}" ${(p.permissions?._depts || []).includes(d.id) ? "checked" : ""}> ${esc(d.name)}</label>`).join("") || '<span class="muted">No departments yet.</span>'}</div></div></div>
     ${fld({ n: "department_id", l: "Department", val: p.department_id || (L.departments.length ? "" : "__new"), opts: [...deptOpts(), ["__new", "+ Add a new department…"]], hint: "Required for HOD and faculty.", attrs: 'data-newdept="1"' })}
     <div class="field full" id="newdept" ${p.department_id || L.departments.length ? "hidden" : ""}><div class="note-box"><b>New department</b><span class="hint">It is created when you click Save.</span><div class="form-grid" style="margin-top:8px">
@@ -1566,14 +1567,15 @@ ACT["staff-edit"] = t => {
     ${p.id ? fld({ n: "is_active", l: "Status", val: p.is_active === false ? "0" : "1", opts: [["1", "Active"], ["0", "Disabled (cannot sign in)"]] }) : ""}
   </form>`, foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit" form="staff-form" data-busy="Saving…">Save</button>` });
 };
-document.addEventListener("change", e => { if (e.target.dataset?.rolesel) { const bx = document.getElementById("perm-box"); if (bx) bx.hidden = !["office", "faculty", "hod"].includes(e.target.value); const tr = document.getElementById("title-row"); if (tr) tr.hidden = e.target.value !== "office"; const sb2 = document.getElementById("scope-box"); if (sb2) sb2.hidden = e.target.value !== "office"; } if (e.target.dataset?.newdept) { const box = document.getElementById("newdept"); if (box) box.hidden = e.target.value !== "__new"; } });
+document.addEventListener("change", e => { if (e.target.dataset?.rolesel) { const bx = document.getElementById("perm-box"); if (bx) bx.hidden = !["office", "faculty", "hod"].includes(e.target.value); const tr = document.getElementById("title-row"); if (tr) tr.hidden = e.target.value !== "office"; const sb2 = document.getElementById("scope-box"); if (sb2) sb2.hidden = e.target.value !== "office"; const ob = document.getElementById("own-box"); if (ob) { ob.hidden = !["faculty", "hod", "office", "security"].includes(e.target.value); const d = OWN_DEFAULT[e.target.value] || []; ob.querySelectorAll("input[data-own]").forEach(i => { i.checked = d.includes(i.name.slice(4)); }); } if (bx && e.target.value === "security") bx.hidden = true; } if (e.target.dataset?.newdept) { const box = document.getElementById("newdept"); if (box) box.hidden = e.target.value !== "__new"; } });
 FORM.staff = async (v, btn) => {
   const teach = !PRIV.includes(v.role) && v.role !== "office" && v.role !== "security";
   const perms = ["office", "faculty", "hod"].includes(v.role) ? Object.fromEntries(OFFICE_MODULES.filter(m => v["perm_" + m.key]).map(m => [m.key, !m.viewOnly && v["permfull_" + m.key] ? "manage" : "view"])) : {};
   const needPages = v.role === "office" && !/Placement|Class in-charge/.test(v.office_title || "");
   if (v.role === "office" && v.office_title) perms._title = v.office_title;
   if (v.role === "office") { const ds = L.departments.filter(d => v["scope_" + d.id]).map(d => d.id); if (ds.length) perms._depts = ds; }
-  if (needPages && !Object.keys(perms).filter(k => k !== "_title").length) throw new Error("Choose at least one page this person can open (View only or Full access).");
+  if (OWN_DEFAULT[v.role]) perms._own = OWN_PAGES.map(x => x[0]).filter(k => v["own_" + k]);
+  if (needPages && !Object.keys(perms).filter(k => !k.startsWith("_")).length) throw new Error("Choose at least one page this person can open (View only or Full access).");
   if (v.department_id === "__new") {
     const code = (v.new_dept_code || "").toUpperCase().trim(), name = (v.new_dept_name || "").trim();
     if (!/^[A-Z]{2,8}$/.test(code)) throw new Error("Enter a department code of 2–8 capital letters, e.g. CS.");
@@ -3937,6 +3939,12 @@ const OFFICE_MODULES = [
 ];
 const permOf = key => S.me?.role === "admin" ? "manage" : ["office", "faculty", "hod"].includes(S.me?.role) ? (S.me.permissions?.[key] || "") : "";
 const canManage = key => permOf(key) === "manage", canView = key => !!permOf(key);
+/* Pages in a staff member's own menu that the admin can switch on or off for each person */
+const OWN_PAGES = [["myatt", "My Attendance", "Their own attendance calendar."], ["myleave", "Leave request", "Apply for leave and see the status."], ["attreq", "Attendance request", "Ask for a missed punch or On Duty to be corrected."], ["notices", "Circulars", "Notices and circulars from the college."], ["events", "Events", "College events."], ["library", "Library", "Books and issues."]];
+const OWN_DEFAULT = { faculty: OWN_PAGES.map(x => x[0]), hod: OWN_PAGES.map(x => x[0]), office: ["myatt", "notices", "events"], security: ["myatt", "notices", "events"] };
+const ownAllowed = () => { const r = S.me?.role, o = S.me?.permissions?._own; return Array.isArray(o) ? o : (OWN_DEFAULT[r] || []); };
+const ownOk = it => { const r = S.me?.role; if (!r || r === "admin" || r === "student" || !OWN_DEFAULT[r]) return true; const k = it[0]; if (!OWN_PAGES.some(x => x[0] === k)) return true; return ownAllowed().includes(k) || ((k === "events" || k === "library") && canView(k)); };
+const navG = role => NAV[role].map(g => [g[0], g[1].filter(ownOk), ...g.slice(2)]).filter(g => g[1].length);
 /* Office staff can be limited to some departments. Empty or missing list means every department. */
 const deptScope = () => { if (S.me?.role !== "office") return null; const d = S.me.permissions?._depts; return Array.isArray(d) && d.length ? d : null; };
 const secInScope = sec => { const sc = deptScope(); return !sc || sc.includes(deptOfSection(sec)); };
@@ -4512,13 +4520,15 @@ OFFICE_MODULES.push(
   { key: "events", label: "Events", desc: "College events and registrations.", group: "Office", pages: [["events", "Events", "star"]] },
   { key: "helpdesk", label: "Help desk", desc: "Student requests. Can change updates the status and reply.", group: "Office", pages: [["helpdesk", "Help Desk", "buoy"]] },
   { key: "attendance", label: "Class attendance", desc: "Attendance overview of every class.", group: "Office", viewOnly: true, pages: [["attendance", "Class Attendance", "check"]] });
+OFFICE_MODULES.push({ key: "settings", label: "College settings", desc: "College name, academic year, Day Order calendar and attendance rules. Full access can change them.", group: "Setup", pages: [["settings-page", "College Settings", "building"]] });
+OFFICE_MODULES.push({ key: "holidays", label: "Holidays", desc: "Holiday list. Full access can add and remove holidays.", group: "Setup", pages: [["holidays", "Holidays", "calendar"]] });
 OFFICE_MODULES.push({ key: "mark_attendance", label: "Mark and edit student attendance", desc: "Mark or change daily attendance for classes in the chosen departments.", group: "People", viewOnly: true, pages: [["mark", "Mark Attendance", "check"]] });
 LOAD.office.mark = LOAD.faculty.mark; VIEWS.office.mark = VIEWS.faculty.mark;
 LOAD.office.myatt = LOAD.faculty.myatt; VIEWS.office.myatt = VIEWS.faculty.myatt;
 OFFICE_MODULES.push({ key: "internal_marks", label: "Internal marks", desc: "See internal marks of the chosen departments. Full access can enter and change marks.", group: "People", pages: [["marks", "Internal Marks", "pencil"]] });
 OFFICE_MODULES.forEach(m => { m.group = m.group || MOD_GROUP[m.key] || "Your pages"; });
 LOAD.office.marks = LOAD.faculty.marks; VIEWS.office.marks = () => { let h = VIEWS.faculty.marks(); if (!canManage("internal_marks")) h = h.replace(/<input class="input" type="number"/g, '<input disabled class="input" type="number"').replace(/<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn btn-primary" type="submit"[^]*?<\/button><\/div>/, ""); return h; };
-const BORROWED = new Set(), ADMIN_PAGE_MODS = ["departments", "courses", "sections", "subjects", "allocations", "students", "circulars", "exams", "events", "helpdesk", "attendance"];
+const BORROWED = new Set(), ADMIN_PAGE_MODS = ["departments", "courses", "sections", "subjects", "allocations", "students", "circulars", "exams", "events", "helpdesk", "attendance", "settings-page", "holidays"];
 ["office", "faculty", "hod"].forEach(r => ADMIN_PAGE_MODS.forEach(k => {
   if (VIEWS[r][k]) return; // a role's own version of a page (for example the HOD's department-only Subjects) stays as it is
   if (LOAD.admin[k]) LOAD[r][k] = LOAD.admin[k]; VIEWS[r][k] = VIEWS.admin[k]; BORROWED.add(r + ":" + k);
@@ -5301,3 +5311,11 @@ NAV.faculty[0][1].push(["events", "Events", "star"]);
 NAV.hod[0][1].push(["events", "Events", "star"]);
 NAV.security[0][1].push(["myatt", "My Attendance", "check"], ["notices", "Circulars", "mega"], ["events", "Events", "star"]);
 NAV.admin[0][1].push(["myatt", "My Attendance", "check"]);
+
+/* Office and gate staff can use Leave request and Attendance request when the admin switches them on */
+["office", "security"].forEach(r => {
+  LOAD[r].myleave = LOAD.faculty.myleave; VIEWS[r].myleave = VIEWS.faculty.myleave;
+  LOAD[r].attreq = LOAD.faculty.attreq; VIEWS[r].attreq = VIEWS.faculty.attreq;
+});
+NAV.security[0][1].push(["myleave", "Leave request", "file"], ["attreq", "Attendance request", "file"]);
+{ const _on = officeNav; officeNav = function () { _on(); NAV.office[0][1].push(["myleave", "Leave request", "file"], ["attreq", "Attendance request", "file"]); }; officeNav(); }

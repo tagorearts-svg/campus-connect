@@ -56,7 +56,7 @@ const ARW = '<svg class="go" viewBox="0 0 24 24" width="15" height="15" fill="no
 const CHEV = ARW.replace('class="go"', 'class="chev"');
 const navLink = (r, label, ic, arrow) => `<a href="#${r}" title="${esc(label)}" ${r === S.route ? 'aria-current="page"' : ""}>${icon(ic)}<span>${esc(label)}</span>${arrow ? ARW : ""}</a>`;
 navHtml = function (role) {
-  if (role !== "admin") return NAV[role].map(([g, its]) => `<div class="nav-label">${esc(g)}</div>` + its.map(x => navLink(...x)).join("")).join("");
+  if (role !== "admin") return navG(role).map(([g, its]) => `<div class="nav-label">${esc(g)}</div>` + its.map(x => navLink(...x)).join("")).join("");
   const open = (S.ui.navOpen ||= {}); let last = "";
   return NAV.admin.map(([name, its, ic, sec]) => {
     if (sec === "hidden") return "";
