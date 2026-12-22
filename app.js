@@ -5327,3 +5327,16 @@ NAV.security[0][1].push(["myleave", "Leave request", "file"], ["attreq", "Attend
 { const _on = officeNav; officeNav = function () { _on(); NAV.office[0][1].push(["myleave", "Leave request", "file"], ["attreq", "Attendance request", "file"]); }; officeNav(); }
 
 { const _as = ACT["att-save"]; ACT["att-save"] = function (t) { if (S.me?.role === "office" && !canManage("mark_attendance")) { toast("You have view-only access to attendance.", "info"); return; } return _as.apply(this, arguments); }; }
+
+/* ----- Activity log (admin only; the database records password changes, deleted people and fee edits) ----- */
+NAV.admin.find(g => g[0] === "Office")[1].push(["activity", "Activity Log", "list"]);
+LOAD.admin.activity = async () => { S.data.activity = await q(sb.from("admin_log").select("at,actor_name,action,details").order("at", { ascending: false }).limit(200)) || []; };
+const activityAbout = d => {
+  if (!d) return "";
+  const a = d.after || d, b = d.before;
+  if (!a.fee_head) return [d.name, d.role].filter(Boolean).join(" · ");
+  const changed = b ? [["amount", "Amount"], ["status", "Status"], ["due_date", "Due date"], ["fee_head", "Fee"]].filter(([k]) => b[k] !== a[k]).map(([k, l]) => `${l}: ${b[k] ?? "-"} → ${a[k] ?? "-"}`) : [];
+  return [`${a.fee_head} (₹${a.amount})`, ...changed].join(" · ");
+};
+VIEWS.admin.activity = () => `${pageHead("Activity Log", "Latest 200 password changes, deletions and fee edits.")}
+  <section class="card">${table(["When", "Done by", "Action", "About"], (S.data.activity || []).map(r => `<tr><td>${esc(new Date(r.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }))}</td><td>${esc(r.actor_name || "System")}</td><td>${esc(r.action)}</td><td>${esc(activityAbout(r.details))}</td></tr>`), "Nothing recorded yet.")}</section>`;
