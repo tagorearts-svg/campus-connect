@@ -562,8 +562,9 @@ function viewLogin() {
       ${fld({ n: "password2", l: "Confirm password", type: "password", req: true, attrs: 'autocomplete="new-password"' })}
       <button class="btn btn-primary btn-block" type="submit" style="padding:12px">Create administrator account</button></form>`;
   const nm = S.settings?.college_name || CFG.collegeName || "Your College";
-  return `<div class="login">
+  return `<div class="login alive">
     <aside class="login-brand">
+      <div class="goo-home"><div class="goo" aria-hidden="true"><i></i><i></i>${CREST()}</div></div>
       <div class="fx" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i><i class="grid"></i>
         ${Array.from({ length: 14 }, (_, i) => `<i class="pt" style="--x:${(i * 7 + 5) % 96}%;--s:${3 + (i * 5) % 6}px;--t:${9 + (i * 3) % 9}s;--dl:${-(i * 1.7).toFixed(1)}s"></i>`).join("")}
         <span class="chip c1">${icon("cap")}</span><span class="chip c2">${icon("book")}</span><span class="chip c3">${icon("cal")}</span><span class="chip c4">${icon("shield")}</span></div>
@@ -5340,3 +5341,29 @@ const activityAbout = d => {
 };
 VIEWS.admin.activity = () => `${pageHead("Activity Log", "Latest 200 password changes, deletions and fee edits.")}
   <section class="card">${table(["When", "Done by", "Action", "About"], (S.data.activity || []).map(r => `<tr><td>${esc(new Date(r.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }))}</td><td>${esc(r.actor_name || "System")}</td><td>${esc(r.action)}</td><td>${esc(activityAbout(r.details))}</td></tr>`), "Nothing recorded yet.")}</section>`;
+
+/* ----- Login logo: floats, can be dragged and thrown, then comes back home ----- */
+(() => {
+  let el = null, x = 0, y = 0, vx = 0, vy = 0, held = false, px = 0, py = 0, raf = 0, idle = 0;
+  const paint = () => { if (el) el.style.transform = `translate(${x}px,${y}px) scale(${held ? 1.12 : 1}) rotate(${vx * .4}deg)`; };
+  const step = () => {
+    raf = 0; if (!el || !el.isConnected || held) return;
+    const free = performance.now() < idle;                 // flying freely after a throw
+    if (!free) { vx += -x * .03; vy += -y * .03; }
+    vx *= free ? .985 : .9; vy *= free ? .985 : .9; x += vx; y += vy;
+    const r = el.getBoundingClientRect();
+    if (r.left < 0 && vx < 0 || r.right > innerWidth && vx > 0) vx = -vx * .8;
+    if (r.top < 0 && vy < 0 || r.bottom > innerHeight && vy > 0) vy = -vy * .8;
+    paint();
+    if (free || Math.abs(x) + Math.abs(y) + Math.abs(vx) + Math.abs(vy) > .5) raf = requestAnimationFrame(step);
+    else { x = y = vx = vy = 0; el.style.transform = ""; el.classList.remove("moving"); }
+  };
+  document.addEventListener("pointerdown", e => {
+    const g = e.target.closest?.(".goo"); if (!g) return;
+    if (g !== el) { el = g; x = y = 0; }
+    held = true; vx = vy = 0; px = e.clientX; py = e.clientY; el.classList.add("moving"); el.setPointerCapture(e.pointerId); paint(); e.preventDefault();
+  });
+  document.addEventListener("pointermove", e => { if (!held) return; vx = e.clientX - px; vy = e.clientY - py; x += vx; y += vy; px = e.clientX; py = e.clientY; paint(); });
+  const up = () => { if (!held) return; held = false; const speed = Math.hypot(vx, vy); idle = performance.now() + (speed > 6 ? 1400 : 0); if (!raf) raf = requestAnimationFrame(step); };
+  document.addEventListener("pointerup", up); document.addEventListener("pointercancel", up);
+})();

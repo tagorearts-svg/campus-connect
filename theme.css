@@ -1090,3 +1090,31 @@ tbody tr:hover td{background:#FAF9F6}
 /* tick-box rows in forms */
 label.check{display:flex;gap:8px;align-items:center;font-weight:400;cursor:pointer;padding:2px 0}
 label.check input{width:auto;margin:0}
+
+/* ===== living sign-in: splash letters, floating logo, dark page ===== */
+.sp-t em{display:inline-block;font-style:normal;animation:spDrop .55s calc(.45s + var(--i)*.06s) cubic-bezier(.2,1.6,.4,1) both}
+.sp-t{animation:none}
+@keyframes spDrop{from{opacity:0;transform:translateY(-26px) scale(1.5)}}
+#splash{clip-path:circle(150% at 50% 30%);animation:spFlood .7s 1.95s cubic-bezier(.7,0,.3,1) forwards}
+@keyframes spFlood{to{clip-path:circle(0% at 50% 16%);visibility:hidden}}
+.login.alive{--card:#0B1530;--surface:#141F3F;--line:#26345C;--ink:#F4F7FF;--muted:#A9B6D6;--faint:#8593B8;--sky-ink:#8FD3FF;--sky-soft:#142A52;color:var(--ink);background:radial-gradient(70% 40% at 50% 8%,#10306B 0,transparent 70%),#050A18;overflow-x:clip}
+.login.alive .login-brand{background:none;overflow:visible;isolation:auto;position:relative;z-index:20}
+.login.alive .fx,.login.alive .crest .crest-mark{display:none}
+.login.alive .crest{justify-content:center;text-align:center}
+.login.alive .login-form{background:transparent;border:0;box-shadow:none}
+.login.alive .login-form h1{font-size:2rem;font-weight:800;color:#fff}
+.login.alive .input,.login.alive .otp-box{background:#141F3F;border-color:#26345C;color:#fff;border-radius:14px}
+.login.alive .input:focus{background:#182650;border-color:#8FD3FF;box-shadow:0 0 0 4px rgba(143,211,255,.18)}
+.login.alive input:-webkit-autofill{-webkit-text-fill-color:#fff;-webkit-box-shadow:0 0 0 40px #141F3F inset}
+.login.alive .btn-primary{background:#FFD83D;color:#06245A;border-radius:14px;font-weight:800;box-shadow:0 10px 26px rgba(255,216,61,.28)}
+.goo-home{display:grid;place-items:center;height:170px}
+.goo{position:relative;width:132px;height:132px;display:grid;place-items:center;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;will-change:transform}
+.goo.moving{cursor:grabbing;z-index:30}
+.goo i{position:absolute;inset:0;border-radius:44% 56% 60% 40%/48% 42% 58% 52%;background:linear-gradient(135deg,#8FD3FF,#0866EA 55%,#FFD83D);animation:gooMorph 6s ease-in-out infinite,gooSpin 14s linear infinite;box-shadow:0 0 44px rgba(52,127,239,.65),inset 0 6px 18px rgba(255,255,255,.55)}
+.goo i+i{inset:8px;opacity:.55;animation-duration:4.5s,9s;animation-direction:reverse}
+.login.alive .goo .crest-mark{display:block;position:relative;width:92px;height:92px;border-radius:50%;background:#fff;padding:4px;pointer-events:none;animation:gooBob 3.4s ease-in-out infinite}
+@keyframes gooMorph{33%{border-radius:62% 38% 42% 58%/55% 60% 40% 45%}66%{border-radius:38% 62% 55% 45%/40% 50% 50% 60%}}
+@keyframes gooSpin{to{rotate:360deg}}
+@keyframes gooBob{50%{transform:translateY(-6px) scale(1.04)}}
+@media (max-width:900px){.login.alive{grid-template-rows:auto 1fr}.login.alive .login-brand{padding:18px 20px 0;gap:4px}}
+.login.alive label,.login.alive .field label{color:#C7D2EE}
