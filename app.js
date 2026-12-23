@@ -5329,7 +5329,7 @@ NAV.security[0][1].push(["myleave", "Leave request", "file"], ["attreq", "Attend
 { const _as = ACT["att-save"]; ACT["att-save"] = function (t) { if (S.me?.role === "office" && !canManage("mark_attendance")) { toast("You have view-only access to attendance.", "info"); return; } return _as.apply(this, arguments); }; }
 
 /* ----- Activity log (admin only; the database records password changes, deleted people and fee edits) ----- */
-NAV.admin.find(g => g[0] === "Office")[1].push(["activity", "Activity Log", "list"]);
+(NAV.admin.find(g => g[0] === "Office") || NAV.admin[NAV.admin.length - 1])[1].push(["activity", "Activity Log", "list"]);
 LOAD.admin.activity = async () => { S.data.activity = await q(sb.from("admin_log").select("at,actor_name,action,details").order("at", { ascending: false }).limit(200)) || []; };
 const activityAbout = d => {
   if (!d) return "";
