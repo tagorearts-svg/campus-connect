@@ -4739,25 +4739,40 @@ function lockCheck() { const s = lockLeft(); if (s) { loginMsg(`Too many attempt
 
 /* ----- human check: Cloudflare Turnstile when a site key is configured, otherwise a simple on-page check ----- */
 const hasTs = () => !!CFG.turnstileSiteKey;
-function capNew() { const a = 3 + Math.floor(Math.random() * 7), b = 2 + Math.floor(Math.random() * 7), r = a + b; const o = new Set([r]); while (o.size < 4) o.add(Math.max(2, r + Math.floor(Math.random() * 9) - 4)); S.cap.q = `${a} + ${b}`; S.cap.ans = r; S.cap.opts = [...o].sort(() => Math.random() - .5); }
+const CAP_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I, which look alike
+function capNew() { S.cap.code = Array.from(crypto.getRandomValues(new Uint8Array(5)), n => CAP_CHARS[n % CAP_CHARS.length]).join(""); }
 const capOk = () => hasTs() ? !!S.cap.token : (S.cap.until || 0) > Date.now();
 function capInner() {
   if (hasTs()) return "";
-  if (capOk()) return `<div class="cap-row ok"><span class="cap-box"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg></span><b>Verified, you are human</b></div>`;
-  if (S.cap.open) return `<div class="cap-q"><span>Quick check: what is <b>${S.cap.q}</b> ?</span><div class="cap-opts">${S.cap.opts.map(o => `<button type="button" data-act="cap-pick" data-v="${o}">${o}</button>`).join("")}</div></div>`;
-  return `<button type="button" class="cap-row" data-act="cap-open"><span class="cap-box"></span><b>I am not a robot</b><span class="cap-hint">Tap to verify</span></button>`;
+  return `<label for="cap-in">Enter the code shown <span class="req">*</span></label>
+    <div class="cap-top"><canvas id="cap-cv" width="360" height="104" role="img" aria-label="Security code picture"></canvas><button type="button" class="cap-new" data-act="cap-new">New code</button></div>
+    <input class="input" id="cap-in" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="5 letters or numbers">`;
 }
-function capHtml() { return `<div class="cap ${capOk() ? "is-ok" : ""}" id="cap" ${hasTs() ? "data-ts" : ""}>${capInner()}</div>`; }
-function capRefresh() { const el = document.getElementById("cap"); if (!el || hasTs()) return; el.classList.toggle("is-ok", capOk()); el.innerHTML = capInner(); }
-ACT["cap-open"] = () => { capNew(); S.cap.open = true; capRefresh(); };
-ACT["cap-pick"] = t => {
-  if (+t.dataset.v === S.cap.ans) { S.cap.until = Date.now() + 5 * 60000; S.cap.open = false; capRefresh(); }
-  else { const el = document.getElementById("cap"); capNew(); capRefresh(); el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
-};
-function capReset() { if (hasTs()) { S.cap.token = ""; try { window.turnstile && S.cap.wid != null && window.turnstile.reset(S.cap.wid); } catch (_) { } } }
+function capHtml() { return `<div class="cap" id="cap" ${hasTs() ? "data-ts" : ""}>${capInner()}</div>`; }
+function capDraw() {
+  const cv = document.getElementById("cap-cv"); if (!cv) return; if (!S.cap.code) capNew();
+  if (cv.dataset.code === S.cap.code) return; cv.dataset.code = S.cap.code;
+  const c = cv.getContext("2d"), rnd = n => Math.random() * n;
+  c.fillStyle = "#EAF3FF"; c.fillRect(0, 0, 360, 104);
+  for (let i = 0; i < 7; i++) { c.strokeStyle = `hsla(${200 + rnd(40)},70%,45%,.45)`; c.lineWidth = 2; c.beginPath(); c.moveTo(rnd(360), rnd(104)); c.bezierCurveTo(rnd(360), rnd(104), rnd(360), rnd(104), rnd(360), rnd(104)); c.stroke(); }
+  c.font = "700 56px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#06245A";
+  [...S.cap.code].forEach((ch, i) => { c.save(); c.translate(48 + i * 66, 52 + rnd(16) - 8); c.rotate(rnd(.6) - .3); c.fillText(ch, 0, 0); c.restore(); });
+}
+function capRenew() { capNew(); const i = document.getElementById("cap-in"); if (i) i.value = ""; capDraw(); }
+ACT["cap-new"] = capRenew;
+function capReset() {
+  if (hasTs()) { S.cap.token = ""; try { window.turnstile && S.cap.wid != null && window.turnstile.reset(S.cap.wid); } catch (_) { } }
+  else capRenew();
+}
 function capGate() {
-  if (capOk()) return { token: hasTs() ? S.cap.token : null };
-  loginMsg(hasTs() ? "Please wait for the security check to finish, then try again." : "Please tick “I am not a robot” first.");
+  const inp = hasTs() ? null : document.getElementById("cap-in");
+  if (inp) {
+    if (inp.value.trim().toUpperCase() === S.cap.code) { S.cap.until = Date.now() + 5 * 60000; return { token: null }; }
+    loginMsg("The security code does not match. Please enter the new code."); capRenew();
+  } else {
+    if (capOk()) return { token: hasTs() ? S.cap.token : null };
+    loginMsg(hasTs() ? "Please wait for the security check to finish, then try again." : "The security check has expired. Tap Change and enter the code again.");
+  }
   const el = document.getElementById("cap"); if (el) { el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
   return null;
 }
@@ -4870,7 +4885,7 @@ function lgHi(email) {
 const pwScore = p => { let s = 0; if (p.length >= 8) s++; if (/[a-z]/.test(p) && /[A-Z]/.test(p)) s++; if (/\d/.test(p)) s++; if (/[^A-Za-z0-9]/.test(p) || p.length >= 12) s++; return p ? Math.max(1, s) : 0; };
 document.addEventListener("input", e => { if (e.target.id === "f-password") { const b = e.target.closest(".field")?.querySelector(".lg-str"); if (b) b.dataset.l = pwScore(e.target.value); } });
 function lgTick() {
-  lgRaf = 0; capMount(); 
+  lgRaf = 0; capMount(); capDraw(); 
   const bx = $("#otp-boxes"); if (bx && !bx.dataset.f) { bx.dataset.f = 1; $(".otp-box", bx)?.focus({ preventScroll: true }); }
   const c = $("#otp-count"); if (c) { const left = Math.max(0, OTP_WAIT - Math.floor((Date.now() - (S.ui.otpAt || 0)) / 1000)); c.textContent = left ? `Resend in ${left}s` : ""; const r = $("#otp-resend"); if (r) r.hidden = !!left; }
 }

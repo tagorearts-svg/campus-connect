@@ -1118,3 +1118,12 @@ label.check input{width:auto;margin:0}
 @keyframes gooBob{50%{transform:translateY(-6px) scale(1.04)}}
 @media (max-width:900px){.login.alive{grid-template-rows:auto 1fr}.login.alive .login-brand{padding:18px 20px 0;gap:4px}}
 .login.alive label,.login.alive .field label{color:#C7D2EE}
+
+/* type-the-code security check on the sign-in page */
+.cap{display:flex;flex-direction:column;gap:8px}
+.cap label{font-size:.82rem;font-weight:600}
+.cap-top{display:flex;align-items:center;gap:10px}
+#cap-cv{width:180px;height:52px;border-radius:12px;flex:none}
+.cap-new{margin-left:auto;border:0;background:none;color:var(--sky-ink);font-weight:700;font-size:.82rem;min-height:44px}
+#cap-in{text-transform:uppercase;letter-spacing:.2em;font-weight:700}
+#cap-in::placeholder{text-transform:none;letter-spacing:0;font-weight:400}
