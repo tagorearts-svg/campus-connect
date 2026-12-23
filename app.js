@@ -1607,16 +1607,31 @@ FORM.staff = async (v, btn) => {
 LOAD.admin.students = () => need(["students"]);
 ACT["stu-more"] = () => { S.ui.stuN = (S.ui.stuN || 80) + 80; rerender(); };
 VIEWS.admin.students = () => {
-  const sec = S.ui.aSec || "all", qq = (S.ui.crudQ || "").toLowerCase(), all = (S.data.students || []).filter(s => !deptScope() || (s.section_id && secInScope(s.section_id)));
-  const list = all.filter(s => (sec === "all" || (sec === "none" ? !s.section_id : s.section_id === sec)) && (!qq || (s.register_no + " " + (s.roll_no || "") + " " + (one(s.person)?.full_name || "") + " " + (one(s.person)?.email || "")).toLowerCase().includes(qq)));
+  const qq = (S.ui.crudQ || "").toLowerCase(), all = (S.data.students || []).filter(s => !deptScope() || (s.section_id && secInScope(s.section_id)));
+  // Department, then class (course and year), then section. Each one is optional.
+  const secs = L.sections.filter(s => secInScope(s)), deptOf = s => courseOf(s)?.department_id, clsKey = s => s.course_id + "|" + s.year;
+  const depts = L.departments.filter(d => secs.some(s => deptOf(s) === d.id)).sort((a, b) => a.name.localeCompare(b.name));
+  const dept = S.ui.stuDept === "none" && !deptScope() ? "none" : depts.some(d => d.id === S.ui.stuDept) ? S.ui.stuDept : "";
+  const inDept = secs.filter(s => !dept || deptOf(s) === dept).sort((a, b) => sectionLabel(a).localeCompare(sectionLabel(b)));
+  const classes = [...new Map(inDept.map(s => [clsKey(s), s])).values()].sort((a, b) => (courseOf(a)?.code || "").localeCompare(courseOf(b)?.code || "") || a.year - b.year);
+  const cls = classes.some(s => clsKey(s) === S.ui.stuCls) ? S.ui.stuCls : "";
+  const parts = inDept.filter(s => clsKey(s) === cls && s.section);
+  const sec = parts.some(s => s.id === S.ui.stuSec) ? S.ui.stuSec : "";
+  const ids = new Set(inDept.filter(s => (!cls || clsKey(s) === cls) && (!sec || s.id === sec)).map(s => s.id));
+  const list = all.filter(s => (dept === "none" ? !s.section_id : (!dept && !cls) || ids.has(s.section_id)) && (!qq || (s.register_no + " " + (s.roll_no || "") + " " + (one(s.person)?.full_name || "") + " " + (one(s.person)?.email || "")).toLowerCase().includes(qq)));
+  const pick = (key, label, allText, rows, val, extra = "") => `<div class="field" style="min-width:200px"><label>${label}</label><select class="input" data-ui="${key}" aria-label="${label}"><option value="">${allText}</option>${rows.map(([v, t]) => `<option value="${v}" ${v === val ? "selected" : ""}>${esc(t)}</option>`).join("")}${extra}</select></div>`;
   const act = all.filter(s => one(s.person)?.auth_user_id).length;
   return `${pageHead("Students", `${all.length} students · ${act} activated`, `<a class="btn btn-ghost" href="#bulk" data-act="ui-go" data-k="bulkTab" data-v="students">${icon("upload", "sm")} Excel upload</a><a class="btn btn-ghost" href="#passwords" data-act="ui-go" data-k="pwGroup" data-v="students">${icon("shield", "sm")} Passwords</a><button class="btn btn-ghost" data-act="stu-import">${icon("upload", "sm")} Paste CSV</button><button class="btn btn-primary" data-act="stu-edit">${icon("plus", "sm")} Add student</button>`)}
   ${!L.sections.length ? `<div class="alert warn">${icon("alert")}<div><p>Create classes first (Academic setup → Classes) so students can be placed in a class.</p></div></div>` : ""}
-  <section class="card stack stu-list"><div class="row between"><div class="field" style="min-width:200px"><select class="input" data-ui="aSec" aria-label="Class"><option value="all">All classes</option>${L.sections.filter(s => secInScope(s)).map(s => `<option value="${s.id}" ${s.id === sec ? "selected" : ""}>${esc(sectionLabel(s))}</option>`).join("")}${deptScope() ? "" : `<option value="none" ${sec === "none" ? "selected" : ""}>No class assigned</option>`}</select></div>${searchBox("Search name, email or register no.")}</div>
+  <section class="card stack stu-list"><div class="row" style="align-items:flex-end;flex-wrap:wrap;gap:12px">
+    ${pick("stuDept", "Department", "All departments", depts.map(d => [d.id, d.name]), dept, deptScope() ? "" : `<option value="none" ${dept === "none" ? "selected" : ""}>No class assigned</option>`)}
+    ${dept === "none" ? "" : pick("stuCls", "Class", "All classes", classes.map(s => [clsKey(s), `${ROMAN[s.year] || s.year} ${courseOf(s)?.code || "?"}`]), cls)}
+    ${parts.length ? pick("stuSec", "Section (optional)", "All sections", parts.map(s => [s.id, s.section]), sec) : ""}
+    ${searchBox("Search name, email or register no.")}</div>
   ${selToolbar("students", list.slice(0, 500).map(s => s.person_id), all.length)}
   ${table(["Register No.", "Roll No.", "Name", "Class", "Sem", "Status", "Account", ""], list.slice(0, Math.min(500, S.ui.stuN || 80)).map(s => { const p = one(s.person); return `<tr style="${p?.is_active === false ? "opacity:.55" : ""}"><td class="mono"><span class="inl">${selBox("students", s.person_id)}<b>${esc(s.register_no)}</b></span></td><td class="mono">${esc(s.roll_no || "–")}</td><td><b>${esc(p?.full_name || "")}</b><div class="faint" style="font-size:.74rem">${esc(p?.email || "")}</div></td><td>${esc(sectionLabel(s.section_id))}</td><td>${s.semester || ""}</td><td>${sbadge(s.status)}</td><td>${p?.is_active === false ? sbadge("Disabled") : p?.auth_user_id ? badge("Can sign in", "ok") : badge("No password yet", "warn")}</td><td class="r"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap">${p?.is_active !== false ? `<button class="btn btn-ghost btn-sm" data-act="pw-one" data-id="${s.person_id}" aria-label="Set password" title="Set password">${icon("shield", "sm")}</button>` : ""}<button class="btn btn-ghost btn-sm" data-act="stu-view" data-id="${s.person_id}" aria-label="View profile" title="View profile">${icon("eye", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="stu-edit" data-id="${s.person_id}" aria-label="Edit">${icon("pencil", "sm")}</button><button class="btn btn-ghost btn-sm" data-act="stu-del" data-id="${s.person_id}" aria-label="Delete">${icon("trash", "sm")}</button></div></td></tr>`; }), all.length ? "No matches." : "No students yet. Add them one by one or import a CSV list.")}
   ${list.length > (S.ui.stuN || 80) && (S.ui.stuN || 80) < 500 ? `<div class="row" style="justify-content:center;gap:12px"><span class="muted">Showing ${Math.min(S.ui.stuN || 80, list.length)} of ${list.length}</span><button class="btn btn-ghost" data-act="stu-more">Show 80 more</button></div>` : ""}
-  ${list.length > 500 && (S.ui.stuN || 80) >= 500 ? `<p class="muted">Showing the first 500. Use the class filter or search to narrow down.</p>` : ""}</section>`;
+  ${list.length > 500 && (S.ui.stuN || 80) >= 500 ? `<p class="muted">Showing the first 500. Use the filters or search to narrow down.</p>` : ""}</section>`;
 };
 ACT["stu-edit"] = t => {
   const s = t.dataset.id ? (S.data.students || []).find(x => x.person_id === t.dataset.id) : {}, p = one(s.person) || {};
