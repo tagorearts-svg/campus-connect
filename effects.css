@@ -69,3 +69,65 @@ body:has(#content>.skel)::before{content:"";position:fixed;left:0;top:env(safe-a
    so the strip is navy. The padding keeps the header from covering the first card. */
 .main{padding-top:env(safe-area-inset-top,0px)}
 .topbar::before{background:#06245A}
+
+/* ================= Elegant finish: quiet surfaces, serif titles, navy with a thin gold accent ================= */
+:root{--gold:#C9A227;--soft-shadow:0 1px 2px rgba(6,36,90,.04),0 8px 24px -12px rgba(6,36,90,.12)}
+body{background:var(--surface)}
+.card,.sc,.sa-chip,.do-strip{box-shadow:var(--soft-shadow)}
+.card{border-radius:18px}
+.card:not(.sc):hover{box-shadow:var(--soft-shadow)}
+
+/* titles */
+.card-h h3,.card h2,.t-brand h2{font-family:var(--f-serif,"Source Serif 4",Georgia,serif);font-weight:600;letter-spacing:0}
+.card-h h3{font-size:1.04rem}
+.page-head h1::after{width:40px;height:2px;background:var(--gold)}
+.topbar::after{height:1px;background:linear-gradient(90deg,transparent,var(--gold) 20%,var(--gold) 80%,transparent);opacity:.7}
+.card-h h3 svg.i,.card h2 svg.i{border-radius:50%}
+
+/* number cards: white, with the colour kept to the icon */
+.sc,.sc.blue,.sc.green,.sc.purple,.sc.orange{background:var(--card);border:1px solid var(--line);border-radius:18px}
+.sc::before,.sc-wm{display:none}
+.sc b{font-family:var(--f-serif,"Source Serif 4",Georgia,serif);font-weight:600;letter-spacing:0}
+.sc small{color:var(--muted)}
+
+/* icons: flat tinted circles in place of the glossy blocks */
+.ic3d,.ic3d.sm,.ic3d.xs{border-radius:50%;background:var(--sky-soft);color:var(--sky-ink);box-shadow:none;animation:none}
+.ic3d::before{display:none}
+.ic3d svg,.ic3d.sm svg,.ic3d.xs svg{filter:none;transform:none;stroke-width:1.7}
+.ic3d.green,.ic3d.ok{background:var(--ok-soft);color:var(--ok)}
+.ic3d.orange,.ic3d.warn{background:var(--warn-soft);color:var(--warn)}
+.ic3d.bad{background:var(--bad-soft);color:var(--bad)}
+.ic3d.purple{background:var(--p-purple);color:#4C3FD0}
+.ic3d.plain{background:var(--surface);color:var(--muted)}
+.card.stat .ic,.card.stat .ic.ok,.card.stat .ic.warn,.card.stat .ic.bad{border-radius:50%;box-shadow:none}
+.card.stat .ic{background:var(--sky-soft);color:var(--sky-ink)}
+.card.stat .ic.ok{background:var(--ok-soft);color:var(--ok)}
+.card.stat .ic.warn{background:var(--warn-soft);color:var(--warn)}
+.card.stat .ic.bad{background:var(--bad-soft);color:var(--bad)}
+.card.stat::after{display:none}
+
+/* quick actions and links */
+.qa-grid .qa,.qa-grid .qa.blue,.qa-grid .qa.green,.qa-grid .qa.purple,.qa-grid .qa.orange{background:var(--card);border:1px solid var(--line)}
+.ql-apps .qa-ic{background:#06245A;border-radius:50%}
+
+/* welcome banner: fine gold frame */
+.wb{border-radius:20px}
+.wb .wb-mid::before{content:"";display:block;width:34px;height:2px;background:var(--gold);margin-bottom:12px}
+
+/* buttons and tables */
+.btn{border-radius:12px}
+.btn-primary,.btn-sky,.btn-primary:hover,.btn-sky:hover{background:#0A357F;color:#fff;box-shadow:0 6px 16px -8px rgba(6,36,90,.5)}
+.btn-primary:hover,.btn-sky:hover{background:#06245A}
+th,:root:not([data-theme="light"]) th{background:var(--card);color:var(--muted);letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid var(--gold)}
+
+@media (max-width:900px){
+  .bottom-nav{border-radius:22px 22px 0 0;border-top:1px solid var(--line)}
+  .bottom-nav [aria-current="page"],.bottom-nav a,.bottom-nav button{color:var(--muted)}
+  .bottom-nav [aria-current="page"]{color:var(--ink)}
+  .bottom-nav [aria-current="page"] svg.i{background:#0A357F;box-shadow:none}
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .ic3d.purple{color:#B4ABFF;background:#24204A}
+  :root:not([data-theme="light"]) .ql-apps .qa{background:var(--card)!important;color:var(--ink)!important}
+  :root:not([data-theme="light"]) :is(.btn-primary,.btn-sky){background:#2F6FD6}
+}
