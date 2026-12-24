@@ -1,0 +1,58 @@
+/* TAGORE CONNECT · effects and finish (loaded after theme.css).
+   Only transform, opacity and paint colours move, so it stays smooth on phones. */
+body{background:radial-gradient(120% 40% at 50% 0,rgba(8,102,234,.08),transparent 70%) fixed,var(--surface)}
+
+/* header: lifts off the page once you scroll */
+.topbar{transition:box-shadow .25s}
+.topbar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,#06245A,#0866EA 55%,#FFD43B);opacity:.85;pointer-events:none}
+html.fx-scrolled .topbar{box-shadow:0 8px 22px rgba(6,36,90,.13)}
+
+/* page title accent */
+.page-head h1{position:relative;padding-bottom:10px}
+.page-head h1::after{content:"";position:absolute;left:0;bottom:0;width:54px;height:4px;border-radius:4px;background:linear-gradient(90deg,#0866EA,#347FEF 55%,#FFD43B);transform-origin:left}
+.content.enter .page-head h1::after{animation:fx-grow .8s .25s var(--ease) both}
+
+/* card headings: icon in a soft chip */
+.card-h h3 svg.i,.card h2 svg.i{width:30px;height:30px;padding:6px;border-radius:9px;background:var(--sky-soft)}
+
+/* number cards */
+.card.stat{position:relative;overflow:hidden}
+.card.stat::after{content:"";position:absolute;right:-28px;top:-28px;width:86px;height:86px;border-radius:50%;background:currentColor;opacity:.05;pointer-events:none}
+.card.stat .ic{color:#fff;background:linear-gradient(145deg,#4A90F7,#0757C8);box-shadow:0 6px 14px rgba(8,102,234,.28)}
+.card.stat .ic.ok{color:#fff;background:linear-gradient(145deg,#2FC192,#0F7A58);box-shadow:0 6px 14px rgba(21,150,107,.28)}
+.card.stat .ic.warn{color:#fff;background:linear-gradient(145deg,#FFA94A,#D9700F);box-shadow:0 6px 14px rgba(242,138,37,.3)}
+.card.stat .ic.bad{color:#fff;background:linear-gradient(145deg,#F47272,#C23030);box-shadow:0 6px 14px rgba(232,74,74,.28)}
+
+/* buttons and tables */
+.btn-primary,.btn-sky{background:linear-gradient(135deg,#0757C8,#0866EA 50%,#347FEF);box-shadow:0 5px 14px rgba(8,102,234,.28)}
+.btn-primary:hover,.btn-sky:hover{background:linear-gradient(135deg,#06479F,#0757C8 50%,#0866EA)}
+th,:root:not([data-theme="light"]) th{background:var(--sky-soft);color:var(--sky-ink)}
+
+/* progress bars fill in */
+.content.enter .bar i{transform-origin:left;animation:fx-grow 1s .3s var(--ease) both}
+
+/* empty states */
+.empty .ic{box-shadow:0 0 0 8px rgba(8,102,234,.07);animation:fx-float 3.6s ease-in-out infinite}
+
+/* loading: a thin bar runs across the top */
+body:has(#content>.skel)::before{content:"";position:fixed;left:0;top:env(safe-area-inset-top,0px);width:40%;height:3px;z-index:200;border-radius:3px;background:linear-gradient(90deg,#0866EA,#FFD43B);animation:fx-load 1.1s ease-in-out infinite}
+
+/* tap ripple (drawn by effects.js on top of the pressed item) */
+.fx-ripple{position:fixed;overflow:hidden;pointer-events:none;z-index:300}
+.fx-ripple i{position:absolute;border-radius:50%;background:rgba(120,170,255,.38);transform:scale(0);animation:fx-ripple .55s ease-out forwards}
+
+@media (max-width:900px){
+  .bottom-nav{box-shadow:0 -8px 24px rgba(6,36,90,.10);border-radius:18px 18px 0 0}
+  .bottom-nav a svg.i,.bottom-nav button svg.i{width:46px;height:28px;padding:4px 13px;border-radius:99px;transition:background-color .2s,color .2s}
+  .bottom-nav [aria-current="page"]{background:none}
+  .bottom-nav [aria-current="page"] svg.i{color:#fff;background:linear-gradient(135deg,#0866EA,#347FEF);box-shadow:0 5px 12px rgba(8,102,234,.35);animation:fx-bounce .45s var(--ease)}
+  .modal:not(.zoom-open){animation:fx-up .32s var(--ease) both}
+}
+
+@keyframes fx-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes fx-float{50%{transform:translateY(-6px)}}
+@keyframes fx-load{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+@keyframes fx-ripple{to{transform:scale(1);opacity:0}}
+@keyframes fx-bounce{0%{transform:scale(.7)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes fx-up{from{opacity:0;transform:translateY(60px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.fx-ripple{display:none}body:has(#content>.skel)::before,.empty .ic{animation:none}}
