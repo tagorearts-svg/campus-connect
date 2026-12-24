@@ -64,3 +64,8 @@ body:has(#content>.skel)::before{content:"";position:fixed;left:0;top:env(safe-a
   :root:not([data-theme="light"]) .sa-chip[aria-pressed="true"]{background:var(--sky-soft);border-color:var(--royal)}
   :root:not([data-theme="light"]) .sa-dist{background:var(--line)}
 }
+
+/* phone status bar: apps draw the page behind it with white clock and battery icons,
+   so the strip is navy. The padding keeps the header from covering the first card. */
+.main{padding-top:env(safe-area-inset-top,0px)}
+.topbar::before{background:#06245A}
