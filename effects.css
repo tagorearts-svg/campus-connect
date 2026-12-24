@@ -131,3 +131,49 @@ th,:root:not([data-theme="light"]) th{background:var(--card);color:var(--muted);
   :root:not([data-theme="light"]) .ql-apps .qa{background:var(--card)!important;color:var(--ink)!important}
   :root:not([data-theme="light"]) :is(.btn-primary,.btn-sky){background:#2F6FD6}
 }
+
+/* ================= Main menu: light panel with a navy crest card ================= */
+.app .side{--m-bg:#FFFDF8;--m-ink:#14295A;--m-muted:#6B7690;--m-line:#ECE6D6;--m-chip:#F1F3FA;background:var(--m-bg);color:var(--m-ink);border-right:1px solid var(--m-line)}
+.app .side .side-brand{background:linear-gradient(160deg,#06245A,#0A3D93);border-radius:18px;padding:16px 8px 14px;margin-bottom:8px;border-bottom:2px solid var(--gold);flex:none}
+.app .side .side-brand b{font-family:var(--f-serif,"Source Serif 4",Georgia,serif);font-weight:600}
+.app .side .nav{scrollbar-color:var(--m-line) transparent}
+.app .side .nav a,.app .side .nav .nav-toggle{color:var(--m-ink);border-radius:14px;min-height:46px;font-weight:500}
+.app .side .nav a>svg.i,.app .side .nav .nav-toggle>svg.i:first-child{width:32px;height:32px;padding:7px;border-radius:10px;background:var(--m-chip);color:#0A357F;transform:none}
+.app .side .nav a:hover,.app .side .nav .nav-toggle:hover{background:var(--m-chip)}
+.app .side .nav a[aria-current="page"]{background:#06245A;color:#fff;font-weight:600;box-shadow:inset 4px 0 0 var(--gold)}
+.app .side .nav a[aria-current="page"]>svg.i{background:var(--gold);color:#06245A}
+.app .side .nav .nav-label{color:#9A7B12}
+.app .side .nav .nav-toggle.nav-label{color:var(--m-ink);border-bottom:1px solid var(--m-line);border-radius:0;font-size:.74rem;font-weight:700}
+.app .side .nav .nav-label::after{display:none}
+.app .side .nav .nav-toggle .chev{color:var(--gold);opacity:1;margin-left:auto}
+.app .side .nav-grp.has-active>.nav-toggle{background:none;border-bottom-color:var(--gold)}
+.app .side .nav-in{margin-left:0;border-left:0}
+.app .side .nav-in a{color:var(--m-ink);padding-left:28px;min-height:40px}
+.app .side .nav-in a::before{content:"";width:6px;height:6px;border-radius:50%;border:1.5px solid var(--gold);flex:none}
+.app .side .nav-in a[aria-current="page"]{color:#fff}
+.app .side .nav-in a[aria-current="page"]::before{background:var(--gold)}
+html.side-mini .app .side .nav-in a::before{display:none}
+.app .side .side-user{border-top:1px solid var(--m-line);padding-top:12px}
+.app .side .side-user b,.app .side .side-user button{color:var(--m-ink)}
+.app .side .side-user span{color:var(--m-muted)}
+.app .side .side-user button{border:1px solid var(--m-line);border-radius:50%}
+.app .side .side-user button:hover{background:var(--m-chip)}
+
+/* "More" menu */
+.sheet{border-radius:26px 26px 0 0;border-top:3px solid var(--gold)}
+.sheet-g{color:#9A7B12;display:flex;align-items:center;gap:10px}
+.sheet-g::after{content:"";flex:1;height:1px;background:var(--line)}
+.sheet-grid a{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--soft-shadow)}
+.sheet-grid a svg.i{width:40px;height:40px;padding:9px;border-radius:50%;background:var(--sky-soft);color:var(--sky-ink)}
+.sheet-grid a[aria-current="page"]{background:#06245A;color:#fff;border-color:#06245A}
+.sheet-grid a[aria-current="page"] svg.i{background:var(--gold);color:#06245A}
+
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .app .side{--m-bg:#101A31;--m-ink:#E6ECF8;--m-muted:#9BA9C4;--m-line:#24304D;--m-chip:#1B2A4C}
+  :root:not([data-theme="light"]) .app .side .nav a>svg.i,:root:not([data-theme="light"]) .app .side .nav .nav-toggle>svg.i:first-child{color:#A9C2F5}
+  :root:not([data-theme="light"]) .app .side .nav a[aria-current="page"]>svg.i{color:#06245A}
+}
+.app .side .nav-grp:not(.open) .nav-in{padding-block:0;margin-block:0}
+.app .side .nav .go{color:var(--gold);opacity:1}
+.app .side .nav a[aria-current="page"] .go{color:#fff}
+.app .side .nav a[aria-current="page"]>svg.go{background:none;width:14px;height:14px;padding:0}
