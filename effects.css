@@ -56,3 +56,11 @@ body:has(#content>.skel)::before{content:"";position:fixed;left:0;top:env(safe-a
 @keyframes fx-bounce{0%{transform:scale(.7)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
 @keyframes fx-up{from{opacity:0;transform:translateY(60px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.fx-ripple{display:none}body:has(#content>.skel)::before,.empty .ic{animation:none}}
+
+/* dark mode: keep text readable where the base theme used fixed navy or white */
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) :is(.t-brand h2,.page-head h1,.tabs button[aria-selected="true"]){color:var(--ink)}
+  :root:not([data-theme="light"]) .sa-chip{background:var(--card);border-color:var(--line);box-shadow:none}
+  :root:not([data-theme="light"]) .sa-chip[aria-pressed="true"]{background:var(--sky-soft);border-color:var(--royal)}
+  :root:not([data-theme="light"]) .sa-dist{background:var(--line)}
+}
