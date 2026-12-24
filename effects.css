@@ -177,3 +177,12 @@ html.side-mini .app .side .nav-in a::before{display:none}
 .app .side .nav .go{color:var(--gold);opacity:1}
 .app .side .nav a[aria-current="page"] .go{color:#fff}
 .app .side .nav a[aria-current="page"]>svg.go{background:none;width:14px;height:14px;padding:0}
+
+/* older dark-menu rules made the open group's heading white on the light panel */
+.app .side .nav-grp.has-active>.nav-toggle,.app .side .nav-grp.has-active>.nav-toggle:hover{color:var(--m-ink);font-weight:700;box-shadow:none;border-radius:0;background:none}
+.app .side .nav-grp.open>.nav-items a:not([aria-current="page"]):hover{background:var(--m-chip)}
+/* keep the menu's crest card below the phone's clock and battery, on a navy strip */
+@media (max-width:900px){
+  .app .side{padding-top:calc(12px + env(safe-area-inset-top,0px))}
+  .app .side::before{content:"";position:absolute;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:#06245A}
+}
