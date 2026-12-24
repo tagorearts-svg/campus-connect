@@ -13,3 +13,16 @@
   }, { passive: true });
   addEventListener("scroll", () => document.documentElement.classList.toggle("fx-scrolled", scrollY > 6), { passive: true });
 })();
+
+/* Round shortcut pills at the top of every dashboard, built from the pages that person can already open. */
+(() => {
+  if (typeof VIEWS === "undefined") return;
+  for (const role of Object.keys(VIEWS)) {
+    const dash = VIEWS[role].dashboard; if (!dash) continue;
+    VIEWS[role].dashboard = (...a) => {
+      const chips = navItems(role).filter(x => x[0] !== "dashboard").slice(0, 8)
+        .map(([r, l, ic]) => `<a href="#${r}">${icon(ic)}<span>${l}</span></a>`).join("");
+      return (chips ? `<nav class="fx-chips" aria-label="Shortcuts">${chips}</nav>` : "") + dash(...a);
+    };
+  }
+})();
