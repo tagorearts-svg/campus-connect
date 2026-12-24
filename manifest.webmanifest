@@ -2,9 +2,8 @@
   "name": "Tagore Connect – Tagore College of Arts and Science",
   "short_name": "Tagore Connect",
   "description": "Your College. Your Campus. Your Future. Attendance, timetable, marks, leave, notices and fees for Tagore College of Arts and Science, Chromepet.",
-  "id": "/",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#FFFFFF",
@@ -17,8 +16,8 @@
     { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Attendance", "url": "/#attendance", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Timetable", "url": "/#timetable", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Notices", "url": "/#notices", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Attendance", "url": "./#attendance", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Timetable", "url": "./#timetable", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Notices", "url": "./#notices", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }
