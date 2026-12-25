@@ -4962,7 +4962,10 @@ FORM["forgot-do"] = async (v, btn, form) => {
   VIEWS.admin.dashboard = () => { const h = v0(), k = h.indexOf("</section>"); return k < 0 ? card() + h : h.slice(0, k + 10) + card() + h.slice(k + 10); };
   ACT["rs-refresh"] = () => refresh();
   ACT["rs-done"] = async t => { try { await q(sb.from("password_resets").update({ used_at: new Date().toISOString() }).eq("id", t.dataset.id)); } catch (e) { toast(errMsg(e), "bad"); } refresh(); };
-  setInterval(() => { if (document.getElementById("rs-card") && !document.hidden && !document.querySelector(".modal, #modal-root .sheet")) refresh(); }, 30000); }
+  /* Only look for new reset requests: reloading the whole dashboard every 30 seconds made it stutter. */
+  setInterval(async () => { if (!document.getElementById("rs-card") || document.hidden || document.querySelector(".modal, #modal-root .sheet")) return;
+    const before = JSON.stringify(S.data.resets || []); await loadResets();
+    if (document.getElementById("rs-card") && (S.data.resets?.length || before !== JSON.stringify(S.data.resets || []))) rerender(); }, 30000); }
 /* ================= v60: gate passes (students + staff) and visitor log (gate security) ================= */
 const GP_STATUS = { pending_hod: ["Waiting for HOD", "warn"], pending_principal: ["Waiting for Principal", "warn"], approved: ["Approved", "ok"], rejected: ["Rejected", "bad"], cancelled: ["Cancelled", ""] };
 const gpFmtD = d => d ? new Date(d + "T00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";

@@ -226,7 +226,7 @@ async function erpWeekly(off) {
 }
 /* Redraw the dashboard as each piece arrives, at most a few times a second. */
 let _dashT = null;
-const dashTick = () => { clearTimeout(_dashT); _dashT = setTimeout(() => { if (S.me && S.route === "dashboard" && S.me.role === "admin") rerender(); }, 150); };
+const dashTick = () => { clearTimeout(_dashT); _dashT = setTimeout(() => { if (S.me && S.route === "dashboard" && S.me.role === "admin") rerender(); }, 600); };
 function erpDashData() {
   const since = new Date(NOW); since.setDate(since.getDate() - 30); const sinceIso = since.toISOString(), prev = new Date(NOW); prev.setDate(prev.getDate() - 10);
   const cnt = role => erpSafe(sb.from("people").select("id", { count: "exact", head: true }).in("role", role).gte("created_at", sinceIso).then(r => r.error ? null : r.count));
@@ -245,9 +245,9 @@ function erpDashData() {
 /* Open the dashboard at once: wait only for the head counts, then fill in the rest in the background. */
 LOAD.admin.dashboard = async () => {
   S.ui.logDate = TODAY; S.ui.wkMonth ||= 0;
-  if (!S.data.counts) await erpSafe(need(["counts"]));
+  const first = !S.data.counts; if (first) await erpSafe(need(["counts"]));
   S.ui.wkMonth = 0;
-  const bg = [erpDashData(), ...["counts", "notices", "events", "logins", "report", "staffLeaves", "reqPending"].map(k => erpSafe(need([k])).then(dashTick)),
+  const bg = [erpDashData(), ...[...(first ? [] : ["counts"]), "notices", "events", "logins", "report", "staffLeaves", "reqPending"].map(k => erpSafe(need([k])).then(dashTick)),
     erpSafe(q(sb.from("password_resets").select("id,code,created_at,expires_at,attempts,people(full_name,role,email)").is("used_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }))).then(r => { S.data.resets = r; dashTick(); })];
   Promise.all(bg).catch(() => {});
 };
