@@ -207,3 +207,19 @@ html.side-mini .app .side .nav-in a::before{display:none}
   .stats .sc b{font-size:1.7rem}
   .stats .sc small{font-size:.82rem}
 }
+
+/* ================= Event posters: show the whole picture, with the title underneath ================= */
+.ev-car{height:calc(min(112vw,540px) + 100px)}
+.ev-slide .ev-bg{bottom:100px}
+.ev-slide .ev-bg img,.ev-slide .ev-bg video,.ev-slide.on .ev-bg img,.ev-slide.on .ev-bg video{object-fit:contain;animation:none}
+.ev-slide .ev-shade,.ev-slide .ev-date{display:none}
+.ev-slide .ev-info{left:14px;right:14px;bottom:30px;gap:2px}
+.ev-slide .ev-info b{font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-slide .ev-info .eyebrow{display:none}
+.ev-slide .ev-when{top:auto;bottom:8px;right:12px;padding:3px 10px}
+.ev-nav{top:calc(50% - 50px)}
+.m-gallery{grid-template-columns:1fr}
+.m-gallery img,.m-gallery video{height:auto;max-height:none;object-fit:contain;background:transparent}
+.f-cover img,.f-cover video{object-fit:contain}
+/* "View as user" notice sits below the header instead of over it */
+#content>.alert[style*="sticky"]{top:calc(env(safe-area-inset-top,0px) + 76px)!important}
