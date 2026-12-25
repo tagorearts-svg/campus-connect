@@ -9,7 +9,7 @@
     box.className = "fx-ripple"; box.setAttribute("aria-hidden", "true");
     box.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:${getComputedStyle(el).borderRadius}`;
     dot.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
-    box.appendChild(dot); document.body.appendChild(box); setTimeout(() => box.remove(), 600);
+    box.appendChild(dot); document.body.appendChild(box); setTimeout(() => box.remove(), 850);
   }, { passive: true });
   addEventListener("scroll", () => document.documentElement.classList.toggle("fx-scrolled", scrollY > 6), { passive: true });
 })();

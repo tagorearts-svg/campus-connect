@@ -223,3 +223,14 @@ html.side-mini .app .side .nav-in a::before{display:none}
 .f-cover img,.f-cover video{object-fit:contain}
 /* "View as user" notice sits below the header instead of over it */
 #content>.alert[style*="sticky"]{top:calc(env(safe-area-inset-top,0px) + 76px)!important}
+
+/* ================= Water: slow waves on the blue cards, rings where you tap ================= */
+:root{--wave-a:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='40' viewBox='0 0 360 40' preserveAspectRatio='none'%3E%3Cpath d='M0 22C60 6 120 6 180 22S300 38 360 22V40H0Z' fill='rgba(142,211,240,.30)'/%3E%3C/svg%3E");--wave-b:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='40' viewBox='0 0 360 40' preserveAspectRatio='none'%3E%3Cpath d='M0 26C60 40 120 40 180 26S300 12 360 26V40H0Z' fill='rgba(255,255,255,.16)'/%3E%3C/svg%3E")}
+.wb .wb-mid{padding-bottom:44px}
+.wb .wb-mid::after,.app .side .side-brand::after{content:"";position:absolute;left:0;bottom:0;width:calc(100% + 360px);height:38px;background:var(--wave-a) 0 0/360px 100% repeat-x,var(--wave-b) 90px 6px/360px 100% repeat-x;pointer-events:none;animation:fx-wave 7s linear infinite}
+.app .side .side-brand{position:relative;overflow:hidden;padding-bottom:30px}
+.app .side .side-brand::after{height:28px}
+.login::after{content:"";position:fixed;left:0;bottom:0;width:calc(100% + 360px);height:36px;opacity:.7;background:var(--wave-a) 0 0/360px 100% repeat-x,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='40' viewBox='0 0 360 40' preserveAspectRatio='none'%3E%3Cpath d='M0 26C60 40 120 40 180 26S300 12 360 26V40H0Z' fill='rgba(8,102,234,.14)'/%3E%3C/svg%3E") 90px 8px/360px 100% repeat-x;pointer-events:none;animation:fx-wave 9s linear infinite}
+.fx-ripple i{background:radial-gradient(circle,rgba(142,211,240,.10) 30%,rgba(120,190,255,.34) 48%,rgba(142,211,240,.10) 56%,rgba(120,190,255,.38) 66%,rgba(142,211,240,0) 71%);animation:fx-ripple .8s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes fx-wave{to{transform:translateX(-360px)}}
+@media (prefers-reduced-motion:reduce){.wb .wb-mid::after,.side-brand::after,.login::after{animation:none!important}}
