@@ -238,3 +238,8 @@ html.side-mini .app .side .nav-in a::before{display:none}
 /* liquid wave that swells under the header while scrolling (moved by effects.js) */
 .fx-liquid{position:fixed;left:0;right:0;top:0;height:30px;opacity:0;transform-origin:top;pointer-events:none;z-index:19}
 .fx-liquid svg{display:block;width:100%;height:100%;fill:rgba(8,102,234,.28)}
+
+/* Tagore Vox podcast */
+.pod-frame{width:100%;border:0;border-radius:14px}
+.pod-card{display:flex;align-items:center;gap:14px;text-decoration:none;color:var(--ink);flex:none}
+.pod-ic{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:50%;background:#1DB954;color:#fff;font-size:18px;padding-left:3px}
