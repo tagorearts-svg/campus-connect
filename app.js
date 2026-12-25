@@ -475,7 +475,7 @@ ACT.retry = () => go(S.route);
 ACT["ui-go"] = t => { S.ui[t.dataset.k] = t.dataset.v; const r = t.getAttribute("href").slice(1); if (r === S.route) rerender(); else location.hash = r; };
 async function signOutNow() {
   S.me = null; S.sp = null; S.session = null; S.data = {}; S.ui = { loginInfo: "You have signed out." }; S.loading = false;
-  closeModal(); history.replaceState(null, "", location.pathname); render();
+  closeModal(); document.documentElement.classList.remove("drawer-open"); const sh = $("#sheet-root"); if (sh) sh.innerHTML = ""; history.replaceState(null, "", location.pathname); render(); scrollTo(0, 0);
   try { await Promise.race([sb.auth.signOut({ scope: "local" }), new Promise(r => setTimeout(r, 3000))]); } catch (e) { console.warn(e); }
   try { Object.keys(localStorage).filter(k => k.startsWith("sb-")).forEach(k => localStorage.removeItem(k)); } catch {}
 }
