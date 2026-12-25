@@ -243,3 +243,7 @@ html.side-mini .app .side .nav-in a::before{display:none}
 .pod-frame{width:100%;border:0;border-radius:14px}
 .pod-card{display:flex;align-items:center;gap:14px;text-decoration:none;color:var(--ink);flex:none}
 .pod-ic{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:50%;background:#1DB954;color:#fff;font-size:18px;padding-left:3px}
+
+/* social link icons keep their brand colours */
+.ql-apps .ql-insta .qa-ic{background:linear-gradient(45deg,#F58529,#DD2A7B 55%,#8134AF)}
+.ql-apps .ql-fb .qa-ic{background:#1877F2}

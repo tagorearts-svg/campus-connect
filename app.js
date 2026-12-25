@@ -3413,10 +3413,14 @@ Object.assign(LINKS, {
   umis: { url: "https://umis.tn.gov.in/", title: "UMIS", sub: "TN Govt. student portal", cls: "ql-umis",
     svg: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 9 4 18l20 9 20-9z" fill="#fff"/><path d="M12 22v8c0 3 5.4 6 12 6s12-3 12-6v-8l-12 5.4z" fill="#fff" opacity=".9"/><path d="M40 19v10" stroke="#FDE68A" stroke-width="2.6" stroke-linecap="round"/><circle cx="40" cy="31" r="2.6" fill="#FDE68A"/></svg>` },
   web: { url: "https://tcas.net.in/", title: "College Website", sub: "tcas.net.in", cls: "ql-web", img: true },
+  insta: { url: "https://www.instagram.com/tagorearts", title: "Instagram", sub: "@tagorearts", cls: "ql-insta",
+    svg: `<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="9" width="30" height="30" rx="9" fill="none" stroke="#fff" stroke-width="3.4"/><circle cx="24" cy="24" r="7.2" fill="none" stroke="#fff" stroke-width="3.4"/><circle cx="32.6" cy="15.6" r="2.4" fill="#fff"/></svg>` },
+  fb: { url: "https://www.facebook.com/profile.php?id=100079353429784", title: "Facebook", sub: "Tagore College on Facebook", cls: "ql-fb",
+    svg: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M27 42V26h5.5l1-6.5H27v-4c0-1.9.9-3.5 3.7-3.5H34V6.4S31.2 6 28.7 6c-5.2 0-8.5 3.1-8.5 8.8v4.7H14.5V26h5.7v16z" fill="#fff"/></svg>` },
 });
 LINKS.webmail.title = "Webmail"; LINKS.cpanel.title = "cPanel";
 quickLinks = function () {
-  const keys = ["webmail", "umis", "web", ...(S.me.role === "admin" ? ["cpanel"] : [])];
+  const keys = ["webmail", "umis", "web", "insta", "fb", ...(S.me.role === "admin" ? ["cpanel"] : [])];
   return `<section class="ql-apps" aria-label="Quick links">${keys.map((k, i) => { const l = LINKS[k];
     return `<a class="qa ${l.cls}" href="${l.url}" target="_blank" rel="noopener noreferrer" style="--i:${i}" title="${esc(l.sub)}">
       <span class="qa-ic">${l.img ? `<img src="${LOGO}" alt="">` : l.svg}</span><b>${esc(l.title)}</b>${k === "cpanel" ? `<span class="qa-tag">Admin</span>` : ""}</a>`; }).join("")}</section>`;
