@@ -61,6 +61,7 @@
     [/password|forgot|otp/i, () => "To change your password, sign out and choose the forgot password option on the sign-in page. The college office can give you the reset code."],
     [/pending|waiting|approval|attention/i, pending],
     [/how many|total|strength|count/i, counts],
+    [/online|question paper|take.*(exam|test)|my test/i, () => has("onlineexams") ? "Online exams are on their own page." + open("onlineexams", "Open online exams") : null],
     [/result|unom|internal|my marks/i, () => has("results") ? "Internal marks and university result links are on the Results page." + open("results", "Open results") : null],
     [/attendance|present|absent/i, attendance],
     [/fee|payment|dues/i, fees],
