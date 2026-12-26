@@ -300,3 +300,22 @@ body.has-chat #content{padding-bottom:150px}
 .res-tx{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
 .res-form{margin-top:8px}
 .res-entry{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;color:var(--ink);text-decoration:none;flex:none}
+
+/* Online tests */
+.ts-sub{display:flex;gap:8px;flex-wrap:wrap}
+.ts-sub button{padding:8px 16px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:.84rem;cursor:pointer}
+.ts-sub button[aria-pressed="true"]{background:#06245A;border-color:#06245A;color:#fff}
+.ts-score{font-size:.95rem;color:var(--muted)}.ts-score b{font-size:1.5rem;color:var(--ink)}
+.ts-full{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;background:var(--card);color:var(--ink)}
+.ts-full header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;background:#06245A;color:#fff}
+.ts-full header b{display:block}.ts-full header small{opacity:.75}
+.ts-clock{font:700 1.2rem/1 ui-monospace,monospace;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.14)}.ts-clock.low{background:#C62828}
+.ts-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px;width:100%;max-width:720px;margin:0 auto}
+.ts-body fieldset{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 14px;min-width:0}
+.ts-body legend{font-weight:700;padding:0 6px;overflow-wrap:anywhere;white-space:pre-wrap}
+.ts-body label{display:flex;gap:10px;align-items:center;padding:11px 10px;border-radius:10px;cursor:pointer;overflow-wrap:anywhere}
+.ts-body label:has(input:checked){background:var(--sky-soft)}
+.ts-body input[type=radio]{width:20px;height:20px;flex:none}
+.ts-full footer{padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+.ts-full footer .row{justify-content:flex-end}.ts-msg{margin:0 0 8px;font-size:.85rem;color:var(--muted)}
+.ts-done{text-align:center;padding:60px 0}.ts-done b{font-size:3rem}
