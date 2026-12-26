@@ -59,6 +59,6 @@ function resNav(role) {
 ["student", "faculty", "hod", "admin", "office"].forEach(r => { LOAD[r] ||= {}; LOAD[r].results = resLoad; VIEWS[r].results = resView; resNav(r); });
 { const _on = officeNav; officeNav = () => { _on(); resNav("office"); }; }
 /* A way in from the Examinations page */
-["admin", "office"].forEach(r => { const v = VIEWS[r].exams; if (v) VIEWS[r].exams = (...a) => `<a class="card res-entry" href="#results"><span><b>Results</b><br><span class="muted">Internal exam marks and UNOM result links</span></span>${icon("right")}</a>` + v(...a); });
+["admin", "office"].forEach(r => { const v = VIEWS[r].exams; if (v) VIEWS[r].exams = (...a) => `<a class="card res-entry" href="#results"><span><b>Results</b><br><span class="muted">University of Madras result links</span></span>${icon("right")}</a>` + v(...a); });
 if (typeof BK_TABLES !== "undefined") BK_TABLES.push("result_links");
 if (S.booted && S.me) { if (S.me.role === "office") resNav("office"); rerender(); }

@@ -45,28 +45,18 @@ function tsParse(text) {
 const tsPct = (a, b) => b ? Math.round(Number(a) / Number(b) * 100) : 0;
 const tsWaiting = (t, a) => !!a?.submitted_at && a.score == null;
 
-function tsStudentView(results) {
+function tsStudentView() {
   if (!S.sp?.section_id) return noProfile();
-  const mine = S.data.tsMine || [], att = t => mine.find(x => x.test_id === t.id);
-  const tests = (S.data.tsTests || []).filter(t => !results || att(t)?.submitted_at);
-  if (!tests.length) return empty(results ? "No online exam results yet." : "No online exams for your class yet.", "file");
-  const scored = results ? tests.map(t => ({ t, a: att(t) })).filter(x => x.a?.score != null) : [];
+  const mine = S.data.tsMine || [], att = t => mine.find(x => x.test_id === t.id), tests = S.data.tsTests || [];
+  if (!tests.length) return empty("No online exams for your class yet.", "file");
+  const scored = tests.map(t => ({ t, a: att(t) })).filter(x => x.a?.score != null);
   const avg = scored.length ? `<p class="ts-avg">Your average: <b>${Math.round(scored.reduce((s, x) => s + tsPct(x.a.score, x.t.total), 0) / scored.length)}%</b> in ${scored.length} test${scored.length > 1 ? "s" : ""}</p>` : "";
   return avg + tests.map(t => { const a = att(t), st = tsState(t), done = a?.submitted_at;
-    let right;
-    if (results) right = a.score != null ? `<span class="ts-score"><b>${Number(a.score)}</b> / ${Number(t.total)}</span><button class="btn btn-ghost btn-sm" data-act="ts-card" data-id="${t.id}">Scorecard</button>` : badge("Being evaluated", "warn");
-    else right = done ? `${badge("Submitted", "ok")}<button class="btn btn-ghost btn-sm" data-act="ts-result">See result</button>` : a ? badge("Ended", "bad") : st === "open" ? `<button class="btn btn-primary" data-act="ts-start" data-id="${t.id}">Start exam</button>` : badge(st === "soon" ? "Not open yet" : "Closed", st === "soon" ? "warn" : "bad");
+    const right = a?.score != null ? `<span class="ts-score"><b>${Number(a.score)}</b> / ${Number(t.total)}</span><button class="btn btn-ghost btn-sm" data-act="ts-card" data-id="${t.id}">Scorecard</button>`
+      : tsWaiting(t, a) ? badge("Being evaluated", "warn") : a ? badge("Ended", "bad") : st === "open" ? `<button class="btn btn-primary" data-act="ts-start" data-id="${t.id}">Start exam</button>` : badge(st === "soon" ? "Not open yet" : "Closed", st === "soon" ? "warn" : "bad");
     return `<div class="res-link"><div class="res-tx"><b>${esc(t.title)}</b><span class="muted">${esc(tsSubject(t.class_subject_id))} · ${Number(t.total)} marks · ${t.duration_min} minutes</span><span class="faint">${done ? "Finished " + tsWhen(a.submitted_at) : st === "soon" ? "Opens " + tsWhen(t.opens_at) : "Closes " + tsWhen(t.closes_at)}</span></div><div class="row">${right}</div></div>`; }).join("");
 }
 const tsClassSelect = () => `<div class="field" style="max-width:420px"><label for="ts-cs">Class and subject</label><select class="input" id="ts-cs" data-ui="tsCs" data-reload="1">${allocOpts(resStaffAllocs()).map(([v, l]) => `<option value="${v}" ${v === S.ui.tsCs ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`;
-/* Staff scores on the Results page */
-function tsStaffScores() {
-  if (!resStaffAllocs().length) return empty("No classes are allocated yet.", "file");
-  const tests = (S.data.tsTests || []).map(t => `<div class="res-link"><div class="res-tx"><b>${esc(t.title)}</b><span class="muted">${Number(t.total)} marks${t.has_written ? (t.published_at ? " · results published" : " · written answers, not published") : ""}</span><span class="faint">${tsWhen(t.opens_at)}</span></div><button class="btn btn-primary" data-act="ts-scores" data-id="${t.id}">View scores</button></div>`).join("");
-  return tsClassSelect() + (tests || empty("No online exams for this class yet.", "file"));
-}
-ACT["ts-result"] = () => { S.ui.resTab = "internal"; S.ui.tsSub = "online"; location.hash = "results"; };
-
 function tsStaffView() {
   const list = resStaffAllocs();
   if (!list.length) return empty("No classes are allocated yet. Online tests can be created after subjects are allocated to staff.", "file");
@@ -255,21 +245,19 @@ function tsRun(test, data) {
     submit(); };
 }
 
-/* ---------- Two pages: Online Exams (take and run tests) and Results (marks and scores) ---------- */
-{ const marks = resInternal;
-  resInternal = () => { const sub = S.ui.tsSub || "online";
-    return `<div class="ts-sub">${[["online", "Online exam scores"], ["written", "Written exam marks"]].map(([v, l]) => `<button type="button" aria-pressed="${v === sub}" data-act="ui" data-k="tsSub" data-v="${v}">${l}</button>`).join("")}</div>
-      ${sub === "written" ? marks() : tsStudent() ? tsStudentView(true) : tsStaffScores()}`; }; }
-const tsPage = () => `${pageHead("Online Exams", S.me.role === "student" ? "Exams you can take now and soon." : "Create question papers, watch live exams and evaluate answers.")}
-  <section class="card stack">${tsStudent() ? tsStudentView(false) : tsStaffView()}</section>`;
+/* ---------- "Internal Exam" holds everything internal; "Results" is University of Madras results only ---------- */
+const tsPage = () => { const sub = S.ui.tsSub === "written" ? "written" : "online";
+  return `${pageHead("Internal Exam", tsStudent() ? "Online exams, your scores and written exam marks." : "Online exams, evaluation and written exam marks.")}
+  <section class="card stack"><div class="ts-sub">${[["online", "Online exams"], ["written", "Written exam marks"]].map(([v, l]) => `<button type="button" aria-pressed="${v === sub}" data-act="ui" data-k="tsSub" data-v="${v}">${l}</button>`).join("")}</div>
+  ${sub === "written" ? resInternal() : tsStudent() ? tsStudentView() : tsStaffView()}</section>`; };
+const tsUnomPage = () => `${pageHead("Results", "University of Madras (UNOM) results.")}<section class="card stack">${resUnom()}</section>`;
 function tsNav(role) {
   const groups = NAV[role]; if (!groups || groups.some(g => g[1].some(x => x[0] === "onlineexams"))) return;
   const g = groups.find(x => x[1].some(y => y[0] === "results")) || groups[0], at = g[1].findIndex(y => y[0] === "results");
-  g[1].splice(at < 0 ? g[1].length : at, 0, ["onlineexams", "Online Exams", "pencil"]);
+  g[1].splice(at < 0 ? g[1].length : at, 0, ["onlineexams", "Internal Exam", "pencil"]);
 }
-["student", "faculty", "hod", "admin"].forEach(r => { const l = LOAD[r].results; LOAD[r].results = async () => { await Promise.all([l(), tsLoad()]); }; LOAD[r].onlineexams = tsLoad; VIEWS[r].onlineexams = tsPage; tsNav(r); });
-{ const l = LOAD.office.results; LOAD.office.results = async () => { await Promise.all([l(), tsLoad()]); }; }
-/* office accounts may look at scores, but exams are made by the subject's staff and admin */
+["student", "faculty", "hod", "admin"].forEach(r => { LOAD[r].onlineexams = async () => { await Promise.all([resLoad(), tsLoad()]); }; VIEWS[r].onlineexams = tsPage; tsNav(r); });
+["student", "faculty", "hod", "admin", "office"].forEach(r => { LOAD[r].results = async () => { S.data.resLinks = await q(sb.from("result_links").select("*").order("created_at", { ascending: false })); }; VIEWS[r].results = tsUnomPage; });
 if (typeof BK_TABLES !== "undefined") BK_TABLES.push("online_tests", "online_questions", "online_attempts", "online_marks");
 /* Students: a test that is open now shows on the dashboard */
 { const l = LOAD.student.dashboard, v = VIEWS.student.dashboard;
