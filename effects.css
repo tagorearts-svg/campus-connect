@@ -294,3 +294,9 @@ h2.pd-sec::after{display:none}
 .cb-form{display:flex;gap:8px;padding:0 12px 12px;flex:none}.cb-form .input{flex:1;min-width:0}
 body.has-chat #content{padding-bottom:150px}
 @media (min-width:901px){.cb-fab,.cb-box{bottom:24px;right:24px}.cb-box{height:min(560px,calc(100dvh - 110px))}}
+
+/* Results */
+.res-link{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.res-tx{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+.res-form{margin-top:8px}
+.res-entry{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;color:var(--ink);text-decoration:none;flex:none}

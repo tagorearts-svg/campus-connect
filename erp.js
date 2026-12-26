@@ -14,7 +14,7 @@ const ERP_GROUPS = [
   ["Academics", "book", ["departments", "courses", "sections", "subjects", "allocations", "timetables", "holidays", "library", "lab"], "MAIN MENU"],
   ["Attendance", "check", ["attendance", "attedit", "staffatt", "attreqs", "latereport"], "MAIN MENU"],
   ["Fees & Finance", "wallet", ["fees"], "MAIN MENU"],
-  ["Examination", "file", ["exams"], "MAIN MENU"],
+  ["Examination", "file", ["exams", "results"], "MAIN MENU"],
   ["Events & Circulars", "mega", ["circulars", "events", "alerts"], "MAIN MENU"],
   ["Reports", "chart", ["reports"], "MAIN MENU"],
   ["College Settings", "gear", ["settings-page"], "SYSTEM"],

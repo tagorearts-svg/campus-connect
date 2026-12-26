@@ -61,6 +61,7 @@
     [/password|forgot|otp/i, () => "To change your password, sign out and choose the forgot password option on the sign-in page. The college office can give you the reset code."],
     [/pending|waiting|approval|attention/i, pending],
     [/how many|total|strength|count/i, counts],
+    [/result|unom|internal|my marks/i, () => has("results") ? "Internal marks and university result links are on the Results page." + open("results", "Open results") : null],
     [/attendance|present|absent/i, attendance],
     [/fee|payment|dues/i, fees],
     [/event|function/i, events],
@@ -86,7 +87,7 @@
   }
   function reset() {
     log.innerHTML = ""; const me = S.me;
-    const q = ["Day order", ...(me.role === "admin" ? ["Pending work", "Total students"] : me.role === "student" ? ["My attendance", "My fees"] : ["Pay slip", "Attendance"]), "Events", "Circulars"];
+    const q = ["Day order", ...(me.role === "admin" ? ["Pending work", "Total students"] : me.role === "student" ? ["My attendance", "My fees"] : ["Pay slip", "Attendance"]), "Results", "Events", "Circulars"];
     chips.innerHTML = q.map(x => `<button type="button">${x}</button>`).join("");
     say(`Hello ${esc(me.full_name || "")}. Ask me about the day order, events, circulars or where to find something.`);
   }
