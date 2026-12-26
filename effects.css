@@ -319,3 +319,4 @@ body.has-chat #content{padding-bottom:150px}
 .ts-full footer{padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
 .ts-full footer .row{justify-content:flex-end}.ts-msg{margin:0 0 8px;font-size:.85rem;color:var(--muted)}
 .ts-done{text-align:center;padding:60px 0}.ts-done b{font-size:3rem}
+.ts-warn{margin:0 0 8px;font-size:.8rem;font-weight:600;color:#B3261E}

@@ -10,7 +10,13 @@ async function tsLoad() {
   const tests = await q(sb.from("online_tests").select("*").order("created_at", { ascending: false }).limit(200)) || [];
   if (tsStudent()) {
     S.data.tsTests = tests.filter(t => byId(L.allocations, t.class_subject_id)?.section_id === S.sp?.section_id);
-    S.data.tsMine = (await q(sb.from("online_attempts").select("test_id,submitted_at,score").eq("student_id", S.me.id))) || [];
+    const mine = () => q(sb.from("online_attempts").select("test_id,submitted_at,score").eq("student_id", S.me.id));
+    S.data.tsMine = (await mine()) || [];
+    const left = S.data.tsMine.filter(a => !a.submitted_at);
+    if (left.length && !tsViewing() && !document.querySelector(".ts-full")) {
+      for (const a of left) await q(sb.rpc("test_finish", { p_test: a.test_id }));
+      S.data.tsMine = (await mine()) || [];
+    }
   } else {
     const list = resStaffAllocs(); if (list.length && !list.some(a => a.id === S.ui.tsCs)) S.ui.tsCs = list[0].id;
     S.data.tsTests = tests.filter(t => t.class_subject_id === S.ui.tsCs);
@@ -36,7 +42,7 @@ function tsStudentView() {
   const tests = S.data.tsTests || [], mine = S.data.tsMine || [];
   if (!tests.length) return empty("No online tests for your class yet.", "file");
   return tests.map(t => { const a = mine.find(x => x.test_id === t.id), st = tsState(t), done = a?.submitted_at;
-    const right = done ? `<span class="ts-score"><b>${a.score}</b> / ${t.total}</span>` : st === "open" ? `<button class="btn btn-primary" data-act="ts-start" data-id="${t.id}">${a ? "Resume test" : "Start test"}</button>` : badge(st === "soon" ? "Not open yet" : "Closed", st === "soon" ? "warn" : "bad");
+    const right = done ? `<span class="ts-score"><b>${a.score}</b> / ${t.total}</span>` : a ? badge("Ended", "bad") : st === "open" ? `<button class="btn btn-primary" data-act="ts-start" data-id="${t.id}">Start test</button>` : badge(st === "soon" ? "Not open yet" : "Closed", st === "soon" ? "warn" : "bad");
     return `<div class="res-link"><div class="res-tx"><b>${esc(t.title)}</b><span class="muted">${esc(tsSubject(t.class_subject_id))} · ${t.total} questions · ${t.duration_min} minutes</span><span class="faint">${done ? "Finished " + tsWhen(a.submitted_at) : st === "soon" ? "Opens " + tsWhen(t.opens_at) : "Closes " + tsWhen(t.closes_at)}</span></div>${right}</div>`; }).join("");
 }
 
@@ -80,11 +86,12 @@ ACT["ts-del"] = t => confirmBox("Delete this test?", "Its questions and all stud
 async function tsScores(id) {
   const t = (S.data.tsTests || []).find(x => x.id === id); if (!t) return;
   try {
+    await q(sb.rpc("test_close_overdue", { p_test: id }));
     const [students, tries] = await Promise.all([roster(byId(L.allocations, t.class_subject_id).section_id), q(sb.from("online_attempts").select("student_id,submitted_at,score").eq("test_id", id))]);
-    const rows = students.map(s => { const a = (tries || []).find(x => x.student_id === s.id); return { s, a, status: !a ? "Not taken" : a.submitted_at ? "Finished" : "Started, not submitted" }; });
+    const rows = students.map(s => { const a = (tries || []).find(x => x.student_id === s.id); return { s, a, status: !a ? "Not taken" : a.submitted_at ? "Finished" : "Writing now" }; });
     S.data.tsSheet = { t, rows };
-    openModal({ title: esc(t.title), wide: true, body: `<div class="stack"><p class="muted" style="margin:0">${rows.filter(r => r.a?.submitted_at).length} of ${rows.length} students finished.</p>
-      ${table(["Register No.", "Name", ">Score /" + t.total, "Status"], rows.map(r => `<tr><td class="mono">${esc(r.s.reg)}</td><td><b>${esc(r.s.name)}</b></td><td class="r num">${r.a?.submitted_at ? r.a.score : "–"}</td><td>${esc(r.status)}${r.a ? ` <button class="btn btn-ghost btn-sm" data-act="ts-retake" data-id="${id}" data-s="${r.s.id}">Allow retake</button>` : ""}</td></tr>`), "No active students in this class.")}</div>`,
+    openModal({ title: esc(t.title), wide: true, body: `<div class="stack"><p class="muted" style="margin:0">${rows.filter(r => r.a?.submitted_at).length} of ${rows.length} students finished.${S.me.role === "admin" ? "" : " Only the admin can let a student take it again."}</p>
+      ${table(["Register No.", "Name", ">Score /" + t.total, "Status"], rows.map(r => `<tr><td class="mono">${esc(r.s.reg)}</td><td><b>${esc(r.s.name)}</b></td><td class="r num">${r.a?.submitted_at ? r.a.score : "–"}</td><td>${esc(r.status)}${r.a && S.me.role === "admin" ? ` <button class="btn btn-ghost btn-sm" data-act="ts-retake" data-id="${id}" data-s="${r.s.id}">Allow again</button>` : ""}</td></tr>`), "No active students in this class.")}</div>`,
       foot: `<button class="btn btn-primary" data-act="ts-xlsx">Download Excel</button>` });
   } catch (e) { toast(errMsg(e), "bad"); }
 }
@@ -93,46 +100,58 @@ ACT["ts-retake"] = async t => { try { await q(sb.from("online_attempts").delete(
 ACT["ts-xlsx"] = () => { const x = S.data.tsSheet; if (x) saveXlsx(`online-test-${TODAY}.xlsx`, [["Register No.", "Name", `Score /${x.t.total}`, "Status"], ...x.rows.map(r => [r.s.reg, r.s.name, r.a?.submitted_at ? r.a.score : "", r.status])], "scores"); };
 
 /* ---------- Taking a test: its own full screen, so nothing in the app redraws over it ---------- */
-ACT["ts-start"] = async t => {
+ACT["ts-start"] = t => {
   if (tsViewing()) return toast("Tests can only be taken from the student's own login.", "bad");
   const test = (S.data.tsTests || []).find(x => x.id === t.dataset.id); if (!test || document.querySelector(".ts-full")) return;
-  const done = await busyBtn(t);
-  try { tsRun(test, await q(sb.rpc("test_start", { p_test: test.id }))); } catch (e) { toast(errMsg(e), "bad"); }
-  done();
+  let busy = false;
+  confirmBox("Start the test?", `You get one sitting of up to ${test.duration_min} minutes. If you close or reload the page, the test ends. Only the admin can let you start again.`, "Start now", async () => {
+    if (busy || document.querySelector(".ts-full")) return; busy = true; closeModal();
+    try {
+      const data = await q(sb.rpc("test_start", { p_test: test.id }));
+      if (data.ended) { toast("This test has already ended. Ask the admin to allow it again.", "bad"); await refresh(); } else tsRun(test, data);
+    } catch (e) { toast(errMsg(e), "bad"); }
+  }, false);
 };
 function tsRun(test, data) {
-  const me = S.me.id, key = `ts-${test.id}-${me}`, end = Date.now() + data.seconds_left * 1000;
-  let saved = {}; try { saved = JSON.parse(localStorage.getItem(key) || "{}"); } catch (_) { }
+  const me = S.me.id, end = Date.now() + data.seconds_left * 1000;
+  const saved = {};
   const el = document.createElement("div"); el.className = "ts-full"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", test.title);
   el.innerHTML = `<header><div><b>${esc(test.title)}</b><small>${data.questions.length} questions</small></div><span class="ts-clock" role="timer"></span></header>
-    <div class="ts-body">${data.questions.map((x, i) => `<fieldset><legend>${i + 1}. ${esc(x.question)}</legend>${x.options.map((o, k) => `<label><input type="radio" name="${x.id}" value="${k}" ${saved[x.id] === k ? "checked" : ""}><span>${esc(o)}</span></label>`).join("")}</fieldset>`).join("")}</div>
-    <footer><p class="ts-msg" aria-live="polite"></p><div class="row"><button type="button" class="btn btn-ghost ts-leave">Leave</button><button type="button" class="btn btn-primary ts-send">Submit test</button></div></footer>`;
-  document.body.appendChild(el); document.body.style.overflow = "hidden";
+    <div class="ts-body">${data.questions.map((x, i) => `<fieldset><legend>${i + 1}. ${esc(x.question)}</legend>${x.options.map((o, k) => `<label><input type="radio" name="${x.id}" value="${k}"><span>${esc(o)}</span></label>`).join("")}</fieldset>`).join("")}</div>
+    <footer><p class="ts-warn">Do not close or reload this page. Leaving ends your test.</p><p class="ts-msg" aria-live="polite"></p><div class="row"><button type="button" class="btn btn-primary ts-send">Submit test</button></div></footer>`;
+  document.body.appendChild(el); document.body.style.overflow = "hidden"; document.documentElement.style.overscrollBehavior = "none"; /* no pull-to-refresh */
+  /* warn before a close or reload, and keep the Back button from leaving */
+  const warn = e => { e.preventDefault(); e.returnValue = ""; }, stay = () => history.pushState({ ts: 1 }, "", location.href);
+  addEventListener("beforeunload", warn); stay(); addEventListener("popstate", stay);
+  const unlock = () => { removeEventListener("beforeunload", warn); removeEventListener("popstate", stay); document.documentElement.style.overscrollBehavior = ""; };
   const clock = el.querySelector(".ts-clock"), msg = el.querySelector(".ts-msg"), send = el.querySelector(".ts-send");
   let sending = false, asked = false, auto = false, finished = false;
-  const close = () => { clearInterval(timer); el.remove(); document.body.style.overflow = ""; };
+  const close = () => { clearInterval(timer); unlock(); el.remove(); document.body.style.overflow = ""; };
   const submit = async () => {
     if (sending || finished) return; sending = true; send.disabled = true; msg.textContent = "Submitting…";
     try {
-      const r = await q(sb.rpc("test_submit", { p_test: test.id, p_answers: saved }));
-      finished = true; clearInterval(timer); try { localStorage.removeItem(key); } catch (_) { }
+      await saving;
+      let r; try { r = await q(sb.rpc("test_submit", { p_test: test.id, p_answers: saved })); }
+      catch (e) { if (!/time is over/i.test(e.message || "")) throw e; r = await q(sb.rpc("test_finish", { p_test: test.id })); }
+      finished = true; clearInterval(timer); unlock();
       el.querySelector(".ts-body").innerHTML = `<div class="ts-done"><p>Your score</p><b>${r.score} / ${r.total}</b><p class="muted">Your staff can also see this score.</p></div>`;
       el.querySelector("footer").innerHTML = '<div class="row"><button type="button" class="btn btn-primary ts-ok">Done</button></div>';
       el.querySelector(".ts-ok").onclick = () => { close(); refresh(); };
     } catch (e) { msg.textContent = errMsg(e) + " Your answers are still here."; send.disabled = false; }
     sending = false;
   };
+  /* save answers one after another, so an older save can never overwrite a newer one */
+  let saving = Promise.resolve(); const keep = () => { saving = saving.then(() => q(sb.rpc("test_save", { p_test: test.id, p_answers: { ...saved } }))).catch(e => console.warn(e)); };
   const tick = () => {
     if (!S.me || S.me.id !== me) return close();
     const s = Math.max(0, Math.round((end - Date.now()) / 1000)); clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; clock.classList.toggle("low", s <= 60);
     if (!s && !auto) { auto = true; submit(); }
   };
   const timer = setInterval(tick, 1000); tick();
-  el.addEventListener("change", e => { if (e.target.type !== "radio") return; saved[e.target.name] = Number(e.target.value); asked = false; msg.textContent = ""; try { localStorage.setItem(key, JSON.stringify(saved)); } catch (_) { } });
+  el.addEventListener("change", e => { if (e.target.type !== "radio") return; saved[e.target.name] = Number(e.target.value); asked = false; msg.textContent = ""; keep(); });
   send.onclick = () => { const left = data.questions.filter(x => saved[x.id] === undefined).length;
     if (!asked) { asked = true; msg.textContent = `${left ? left + " question(s) not answered. " : ""}Tap Submit again to finish.`; return; }
     submit(); };
-  el.querySelector(".ts-leave").onclick = () => { close(); toast("The timer keeps running. Tap Resume test to continue."); refresh(); };
 }
 
 /* ---------- Internal exam tab: online tests first, written marks second ---------- */

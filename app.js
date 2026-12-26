@@ -4682,7 +4682,7 @@ setInterval(() => {
   try { if (S.me && S.me.must_change_password === true && !document.querySelector("#mcp-form")) openMustChange(); } catch {}
 }, 1200);
 /* the app stays open past midnight (installed on a phone): reload so the day, day order and date limits are right */
-{ const day0 = TODAY; document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && iso(new Date()) !== day0) location.reload(); }); }
+{ const day0 = TODAY; document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && iso(new Date()) !== day0 && !document.querySelector(".ts-full")) location.reload(); }); }
 
 /* ================= v46 motion: lite mode + rest when hidden ================= */
 {
