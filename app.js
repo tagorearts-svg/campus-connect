@@ -4820,7 +4820,7 @@ function signinBody() {
     <button type="button" aria-pressed="${m === "otp"}" data-act="sign-method" data-v="otp">${icon("mail", "sm")} Email code</button></div>`;
   let form;
   if (m === "pw") form = `<form class="stack" data-form="signin" id="signin-form" novalidate>${honey}
-      ${fld({ n: "email", l: "College email", type: "email", req: true, val: S.ui.lastEmail || "", attrs: 'autocomplete="username" inputmode="email" autocapitalize="none"' })}
+      ${fld({ n: "email", l: "College email or register number", type: "text", req: true, val: S.ui.lastEmail || "", attrs: 'autocomplete="username" autocapitalize="none" spellcheck="false"' })}
       <div class="field" data-f="password"><label for="f-password">Password <span class="req">*</span></label><div class="pw-wrap"><input class="input" id="f-password" name="password" type="password" required autocomplete="current-password">${eyeBtn}</div><div class="lg-str" data-l="0" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span class="msg"></span></div>
       <div class="row between"><span class="muted" style="font-size:.78rem">Default? Ask the college office.</span><button type="button" class="link" data-act="forgot">Forgot password?</button></div>
       ${capHtml()}
