@@ -316,38 +316,43 @@ VIEWS.admin.dashboard = () => {
     <div class="fee-leg"><div><i style="background:#0866EA"></i><span>Collected</span><b>${inr(col)}</b></div><div><i style="background:#F28A25"></i><span>Pending</span><b>${inr(pen)}</b></div><div><i style="background:#06245A"></i><span>Total Fee</span><b>${inr(tot)}</b></div></div></div>`;
 
   const evs = (S.data.events || []).filter(e => e.event_date >= TODAY).slice(0, 3);
-  const qa = [["student", "userplus", "Add Student", "blue"], ["staff", "userplus", "Add Staff", "green"], ["attendance", "calck", "Mark Attendance", "purple"], ["circular", "send", "Send Circular", "orange"],
-    ["fees", "rupee", "Fees Collection", "green"], ["reports", "file", "View Reports", "purple"], ["settings", "gear", "College Settings", "blue"], ["access", "shield", "User Access", "blue"]];
-  const stat = (tone, ic, val, lab, extra, href) => `<a class="sc ${tone}" href="${href}">${icon(ic, "sc-wm")}<span class="ic3d ${tone}">${icon(ic)}</span><span><b>${val}</b><small>${lab}</small></span>${extra || ""}</a>`;
-  const nm = esc(S.me.full_name), coll = esc(S.settings.college_name || "Tagore College of Arts and Science");
-  return `<section class="wb"><div class="wb-photo">${campusSvg}<img src="campus.jpg" alt="" onerror="this.remove()"></div>
-      <div class="wb-mid"><span class="wb-pill">${greet()}</span><em>Welcome Back,</em><h1>${nm}</h1><p>Administrator – ${coll}</p></div>
-      <div class="wb-quote"><span>Knowledge</span><span>Builds a Better Tomorrow...</span><i></i></div></section>
-  <div class="stats">
-    ${stat("blue", "cap", c.student ?? "–", "Total Students", trend(c.student, (c.student || 0) - (D.newStu || 0)).replace("Compared with the earlier figure", `${D.newStu ?? 0} added in the last 30 days`), "#students")}
-    ${stat("green", "users", staffN, "Total Staff", trend(staffN, staffN - (D.newStaff || 0)).replace("Compared with the earlier figure", `${D.newStaff ?? 0} added in the last 30 days`), "#staff")}
-    ${stat("purple", "calck", bio ? today.present : "–", "Staff Present Today", bio && prevPresent ? trend(today.present, prevPresent).replace("Compared with the earlier figure", "Compared with the last day with a record") : "", "#staffatt")}
-    ${stat("orange", "rupee", fees ? inr(pendingAmt) : "–", "Pending Fees", "", "#fees")}
+  const qa = [["student", "userplus", "Add student"], ["staff", "users", "Add staff"], ["attendance", "calck", "Attendance"], ["circular", "send", "Circular"],
+    ["fees", "rupee", "Fees"], ["reports", "file", "Reports"], ["settings", "gear", "Settings"], ["access", "shield", "Access"]];
+  const kpiBox = (ic, label, val, sub, href) => `<a class="pd-kpi" href="${href}"><span class="pd-k-top"><span>${label}</span>${icon(ic)}</span><b>${val}</b><small>${sub}</small></a>`;
+  const sec = t => `<h2 class="pd-sec">${t}</h2>`;
+  const none = (v, t) => `<p class="pd-none">${v === undefined ? "Loading…" : t}</p>`;
+  const rows = attn.filter(x => x[1]), nm = esc(S.me.full_name);
+  const chart = (data, color, fill, label, empty) => !wk ? none(undefined) : !data ? none(null, "Could not load attendance.") : data.some(x => x != null) ? wkChart(data, color, fill, label) : none(null, empty);
+  return `<section class="pd-hero">
+      <span class="pd-date">${NOW.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</span>
+      <h1>${greet().split(" · ")[0]}, ${nm}</h1><p>Administrator dashboard${S.settings.academic_year ? " · " + esc(S.settings.academic_year) : ""}</p></section>
+  <div class="pd-kpis">
+    ${kpiBox("cap", "Students", c.student ?? "–", D.newStu ? `+${D.newStu} in 30 days` : "Total enrolled", "#students")}
+    ${kpiBox("users", "Staff", staffN, D.newStaff ? `+${D.newStaff} in 30 days` : "Teaching and office", "#staff")}
+    ${kpiBox("calck", "Present today", bio ? today.present : "–", bio ? `of ${today.n} staff marked` : "No biometric data yet", "#staffatt")}
+    ${kpiBox("rupee", "Pending fees", fees ? inr(pendingAmt) : "–", fees ? (dueRows.length ? `${dueRows.length} ${dueRows.length === 1 ? "due" : "dues"} open` : "Nothing due") : "Loading…", "#fees")}
   </div>
-  <div class="dash-r1">
-    ${card(`<span class="card-t">${icon("chart")} Student Attendance Trend</span>`, !wk ? noData("Loading…") : !wk.stu ? noData("Could not load attendance.", "alert") : wk.stu.some(v => v != null) ? wkChart(wk.stu, "#0866EA", "rgba(8,102,234,.12)", "Student attendance by weekday") : noData("No attendance marked in this month.", "check"), monthSel(off))}
-    ${card(`<span class="card-t green">${icon("users")} Staff Attendance Trend</span>`, !wk ? noData("Loading…") : !wk.staff ? noData("Could not load attendance.", "alert") : wk.staff.some(v => v != null) ? wkChart(wk.staff, "#15966B", "rgba(21,150,107,.12)", "Staff attendance by weekday") : noData("No biometric attendance uploaded for this month.", "clock"), monthSel(off))}
-    ${card(`<span class="card-t">${icon("zap")} Recent Activities</span>`, acts.length ? `<div class="act-list">${acts.map(a => `<div class="act"><span class="act-ic ${a.tone}">${icon(a.ic)}</span><div class="act-tx"><b>${esc(a.t)}</b><span>${esc(a.d)}</span></div><time>${a.ts ? ago(a.ts) : ""}</time></div>`).join("")}</div>` : noData("Activity will appear here as records are added.", "clock"), `<a class="link" href="#logins">View All ${icon("arrow", "sm")}</a>`)}
-  </div>
-  <div class="dash-r2">
-    ${card(`<span class="card-t">${icon("zap")} Quick Actions</span>`, `<div class="qa-grid">${qa.map(([k, ic, l, t]) => `<button class="qa ${t}" data-act="quick" data-q="${k}"><span class="ic3d sm ${t}">${icon(ic)}</span><span>${l}</span></button>`).join("")}</div>`)}
-    ${card(`<span class="card-t">${icon("rupee")} Fee Collection Overview</span>`, donut, `<select class="sel-mini" data-sel="fee-range" aria-label="Period"><option value="all" ${fr === "all" ? "selected" : ""}>All time</option><option value="year" ${fr === "year" ? "selected" : ""}>This Year</option></select>`)}
-    ${card(`<span class="card-t">${icon("cal")} Upcoming Events</span>`, evs.length ? `<div class="ev-list">${evs.map(e => { const d = parseISO(e.event_date); return `<a class="ev" href="#events"><span class="ev-d"><b>${pad(d.getDate())}</b><span>${d.toLocaleDateString("en-IN", { month: "short" })}</span></span><span><b class="t">${esc(e.title)}</b><span class="m">${esc(e.venue || e.category || "")}</span></span></a>`; }).join("")}</div>` : noData("No upcoming events.", "cal"), `<a class="link" href="#events">View All ${icon("arrow", "sm")}</a>`)}
-    <div class="promo">${promoSvg}<p>Education<br>Empowers...</p></div>
-  </div>
-  <div class="dash-r3">
-    ${card("Needs attention", `<div class="att-list">${attn.map(([l, v, h, k]) => `<a class="att-item" href="${h}" ${k ? 'data-act="rs-jump"' : ""}><span>${l}</span>${v == null ? `<span class="badge plain">No data</span>` : badge(String(v), v ? "warn" : "ok")}</a>`).join("")}</div>`)}
-    ${card("Recent login activity", logins?.length ? logins.slice(0, 6).map(loginRow).join("") : noData(logins ? "No one has signed in yet today." : "Could not load sign-ins.", "lock"), `<a href="#logins">See all</a>`)}
-    ${card("Recent announcements", (S.data.notices || []).length ? `<div class="att-list">${S.data.notices.slice(0, 4).map(n => `<a class="att-item" href="#circulars"><span>${esc(n.title)}</span><span class="muted">${ago(n.published_at)}</span></a>`).join("")}</div>` : noData("No circulars published yet.", "mega"), `<a href="#circulars">See all</a>`)}
-  </div>
+  ${todo.length ? card(`Setup · ${steps.length - todo.length} of ${steps.length} done`, `<div class="bar"><i style="width:${(steps.length - todo.length) * 100 / steps.length}%"></i></div><div class="att-list">${todo.slice(0, 3).map(([r, l]) => `<a class="att-item" href="#${r}"><span>${l}</span>${icon("right", "sm")}</a>`).join("")}</div>`) : ""}
   ${doStrip()}
-  ${resetCard()}
-  ${todo.length ? card(`Finish setting up · ${steps.length - todo.length} of ${steps.length} done`, `<div class="att-list">${todo.map(([r, l]) => `<a class="att-item" href="#${r}"><span>${l}</span>${icon("right", "sm")}</a>`).join("")}</div>`) : ""}
+  ${sec("Needs attention")}
+  <section class="card pd-list">${rows.length ? rows.map(([l, n, h, k]) => `<a class="pd-row" href="${h}" ${k ? 'data-act="rs-jump"' : ""}><span>${l}</span><b>${n}</b>${icon("right", "sm")}</a>`).join("") : `<p class="pd-none">${icon("ok", "sm")} Nothing is waiting for you.</p>`}</section>
+  ${S.data.resets?.length ? resetCard() : `<div id="rs-card" hidden></div>`}
+  ${sec("Quick actions")}
+  <section class="card pd-acts">${qa.map(([k, ic, l]) => `<button class="pd-act" data-act="quick" data-q="${k}"><span>${icon(ic)}</span>${l}</button>`).join("")}</section>
+  ${sec("Attendance and fees")}
+  <div class="pd-grid">
+    ${card("Student attendance", chart(wk?.stu, "#0866EA", "rgba(8,102,234,.12)", "Student attendance by weekday", "No attendance marked in this month."), monthSel(off))}
+    ${card("Staff attendance", chart(wk?.staff, "#15966B", "rgba(21,150,107,.12)", "Staff attendance by weekday", "No biometric attendance uploaded for this month."), monthSel(off))}
+    ${card("Fee collection", fees && tot ? donut : none(fees, fees === null ? "Fee records could not be loaded." : "No fee records for this period."), `<select class="sel-mini" data-sel="fee-range" aria-label="Period"><option value="all" ${fr === "all" ? "selected" : ""}>All time</option><option value="year" ${fr === "year" ? "selected" : ""}>This Year</option></select>`)}
+  </div>
+  ${sec("Updates")}
+  <div class="pd-grid">
+    ${card("Upcoming events", evs.length ? `<div class="ev-list">${evs.map(e => { const d = parseISO(e.event_date); return `<a class="ev" href="#events"><span class="ev-d"><b>${pad(d.getDate())}</b><span>${d.toLocaleDateString("en-IN", { month: "short" })}</span></span><span><b class="t">${esc(e.title)}</b><span class="m">${esc(e.venue || e.category || "")}</span></span></a>`; }).join("")}</div>` : none(S.data.events, "No upcoming events."), `<a class="link" href="#events">View all</a>`)}
+    ${card("Announcements", (S.data.notices || []).length ? `<div class="att-list">${S.data.notices.slice(0, 4).map(n => `<a class="att-item" href="#circulars"><span>${esc(n.title)}</span><span class="muted">${ago(n.published_at)}</span></a>`).join("")}</div>` : none(S.data.notices, "No circulars published yet."), `<a class="link" href="#circulars">View all</a>`)}
+    ${card("Recent activity", acts.length ? `<div class="act-list">${acts.map(x => `<div class="act"><span class="act-ic ${x.tone}">${icon(x.ic)}</span><div class="act-tx"><b>${esc(x.t)}</b><span>${esc(x.d)}</span></div><time>${x.ts ? ago(x.ts) : ""}</time></div>`).join("")}</div>` : none(D.act, "Activity will appear here as records are added."))}
+    ${card("Sign-ins today", logins?.length ? logins.slice(0, 5).map(loginRow).join("") : none(logins, "No one has signed in yet today."), `<a class="link" href="#logins">View all</a>`)}
+  </div>
+  ${sec("College links")}
   ${quickLinks()}`;
 };
 /* ---------- Notifications: one list feeds the bell badge, the dashboard card and the Notifications page ---------- */

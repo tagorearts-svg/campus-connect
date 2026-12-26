@@ -18,7 +18,7 @@
 (() => {
   if (typeof VIEWS === "undefined") return;
   for (const role of Object.keys(VIEWS)) {
-    const dash = VIEWS[role].dashboard; if (!dash) continue;
+    const dash = VIEWS[role].dashboard; if (!dash || role === "admin") continue; /* admin has its own quick actions */
     VIEWS[role].dashboard = (...a) => {
       const chips = navItems(role).filter(x => x[0] !== "dashboard").slice(0, 8)
         .map(([r, l, ic]) => `<a href="#${r}">${icon(ic)}<span>${l}</span></a>`).join("");
