@@ -352,7 +352,7 @@ body.has-chat #content{padding-bottom:150px}
 .ts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.ts-grid .input{width:100%;min-width:0}
 .ts-qcard{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .ts-qcard textarea{width:100%;resize:vertical}
-.ts-qhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ts-qhead span{font-size:.75rem;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--sky-soft)}
+.ts-qhead{display:flex;align-items:center;gap:6px}.ts-qhead>b,.ts-qhead span{min-width:0}.ts-qhead span{font-size:.75rem;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--sky-soft)}
 .ts-qhead label{margin-left:auto;font-size:.78rem;display:flex;align-items:center;gap:6px}.ts-qhead label .input{width:58px}.ts-qhead .icon-btn{flex:none}
 @media (max-width:520px){.ts-build{border:0;padding:0}.ts-qhead label{font-size:0}.ts-qhead label .input{font-size:1rem}.ts-qhead label::after{content:"marks";font-size:.72rem;color:var(--muted)}}
 .ts-hint{margin:0;font-size:.76rem;color:var(--muted)}
