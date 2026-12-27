@@ -372,3 +372,10 @@ a.pd-act{text-decoration:none;text-align:center}
 .cb-dots{display:inline-flex;gap:4px}.cb-dots i{width:6px;height:6px;border-radius:50%;background:currentColor;animation:cbdot 1s infinite}.cb-dots i:nth-child(2){animation-delay:.15s}.cb-dots i:nth-child(3){animation-delay:.3s}
 @keyframes cbdot{0%,60%,100%{opacity:.25}30%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.cb-dots i{animation:none}}
+/* Achievements */
+.ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;flex:none}
+.ach{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.ach img{width:100%;aspect-ratio:4/3;object-fit:contain;background:var(--sky-soft)}
+.ach-b{padding:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.ach-b>b{font-size:1.02rem}.ach-b p{margin:0;font-size:.85rem;white-space:pre-wrap}
+.ach-who{font-weight:600;font-size:.88rem}.ach-who small{display:block;font-weight:400;color:var(--muted)}
+.ach-ic{background:#B8860B!important;color:#fff!important}
