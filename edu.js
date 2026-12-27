@@ -113,6 +113,18 @@ function calView() {
 }
 
 /* ---------- 4. CGPA and arrears ---------- */
+const cgMarks = gp => +(Number(gp) * 10).toFixed(2);
+/* A typed code becomes the full "code · name" when the app knows it, so one paper is never saved twice. */
+const cgSubject = text => {
+  const t = String(text || "").trim().replace(/\s+/g, " "), code = t.split("·")[0].trim().toUpperCase();
+  const known = L.subjects.find(x => String(x.code || "").toUpperCase() === code);
+  return known ? cgLabel(known) : /^\S+$/.test(t) ? t.toUpperCase() : t;
+};
+/* Typing marks sets Pass or Fail (40 is the pass mark); it can still be changed by hand. */
+document.addEventListener("input", e => {
+  if (e.target.dataset?.c !== "grade" || e.target.value === "") return;
+  const res = e.target.closest(".ed-mark, .ed-stu")?.querySelector('[data-c="res"]'); if (res) res.value = Number(e.target.value) >= 40 ? "pass" : "fail";
+});
 const CG_SEL = "id,semester,subject,credits,grade_point,passed";
 async function cgLoad() {
   const id = S.me.role === "student" ? S.me.id : S.ui.cgStudent?.id;
@@ -124,7 +136,7 @@ function cgSheet(rows) {
   const arrears = rows.filter(r => !r.passed), sems = [...new Set(rows.map(r => r.semester))];
   return `<div class="grid g3">${stat("CGPA", cgAvg(rows), "Passed papers only", "cap", "ok")}${stat("Pending papers", arrears.length, "", "alert", arrears.length ? "bad" : "")}${stat("Semesters", sems.length, "", "cal")}</div>
   ${arrears.length ? card("Pending papers (arrears)", arrears.map(r => `<div class="res-link"><b>${esc(r.subject)}</b><span class="muted">Semester ${r.semester}</span></div>`).join(""), "", "stack") : ""}
-  ${sems.map(n => { const s = rows.filter(r => r.semester === n); return card(`Semester ${n} <span class="muted">· GPA ${cgAvg(s)}</span>`, table(["Subject", "Credits", "Grade point", "Result", ...(S.me.role === "admin" ? [""] : [])], s.map(r => `<tr><td>${esc(r.subject)}</td><td class="num">${Number(r.credits)}</td><td class="num">${Number(r.grade_point)}</td><td>${badge(r.passed ? "Pass" : "Arrear", r.passed ? "ok" : "bad")}</td>${S.me.role === "admin" ? `<td><button class="btn btn-ghost btn-sm" data-act="cg-del" data-id="${r.id}">Remove</button></td>` : ""}</tr>`))); }).join("")}
+  ${sems.map(n => { const s = rows.filter(r => r.semester === n); return card(`Semester ${n} <span class="muted">· GPA ${cgAvg(s)}</span>`, table(["Subject", "Credits", "Marks", "Result", ...(S.me.role === "admin" ? [""] : [])], s.map(r => `<tr><td>${esc(r.subject)}</td><td class="num">${Number(r.credits)}</td><td class="num">${cgMarks(r.grade_point)}</td><td>${badge(r.passed ? "Pass" : "Arrear", r.passed ? "ok" : "bad")}</td>${S.me.role === "admin" ? `<td><button class="btn btn-ghost btn-sm" data-act="cg-del" data-id="${r.id}">Remove</button></td>` : ""}</tr>`))); }).join("")}
   <p class="muted">Worked out by the app from the marks entered. The university mark sheet is the official record.</p>`;
 }
 function cgView() {
@@ -149,14 +161,14 @@ function cgParse(text) {
   text.split("\n").forEach((line, i) => {
     if (!line.trim()) return;
     const c = line.split(line.includes("\t") ? "\t" : ",").map(x => x.trim());
-    const semester = Number(c[1]), credits = Number(c[3]), grade_point = Number(c[4]), res = (c[5] || "").toLowerCase();
-    if (c.length !== 6 || !c[0] || !c[2] || !(Number.isInteger(semester) && semester >= 1 && semester <= 6) || !(credits > 0 && credits <= 20) || c[4] === "" || !(grade_point >= 0 && grade_point <= 10) || !/^(p|pass|f|fail|ra|arrear)$/.test(res)) bad.push(i + 1);
-    else rows.push({ register_no: c[0], semester, subject: c[2].slice(0, 150), credits, grade_point, passed: res[0] === "p" });
+    const semester = Number(c[1]), credits = Number(c[3]), marks = Number(c[4]), res = (c[5] || "").toLowerCase();
+    if (c.length !== 6 || !c[0] || !c[2] || !(Number.isInteger(semester) && semester >= 1 && semester <= 6) || !(credits > 0 && credits <= 20) || c[4] === "" || !(marks >= 0 && marks <= 100) || !/^(p|pass|f|fail|ra|arrear)$/.test(res)) bad.push(i + 1);
+    else rows.push({ register_no: c[0], semester, subject: cgSubject(c[2]).slice(0, 150), credits, grade_point: marks / 10, passed: res[0] === "p" });
   });
   return { rows, bad };
 }
-ACT["cg-new"] = () => openModal({ title: "Paste marks from Excel", wide: true, body: `<div class="stack"><p class="muted">Paste from Excel, or type one paper per line:<br><b>register number, semester, subject, credits, grade point (0–10), pass or fail</b><br>Entering the same student, semester and subject again replaces the old mark.</p>
-  ${edFld("cg-txt", "Marks", `<textarea class="input" id="cg-txt" rows="10" placeholder="REG001, 1, Financial Accounting, 4, 8.5, pass"></textarea>`)}</div>`, foot: `${edCancel}<button class="btn btn-primary" data-act="cg-save">Save marks</button>` });
+ACT["cg-new"] = () => openModal({ title: "Paste marks from Excel", wide: true, body: `<div class="stack"><p class="muted">Paste from Excel, or type one paper per line:<br><b>register number, semester, subject, credits, marks out of 100, pass or fail</b><br>Entering the same student, semester and subject again replaces the old mark.</p>
+  ${edFld("cg-txt", "Marks", `<textarea class="input" id="cg-txt" rows="10" placeholder="REG001, 1, Financial Accounting, 4, 85, pass"></textarea>`)}</div>`, foot: `${edCancel}<button class="btn btn-primary" data-act="cg-save">Save marks</button>` });
 ACT["cg-save"] = async b => {
   const { rows, bad } = cgParse($("#cg-txt").value);
   if (bad.length) return toast("Please check line " + bad.slice(0, 5).join(", ") + ".", "bad");
@@ -175,18 +187,18 @@ ACT["cg-del"] = t => confirmBox("Remove this mark?", "It will be taken off the s
 /* Subjects are saved as "code · name", so class entry and single-student entry match. */
 const cgLabel = s => [s.code, s.name].filter(Boolean).join(" · ");
 /* One class, one semester, one subject: a mark box for every student already in the class. */
-const cgcSubject = () => $("#cgc-sub").value === "-" ? $("#cgc-other").value.trim() : $("#cgc-sub").value;
+const cgcSubject = () => cgSubject($("#cgc-sub").value).slice(0, 150);
+const cgcClasses = dept => L.sections.filter(s => courseOf(s)?.department_id === dept).map(s => [s.id, sectionLabel(s)]).sort((a, b) => a[1].localeCompare(b[1]));
+/* Codes the app already knows for this course and semester are offered; any other code can be typed. */
 function cgcSubjects() {
   const course = courseOf(byId(L.sections, $("#cgc-sec").value))?.id, sem = Number($("#cgc-sem").value);
-  const list = L.subjects.filter(s => s.course_id === course && Number(s.semester) === sem);
-  $("#cgc-sub").innerHTML = `<option value="">Choose subject code…</option>${list.map(s => `<option value="${esc(cgLabel(s))}">${esc(cgLabel(s))}</option>`).join("")}<option value="-">Other: type the code</option>`;
+  $("#cgc-codes").innerHTML = L.subjects.filter(s => s.course_id === course && Number(s.semester) === sem && s.code).map(s => `<option value="${esc(s.code)}">${esc(s.name)}</option>`).join("");
 }
 async function cgcList() {
   const sec = $("#cgc-sec").value, sem = Number($("#cgc-sem").value), subject = cgcSubject(), box = $("#cgc-rows"), key = [sec, sem, subject].join("|");
-  $("#cgc-other-box").hidden = $("#cgc-sub").value !== "-";
   if (box.dataset.key === key) return;
   box.dataset.key = key;
-  if (!subject) { box.innerHTML = `<p class="muted">Choose the subject to see the students.</p>`; return; }
+  if (!sec || !subject) { box.innerHTML = `<p class="muted">Choose the class and type the subject code to see the students.</p>`; return; }
   box.innerHTML = `<p class="muted">Loading students…</p>`;
   try {
     const studs = await roster(sec);
@@ -195,45 +207,47 @@ async function cgcList() {
     if (old[0]) $("#cgc-cr").value = Number(old[0].credits);
     box.innerHTML = studs.map(s => { const m = old.find(x => x.student_id === s.id);
       return `<div class="ed-stu" data-reg="${esc(s.reg || "")}"><div class="ed-who"><b>${esc(s.name)}</b><span class="muted mono">${esc(s.reg || "No register number")}</span></div>
-      <input class="input" data-c="grade" type="number" inputmode="decimal" min="0" max="10" step="0.01" placeholder="Grade" aria-label="Grade point for ${esc(s.name)}" value="${m ? Number(m.grade_point) : ""}" ${s.reg ? "" : "disabled"}>
+      <input class="input" data-c="grade" type="number" inputmode="decimal" min="0" max="100" step="0.5" placeholder="Marks" aria-label="Marks for ${esc(s.name)}" value="${m ? cgMarks(m.grade_point) : ""}" ${s.reg ? "" : "disabled"}>
       <select class="input" data-c="res" aria-label="Result for ${esc(s.name)}" ${s.reg ? "" : "disabled"}><option value="pass">Pass</option><option value="fail" ${m && !m.passed ? "selected" : ""}>Fail</option></select></div>`; }).join("") || `<p class="muted">No active students in this class.</p>`;
   } catch (e) { box.dataset.key = ""; box.innerHTML = ""; toast(errMsg(e), "bad"); }
 }
 document.addEventListener("change", e => {
-  if (!["cgc-sec", "cgc-sem", "cgc-sub", "cgc-other"].includes(e.target.id)) return;
-  if (e.target.id === "cgc-sec" || e.target.id === "cgc-sem") cgcSubjects();
+  const id = e.target.id; if (!["cgc-dept", "cgc-sec", "cgc-sem", "cgc-sub"].includes(id)) return;
+  if (id === "cgc-dept") $("#cgc-sec").innerHTML = cgcClasses(e.target.value).map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("");
+  if (id !== "cgc-sub") { $("#cgc-sub").value = ""; $("#cgc-cr").value = ""; cgcSubjects(); }
   cgcList();
 });
 ACT["cg-class"] = () => {
-  if (!L.sections.length) return toast("No classes are set up yet.", "bad");
-  const classes = L.sections.map(s => [s.id, sectionLabel(s)]).sort((a, b) => a[1].localeCompare(b[1]));
+  const depts = L.departments.filter(d => cgcClasses(d.id).length).map(d => [d.id, d.name]);
+  if (!depts.length) return toast("No classes are set up yet.", "bad");
+  const dept = depts.some(d => d[0] === S.ui.cgDept) ? S.ui.cgDept : depts[0][0];
   openModal({ title: "Enter class marks", wide: true, body: `<div class="stack">
-    ${edFld("cgc-sec", "Class", edSel("cgc-sec", classes, S.ui.cgSec || classes[0][0]))}
+    ${edFld("cgc-dept", "Department", edSel("cgc-dept", depts, dept))}
+    ${edFld("cgc-sec", "Class", edSel("cgc-sec", cgcClasses(dept), S.ui.cgSec))}
     ${edFld("cgc-sem", "Semester", edSel("cgc-sem", [1, 2, 3, 4, 5, 6].map(n => [n, "Semester " + n]), S.ui.cgSem || 1))}
-    ${edFld("cgc-sub", "Subject code", `<select class="input" id="cgc-sub"></select>`)}
-    <div id="cgc-other-box" hidden>${edFld("cgc-other", "Subject code and name", `<input class="input" id="cgc-other" maxlength="150">`)}</div>
+    ${edFld("cgc-sub", "Subject code", `<input class="input" id="cgc-sub" maxlength="150" list="cgc-codes" autocomplete="off" autocapitalize="characters" placeholder="Type the subject code"><datalist id="cgc-codes"></datalist>`)}
     ${edFld("cgc-cr", "Credits for this subject", `<input class="input" id="cgc-cr" type="number" inputmode="decimal" min="0.5" max="20" step="0.5">`)}
-    <p class="muted">Type each grade point (0 to 10). For a failed paper choose Fail. Students left empty with Pass are not saved.</p>
+    <p class="muted">Type marks out of 100. Below 40 is set to Fail; you can change it. For an absent student choose Fail. Students left empty with Pass are not saved.</p>
     <div id="cgc-rows"></div></div>`,
     foot: `${edCancel}<button class="btn btn-primary" data-act="cg-class-save">Save class marks</button>` });
   cgcSubjects(); cgcList();
 };
 ACT["cg-class-save"] = async b => {
   const subject = cgcSubject(), semester = Number($("#cgc-sem").value), credits = Number($("#cgc-cr").value), rows = [];
-  if (!subject) return toast("Choose the subject code.", "bad");
+  if (!subject) return toast("Type the subject code.", "bad");
   if (!(credits > 0 && credits <= 20)) return toast("Type the credits for this subject.", "bad");
   for (const el of document.querySelectorAll("#cgc-rows .ed-stu")) {
     const raw = el.querySelector('[data-c="grade"]').value.trim(), passed = el.querySelector('[data-c="res"]').value === "pass", register_no = el.dataset.reg;
     if (!register_no || (raw === "" && passed)) continue;
-    const grade_point = raw === "" ? 0 : Number(raw);
-    if (!(grade_point >= 0 && grade_point <= 10)) return toast(`Check the grade point for ${register_no} (0 to 10).`, "bad");
+    const grade_point = raw === "" ? 0 : Number(raw) / 10;
+    if (!(grade_point >= 0 && grade_point <= 10)) return toast(`Check the marks for ${register_no} (0 to 100).`, "bad");
     rows.push({ register_no, semester, subject, credits, grade_point, passed });
   }
   if (!rows.length) return toast("Type marks for at least one student.", "bad");
   const done = await busyBtn(b);
   try {
     const r = await q(sb.rpc("results_save", { rows }));
-    S.ui.cgSec = $("#cgc-sec").value; S.ui.cgSem = semester;
+    S.ui.cgDept = $("#cgc-dept").value; S.ui.cgSec = $("#cgc-sec").value; S.ui.cgSem = semester;
     closeModal(); toast(`Semester ${semester}: marks saved for ${r.saved} students.`); await refresh();
   } catch (e) { done(); toast(errMsg(e), "bad"); }
 };
@@ -242,7 +256,7 @@ ACT["cg-class-save"] = async b => {
 const cgRow = (r = {}) => `<div class="ed-mark">
   <input class="input ed-wide" data-c="subject" aria-label="Subject" placeholder="Subject name" maxlength="150" list="cg-subs" value="${esc(r.subject || "")}" ${r.id ? "readonly" : ""}>
   <label>Credits<input class="input" data-c="credits" type="number" inputmode="decimal" min="0.5" max="20" step="0.5" value="${r.id ? Number(r.credits) : ""}"></label>
-  <label>Grade point<input class="input" data-c="grade" type="number" inputmode="decimal" min="0" max="10" step="0.01" value="${r.id ? Number(r.grade_point) : ""}"></label>
+  <label>Marks (100)<input class="input" data-c="grade" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${r.id ? cgMarks(r.grade_point) : ""}"></label>
   <label>Result<select class="input" data-c="res"><option value="pass">Pass</option><option value="fail" ${r.id && !r.passed ? "selected" : ""}>Fail</option></select></label>
   ${r.id ? "" : `<button type="button" class="btn btn-ghost btn-sm ed-wide" data-act="cg-drop">Clear this subject</button>`}</div>`;
 const cgStudentBy = async reg => (await q(sb.from("student_profiles").select("person_id,register_no,person:people!student_profiles_person_id_fkey(full_name)").ilike("register_no", reg.replace(/[%_\\]/g, "")).limit(1)))[0];
@@ -280,13 +294,13 @@ ACT["cg-put"] = async b => {
   const reg = $("#cgf-reg").value.trim(), semester = Number($("#cgf-sem").value), rows = [];
   if (!reg) return toast("Type the register number.", "bad");
   for (const el of document.querySelectorAll("#cgf-rows .ed-mark")) {
-    const v = c => el.querySelector(`[data-c="${c}"]`).value.trim(), subject = v("subject"), credits = Number(v("credits")), passed = v("res") === "pass";
+    const v = c => el.querySelector(`[data-c="${c}"]`).value.trim(), subject = v("subject") && cgSubject(v("subject")), credits = Number(v("credits")), passed = v("res") === "pass";
     if (!subject && !v("credits") && !v("grade")) continue;
     const grade = v("grade") === "" && !passed ? 0 : v("grade") === "" ? NaN : Number(v("grade"));
     if (!subject) return toast("Type the subject name for every subject you fill.", "bad");
     if (!(credits > 0 && credits <= 20)) return toast(`Check the credits for ${subject}.`, "bad");
-    if (!(grade >= 0 && grade <= 10)) return toast(`Check the grade point for ${subject} (0 to 10).`, "bad");
-    rows.push({ register_no: reg, semester, subject, credits, grade_point: grade, passed });
+    if (!(grade >= 0 && grade <= 100)) return toast(`Check the marks for ${subject} (0 to 100).`, "bad");
+    rows.push({ register_no: reg, semester, subject, credits, grade_point: grade / 10, passed });
   }
   if (!rows.length) return toast("Fill at least one subject.", "bad");
   const done = await busyBtn(b);
