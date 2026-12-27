@@ -396,10 +396,11 @@ a.pd-act{text-decoration:none;text-align:center}
 .ed-doubt{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .ed-q{white-space:pre-wrap;margin:0;font-weight:600}
 .ed-a{white-space:pre-wrap;margin:0;padding:8px 12px;border-left:3px solid var(--sky-ink)}
-.ed-mark{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.ed-mark{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
 .ed-mark label{display:flex;flex-direction:column;gap:4px;font-size:.76rem;font-weight:600;min-width:0}
 .ed-mark .input{width:100%;min-width:0}
 .ed-wide{grid-column:1/-1}
-.ed-stu{display:grid;grid-template-columns:minmax(0,1fr) 78px 84px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-.ed-stu .input{width:100%;min-width:0;padding-left:8px;padding-right:4px}
 .ed-who{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere;font-size:.86rem}
+.ed-total{align-self:end;padding-bottom:10px;font-weight:700}
+.ed-name{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer}
+.ed-name .ed-who{flex:1}
