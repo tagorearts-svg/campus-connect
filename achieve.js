@@ -13,7 +13,8 @@ async function achLoad() {
 }
 function achCard(a) {
   const url = S.data.achUrls?.[a.photo_path], wait = a.status === "pending";
-  const actions = (achStaff() && wait ? `<button class="btn btn-primary btn-sm" data-act="ach-ok" data-id="${a.id}">Approve</button><button class="btn btn-ghost btn-sm" data-act="ach-no" data-id="${a.id}">Not approve</button>` : "")
+  const photo = achStaff() || a.person_id === S.me.id ? `<label class="btn btn-ghost btn-sm">${a.photo_path ? "Change photo" : "Add photo"}<input type="file" hidden accept="image/*" data-change="ach-photo" data-id="${a.id}"></label>` : "";
+  const actions = photo + (achStaff() && wait ? `<button class="btn btn-primary btn-sm" data-act="ach-ok" data-id="${a.id}">Approve</button><button class="btn btn-ghost btn-sm" data-act="ach-no" data-id="${a.id}">Not approve</button>` : "")
     + (achStaff() || (a.person_id === S.me.id && a.status !== "approved") ? `<button class="btn btn-ghost btn-sm" data-act="ach-del" data-id="${a.id}">Remove</button>` : "");
   return `<article class="ach">${url ? `<img src="${esc(url)}" alt="${esc(a.title)}" loading="lazy">` : ""}<div class="ach-b">
     <div class="ts-chips"><span>${esc(a.category)}</span><span>${esc(a.level)} level</span></div>
@@ -46,7 +47,7 @@ ACT["ach-new"] = () => {
     ${f("ach-level", "Level", `<select class="input" id="ach-level">${opts(ACH_LEVELS)}</select>`)}
     ${f("ach-date", "Date", `<input class="input" id="ach-date" type="date" max="${TODAY}" value="${TODAY}">`)}
     ${f("ach-text", "Details (optional)", `<textarea class="input" id="ach-text" rows="3" maxlength="1000"></textarea>`)}
-    ${f("ach-photo", "Photo or certificate (optional)", `<input class="input" id="ach-photo" type="file" accept="image/jpeg,image/png,image/webp">`, "JPG, PNG or WebP, up to 5 MB. Everyone in the college can see it once approved.")}</div>`,
+    ${f("ach-photo", "Photo or certificate (optional)", `<input class="input" id="ach-photo" type="file" accept="image/*">`, "Everyone in the college can see it once approved.")}</div>`,
     foot: `<button class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" data-act="ach-save">${achStaff() ? "Publish" : "Send for approval"}</button>` });
 };
 ACT["ach-save"] = async b => {
@@ -54,14 +55,35 @@ ACT["ach-save"] = async b => {
   if (achStaff() && !reg) return toast("Type the student's register number.", "bad");
   if (!title) return toast("Type what the achievement is.", "bad");
   if (!date || date > TODAY) return toast("Choose a date that is not in the future.", "bad");
-  if (file && (file.size > 5 * 1048576 || !/^image\/(jpeg|png|webp)$/.test(file.type))) return toast("Use a JPG, PNG or WebP photo under 5 MB.", "bad");
   const done = await busyBtn(b); let path = null;
   try {
-    if (file) path = await uploadFile("photos", file);
+    if (file) path = await uploadFile("photos", await achShrink(file));
     await q(sb.from("achievements").insert({ register_no: reg, title, category: $("#ach-cat").value, level: $("#ach-level").value, event_date: date, details: $("#ach-text").value.trim() || null, photo_path: path }));
     closeModal(); toast(achStaff() ? "Achievement published" : "Sent to your staff for approval"); await refresh();
   } catch (e) { if (path) sb.storage.from("photos").remove([path]).catch(() => {}); done(); toast(e.message || errMsg(e), "bad"); }
 };
+/* phone photos are large, so they are made smaller before upload */
+async function achShrink(file) {
+  let img; try { img = await createImageBitmap(file, { imageOrientation: "from-image" }); } catch { throw new Error("That photo could not be opened. Choose a JPG or PNG picture."); }
+  const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); img.close();
+  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
+  return new File([blob], "achievement.jpg", { type: "image/jpeg" });
+}
+document.addEventListener("change", async e => {
+  const t = e.target; if (t.dataset?.change !== "ach-photo" || !t.files[0]) return;
+  const a = (S.data.ach || []).find(x => x.id === t.dataset.id); if (!a) return;
+  let path = null;
+  try {
+    toast("Uploading photo…", "info");
+    path = await uploadFile("photos", await achShrink(t.files[0]));
+    const rows = await q(sb.from("achievements").update({ photo_path: path }).eq("id", a.id).select("id"));
+    if (!rows?.length) throw new Error("You cannot change this photo.");
+    if (a.photo_path) sb.storage.from("photos").remove([a.photo_path]).catch(() => {});
+    toast(achStaff() ? "Photo updated" : "Photo updated. Staff will approve it again."); await refresh();
+  } catch (err) { if (path) sb.storage.from("photos").remove([path]).catch(() => {}); toast(err.message || errMsg(err), "bad"); }
+});
 const achSet = async (id, status, msg) => { try { await q(sb.from("achievements").update({ status }).eq("id", id)); toast(msg); refresh(); } catch (e) { toast(errMsg(e), "bad"); } };
 ACT["ach-ok"] = b => achSet(b.dataset.id, "approved", "Approved");
 ACT["ach-no"] = b => confirmBox("Do not approve this?", "The student will see it as not approved. Others will not see it.", "Not approve", () => { closeModal(); achSet(b.dataset.id, "rejected", "Marked as not approved"); });
