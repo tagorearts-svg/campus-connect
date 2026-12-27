@@ -57,34 +57,34 @@
     const k = key();
     if (busy && owner === k) return busy;
     if (!force && owner === k && Date.now() - when < 300000) return Promise.resolve();
-    if (owner !== k) S.data.alerts = null;
+    if (owner !== k) S.data.inbox = null;
     owner = k;
-    return (busy = build().then(list => { if (owner === k && S.me && key() === k) { S.data.alerts = list; when = Date.now(); paint(); } }).finally(() => { busy = null; }));
+    return (busy = build().then(list => { if (owner === k && S.me && key() === k) { S.data.inbox = list; when = Date.now(); paint(); } }).finally(() => { busy = null; }));
   }
-  const unread = () => { if (!S.me || owner !== key()) return 0; const r = readSet(); return (S.data.alerts || []).filter(a => !r.has(a.id)).length; };
+  const unread = () => { if (!S.me || owner !== key()) return 0; const r = readSet(); return (S.data.inbox || []).filter(a => !r.has(a.id)).length; };
   const dot = () => { const n = unread(); return n ? `<span class="dot">${n > 99 ? "99+" : n}</span>` : ""; };
-  function paint() { document.querySelectorAll('.topbar a[href="#alerts"]').forEach(a => { a.querySelector(".dot")?.remove(); a.insertAdjacentHTML("beforeend", dot()); }); }
+  function paint() { document.querySelectorAll('.topbar a[href="#inbox"]').forEach(a => { a.querySelector(".dot")?.remove(); a.insertAdjacentHTML("beforeend", dot()); }); }
 
   function view() {
-    const all = S.data.alerts || [], read = readSet(), have = Object.keys(TYPES).filter(t => all.some(a => a.type === t)), cur = have.includes(S.ui.alType) ? S.ui.alType : "all";
+    const all = S.data.inbox || [], read = readSet(), have = Object.keys(TYPES).filter(t => all.some(a => a.type === t)), cur = have.includes(S.ui.alType) ? S.ui.alType : "all";
     const list = all.filter(a => cur === "all" || a.type === cur), n = unread();
     return `${pageHead("Notifications", n ? `${n} new` : "You are all caught up.", n ? `<button class="btn btn-ghost btn-sm" data-act="al-all">Mark all as read</button>` : "")}
       <div class="ts-sub">${["all", ...have].map(t => `<button type="button" aria-pressed="${t === cur}" data-act="ui" data-k="alType" data-v="${t}">${t === "all" ? "All" : TYPES[t][0]} (${t === "all" ? all.length : all.filter(a => a.type === t).length})</button>`).join("")}</div>
       <section class="card stack al-list">${list.map(a => { const [label, ic, color] = TYPES[a.type];
         return `<a class="al-item ${read.has(a.id) ? "" : "new"}" style="--al:${color}" href="${a.href}" data-al="${esc(a.id)}"><span class="al-ic">${icon(ic)}</span><span class="al-tx"><small>${label}${a.urgent ? " · Action needed" : ""}</small><b>${esc(a.title)}</b><span>${esc(a.sub)}</span></span></a>`; }).join("") || empty("No notifications yet.", "bell")}</section>`;
   }
-  ACT["al-all"] = () => { markRead((S.data.alerts || []).map(a => a.id)); rerender(); paint(); };
+  ACT["al-all"] = () => { markRead((S.data.inbox || []).map(a => a.id)); rerender(); paint(); };
   document.addEventListener("click", e => { const a = e.target.closest?.("[data-al]"); if (a) markRead([a.dataset.al]); });
 
   ROLES.forEach(r => {
     if (!VIEWS[r]) return;
-    LOAD[r] ||= {}; LOAD[r].alerts = () => load(true); VIEWS[r].alerts = view;
-    const g = NAV[r]?.[0]; if (g && !g[1].some(x => x[0] === "alerts")) g[1].push(["alerts", "Notifications", "bell"]);
+    LOAD[r] ||= {}; LOAD[r].inbox = () => load(true); VIEWS[r].inbox = view;
+    const g = NAV[r]?.[0]; if (g && !g[1].some(x => x[0] === "inbox")) g[1].push(["inbox", "Notifications", "bell"]);
   });
-  { const _on = officeNav; officeNav = () => { _on(); const g = NAV.office?.[0]; if (g && !g[1].some(x => x[0] === "alerts")) g[1].push(["alerts", "Notifications", "bell"]); }; }
+  { const _on = officeNav; officeNav = () => { _on(); const g = NAV.office?.[0]; if (g && !g[1].some(x => x[0] === "inbox")) g[1].push(["inbox", "Notifications", "bell"]); }; }
   const head = topHeader;
   topHeader = role => { const html = head(role); if (!ROLES.includes(role)) return html;
-    const bell = `<a class="icon-btn" href="#alerts" aria-label="Notifications" title="Notifications">${icon("bell")}${dot()}</a>`;
+    const bell = `<a class="icon-btn" href="#inbox" aria-label="Notifications" title="Notifications">${icon("bell")}${dot()}</a>`;
     return html.includes('href="#notices"') ? html.replace(/<a class="icon-btn" href="#notices"[\s\S]*?<\/a>/, bell) : html.replace('<a class="icon-btn prof"', bell + '<a class="icon-btn prof"'); };
   const r0 = render; render = function (...a) { const out = r0.apply(this, a); if (S.me && S.settings && ROLES.includes(S.me.role) && (owner !== key() || Date.now() - when > 300000)) load().catch(e => console.warn(e)); return out; };
   if (S.booted && S.me) { if (S.me.role === "office") officeNav(); rerender(); }
