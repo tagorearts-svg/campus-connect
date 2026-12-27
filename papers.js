@@ -3,7 +3,19 @@
 const qpStaff = () => ["admin", "hod", "faculty"].includes(S.me.role);
 const qpMyDept = () => S.me.department_id || (S.me.role === "student" ? courseOf(mySection())?.department_id : null) || "";
 
-async function qpLoad() { S.data.qps = await q(sb.from("question_papers").select("*").order("exam_year", { ascending: false }).order("subject").limit(1000)) || []; }
+async function qpLoad() {
+  const [qps, cls, shelf] = await Promise.all([
+    q(sb.from("question_papers").select("*").order("exam_year", { ascending: false }).order("subject").limit(1000)),
+    q(sb.from("study_materials").select("*").eq("material_type", "Question paper").order("created_at", { ascending: false }).limit(200)).catch(() => []),
+    q(sb.from("library_qpapers").select("*").order("year", { ascending: false }).limit(500)).catch(() => [])]);
+  S.data.qps = qps || []; S.data.qpClass = cls || []; S.data.qpShelf = shelf || [];
+}
+/* Papers teachers shared with a class, and the library's list of printed papers. */
+function qpExtra() {
+  const cls = S.data.qpClass || [], shelf = S.data.qpShelf || [];
+  return `${cls.length ? `<section class="card stack"><h3 style="margin:0">Shared by teachers for classes</h3>${cls.map(m => `<div class="res-link"><div class="res-tx"><b>${esc(m.title)}</b><span class="muted">${esc(subjectOf(byId(L.allocations, m.class_subject_id))?.name || "")}</span></div>${m.file_path ? `<button class="btn btn-primary btn-sm" data-act="open-stored" data-bucket="study-materials" data-path="${esc(m.file_path)}">Open</button>` : ""}</div>`).join("")}</section>` : ""}
+  ${shelf.length ? `<section class="card stack"><h3 style="margin:0">Printed papers in the library</h3>${table(["Subject", "Code", "Course", "Exam"], shelf.map(p => `<tr><td>${esc(p.subject || "")}</td><td class="mono">${esc(p.subject_code || "")}</td><td>${esc(p.course || p.department || "")}</td><td>${esc([p.month, p.year].filter(Boolean).join(" "))}</td></tr>`))}</section>` : ""}`;
+}
 function qpView() {
   const all = S.data.qps || [], count = id => all.filter(p => p.department_id === id).length;
   const depts = L.departments.filter(d => count(d.id) || L.courses.some(c => c.department_id === d.id));
@@ -15,7 +27,7 @@ function qpView() {
     <section class="card stack">
       <div class="field"><label for="qp-pick">Department</label><select class="input" id="qp-pick" data-change="qp-dept">${depts.map(d => `<option value="${d.id}" ${d.id === cur ? "selected" : ""}>${esc(d.name)} (${count(d.id)})</option>`).join("")}</select></div>
       ${sems.map(n => `${pdSec("Semester " + n)}${list.filter(p => p.semester === n).map(item).join("")}`).join("") || empty("No question papers for this department yet.", "file")}
-    </section>`;
+    </section>${qpExtra()}`;
 }
 document.addEventListener("change", e => { if (e.target.dataset?.change === "qp-dept") { S.ui.qpDept = e.target.value; rerender(); } });
 

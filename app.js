@@ -907,8 +907,8 @@ VIEWS.student.academics = () => {
     const list = (S.data.materials || []).filter(m => (m.material_type === "Question paper") === isPapers);
     body = list.length ? `<div class="list">${list.map(m => `<div class="row" style="flex-wrap:nowrap"><div class="stat"><div class="ic">${icon("file")}</div></div><div style="flex:1;min-width:0"><b>${esc(m.title)}</b><div class="muted" style="font-size:.78rem">${esc(subjectOf(byId(L.allocations, m.class_subject_id))?.name || "")} · ${esc(staffName(m.uploaded_by))} · ${fmtShort(istDay(m.created_at))} · ${esc(m.material_type)}</div></div><button class="btn btn-ghost btn-sm" data-act="open-stored" data-bucket="study-materials" data-path="${esc(m.file_path)}">${icon("eye", "sm")} Open</button></div>`).join("")}</div>` : empty(isPapers ? "No question papers uploaded yet." : "No study materials uploaded yet.");
   }
-  return `${pageHead("Academics", "Internal marks, assignments, exam timetable, study materials and previous question papers.")}
-  <section class="card stack">${tabs("acadTab", [["marks", "Internal marks"], ["assign", "Assignments"], ["exams", "Exam timetable"], ["materials", "Study materials"], ["papers", "Question papers"]], tab)}${body}</section>`;
+  return `${pageHead("Academics", "Internal marks, assignments, exam timetable, and study materials.")}
+  <section class="card stack">${tabs("acadTab", [["marks", "Internal marks"], ["assign", "Assignments"], ["exams", "Exam timetable"], ["materials", "Study materials"]], tab)}${body}</section>`;
 };
 ACT["submit-assign"] = t => {
   const a = (S.data.assignments || []).find(x => x.id === t.dataset.id);

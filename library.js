@@ -90,8 +90,8 @@ const libOr = (cols, s) => cols.map(c => `${c}.ilike.%${s}%`).join(",");
 const LOAN_SEL = "*, book:library_books(title,accession_no), member:library_members(member_code,name,department,course,category), who:people!library_issues_borrower_id_fkey(full_name)";
 const libWho = x => x.member?.name || x.who?.full_name || "";
 const libTabs = () => libSee()
-  ? [...(libMg() ? [["counter", "Issue / Return"]] : []), ["books", "Books"], ["loans", "Loans"], ["members", "Members"], ["journals", "Journals"], ["papers", "Question papers"], ...(libMg() ? [["import", "Import AutoLib"]] : [])]
-  : [["books", "Books"], ["mine", "My books"], ["journals", "Journals"], ["papers", "Question papers"]];
+  ? [...(libMg() ? [["counter", "Issue / Return"]] : []), ["books", "Books"], ["loans", "Loans"], ["members", "Members"], ["journals", "Journals"], ...(libMg() ? [["import", "Import AutoLib"]] : [])]
+  : [["books", "Books"], ["mine", "My books"], ["journals", "Journals"]];
 const libTab = () => { const t = libTabs(); return t.some(x => x[0] === S.ui.libTab) ? S.ui.libTab : t[0][0]; };
 
 FETCH.lib = async () => {

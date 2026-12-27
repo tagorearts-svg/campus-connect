@@ -387,3 +387,12 @@ a.pd-act{text-decoration:none;text-align:center}
 .al-tx{min-width:0;display:flex;flex-direction:column;gap:2px}.al-tx small{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--al)}
 .al-tx b{font-size:.92rem}.al-tx span{font-size:.8rem;color:var(--muted)}
 .al-item.new{background:color-mix(in srgb,var(--al) 6%,var(--card))}.al-item.new b::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--al);margin-left:6px}
+
+/* Study pages */
+.ed-bar{width:160px;max-width:100%;height:10px;accent-color:#1F9D63}
+.ed-day{align-items:flex-start;justify-content:flex-start}
+.ed-day>.res-tx{min-width:96px}
+.ed-items{flex:1;min-width:0;gap:6px;overflow-wrap:anywhere}
+.ed-doubt{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.ed-q{white-space:pre-wrap;margin:0;font-weight:600}
+.ed-a{white-space:pre-wrap;margin:0;padding:8px 12px;border-left:3px solid var(--sky-ink)}
