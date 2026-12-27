@@ -310,12 +310,26 @@ body.has-chat #content{padding-bottom:150px}
 .ts-full header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;background:#06245A;color:#fff}
 .ts-full header b{display:block}.ts-full header small{opacity:.75}
 .ts-clock{font:700 1.2rem/1 ui-monospace,monospace;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.14)}.ts-clock.low{background:#C62828}
+.ts-nav{padding:10px 16px;border-bottom:1px solid var(--line)}
+.ts-bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden}.ts-bar span{display:block;height:100%;width:0;background:var(--gold);transition:width .25s}
+.ts-progress{margin:6px 0;font-size:.78rem;color:var(--muted);font-weight:600}
+.ts-pal{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.ts-pal button{flex:none;width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;font-size:.8rem;cursor:pointer}
+.ts-pal button.on{background:#06245A;border-color:#06245A;color:#fff}
 .ts-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px;width:100%;max-width:720px;margin:0 auto}
-.ts-body fieldset{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 14px;min-width:0}
-.ts-body legend{font-weight:700;padding:0 6px;overflow-wrap:anywhere;white-space:pre-wrap}
-.ts-body label{display:flex;gap:10px;align-items:center;padding:11px 10px;border-radius:10px;cursor:pointer;overflow-wrap:anywhere}
-.ts-body label:has(input:checked){background:var(--sky-soft)}
-.ts-body input[type=radio]{width:20px;height:20px;flex:none}
+.ts-part{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin:4px 0 12px;font-size:.95rem}
+.ts-part b{flex:1;min-width:0}
+.ts-part span{background:#06245A;color:#fff;border-radius:8px;padding:3px 10px;font-size:.78rem}.ts-part em{margin-left:auto;font-style:normal;font-size:.78rem;color:var(--muted)}
+.ts-q{border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 14px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.ts-qt{display:flex;gap:10px;align-items:flex-start}.ts-qt b{flex:none;width:28px;height:28px;border-radius:8px;background:var(--sky-soft);display:grid;place-items:center;font-size:.85rem}
+.ts-qt p{flex:1;margin:3px 0 0;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}.ts-qt small{flex:none;color:var(--muted);font-size:.72rem;margin-top:5px}
+.ts-opts{display:flex;flex-direction:column;gap:8px}.ts-full .ts-tf{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ts-body label{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;cursor:pointer;overflow-wrap:anywhere;position:relative}
+.ts-body label input{position:absolute;opacity:0;width:1px;height:1px}
+.ts-body label i{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-style:normal;font-weight:700;font-size:.8rem}
+.ts-body label:has(input:checked){border-color:#06245A;background:var(--sky-soft)}.ts-body label:has(input:checked) i{background:#06245A;border-color:#06245A;color:#fff}
+.ts-body label:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
+.ts-body textarea,.ts-body .ts-fill{width:100%}.ts-count{color:var(--muted);font-size:.72rem;text-align:right}
 .ts-full footer{padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
 .ts-full footer .row{justify-content:flex-end}.ts-msg{margin:0 0 8px;font-size:.85rem;color:var(--muted)}
 .ts-done{text-align:center;padding:60px 0}.ts-done b{font-size:3rem}
@@ -329,4 +343,22 @@ body.has-chat #content{padding-bottom:150px}
 .ts-eval{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;overflow-wrap:anywhere}
 .ts-ans{white-space:pre-wrap;background:var(--sky-soft);border-radius:8px;padding:10px;font-size:.9rem}
 .ts-mark{max-width:100px;display:inline-block;margin-left:6px}
-.ts-body textarea{width:100%;resize:vertical}
+.ts-body textarea{resize:vertical}
+.ts-item{border:1px solid var(--line);border-left:4px solid #06245A;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere}
+.ts-item-h small{display:block;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}.ts-item-h b{font-size:1.05rem}
+.ts-chips{display:flex;flex-wrap:wrap;gap:6px}.ts-chips span{font-size:.75rem;padding:4px 10px;border-radius:99px;background:var(--sky-soft)}
+.ts-item-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ts-build{border:1px solid var(--line);border-radius:16px;padding:14px}.ts-build h3{margin:0;font-size:1rem}.ts-build h3 span{float:right;font-size:.78rem;color:var(--muted);font-weight:600}
+.ts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.ts-grid .input{width:100%;min-width:0}
+.ts-qcard{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.ts-qcard textarea{width:100%;resize:vertical}
+.ts-qhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ts-qhead span{font-size:.75rem;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--sky-soft)}
+.ts-qhead label{margin-left:auto;font-size:.78rem;display:flex;align-items:center;gap:6px}.ts-qhead label .input{width:58px}.ts-qhead .icon-btn{flex:none}
+@media (max-width:520px){.ts-build{border:0;padding:0}.ts-qhead label{font-size:0}.ts-qhead label .input{font-size:1rem}.ts-qhead label::after{content:"marks";font-size:.72rem;color:var(--muted)}}
+.ts-hint{margin:0;font-size:.76rem;color:var(--muted)}
+.ts-opt{display:flex;gap:10px;align-items:center}.ts-opt input[type=radio]{width:20px;height:20px;flex:none}.ts-opt .input{flex:1;min-width:0}
+.ts-qcard .ts-tf{display:flex;gap:18px}.ts-qcard .ts-tf label{display:flex;gap:8px;align-items:center}.ts-qcard .ts-tf input{width:20px;height:20px}
+.ts-add{display:flex;flex-wrap:wrap;gap:8px}.ts-add button{border:1px dashed var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 12px;font-weight:600;font-size:.82rem;cursor:pointer}
+.ts-paste summary{cursor:pointer;font-weight:600;font-size:.85rem}.ts-paste textarea{width:100%;margin:8px 0}
+.ts-build-f{display:flex;justify-content:flex-end;gap:8px}
+

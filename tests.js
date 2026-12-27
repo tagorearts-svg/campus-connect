@@ -23,23 +23,60 @@ async function tsLoad() {
   }
 }
 
-/* One blank line between questions. A question with option lines is multiple choice (* marks the right one);
-   a question on its own, ending with marks like [5], is a written answer. */
+/* Question types. True/False is stored as multiple choice; short and long answers are both "written". */
+const TS_TYPES = [
+  ["mcq", "Choose the answer", "Choose the correct answer", 1],
+  ["tf", "True or False", "Say whether each statement is true or false", 1],
+  ["fill", "Fill in the blank", "Fill in the blanks", 1],
+  ["short", "Short answer", "Answer briefly", 2],
+  ["long", "Long answer", "Answer in detail", 5]];
+const tsTypeInfo = k => TS_TYPES.find(x => x[0] === k);
+const tsType = x => x.kind === "written" ? (x.long_answer ? "long" : "short") : x.kind === "fill" ? "fill" : x.options?.join("|") === "True|False" ? "tf" : "mcq";
+/* questions grouped into Part A, Part B … in a fixed order */
+const tsParts = qs => TS_TYPES.map(t => ({ type: t[0], title: t[2], list: qs.filter(x => tsType(x) === t[0]) })).filter(p => p.list.length)
+  .map((p, i) => ({ ...p, name: "Part " + "ABCDE"[i], marks: p.list.reduce((s, x) => s + Number(x.marks), 0) }));
+const tsBlank = type => ({ type, text: "", marks: String(tsTypeInfo(type)[3]), opts: ["", "", "", ""], right: null, ans: "" });
+
+/* Cards from the builder -> rows for the database, ordered part by part */
+function tsBuild(cards) {
+  const rows = cards.map((c, i) => {
+    const n = `Question ${i + 1}`, question = c.text.trim(), marks = Number(c.marks);
+    if (!question) throw new Error(`${n} has no question text.`);
+    if (!(marks > 0 && marks <= 100)) throw new Error(`${n}: marks must be from 1 to 100.`);
+    const x = { question: question.slice(0, 1000), marks, kind: "mcq", options: null, correct: null, accept: null, long_answer: false };
+    if (c.type === "mcq") {
+      const filled = c.opts.map((o, k) => [o.trim(), k]).filter(o => o[0]);
+      if (filled.length < 2) throw new Error(`${n} needs at least 2 options.`);
+      x.options = filled.map(o => o[0]); x.correct = filled.findIndex(o => o[1] === c.right);
+      if (x.correct < 0) throw new Error(`${n}: tick the correct option.`);
+    } else if (c.type === "tf") {
+      if (c.right !== 0 && c.right !== 1) throw new Error(`${n}: choose True or False.`);
+      x.options = ["True", "False"]; x.correct = c.right;
+    } else if (c.type === "fill") {
+      x.kind = "fill"; x.accept = c.ans.split(";").map(a => a.trim()).filter(Boolean).slice(0, 6);
+      if (!x.accept.length) throw new Error(`${n}: type the correct answer.`);
+    } else { x.kind = "written"; x.long_answer = c.type === "long"; }
+    return x;
+  });
+  return tsParts(rows).flatMap(p => p.list).map((x, i) => ({ ...x, position: i + 1 }));
+}
+
+/* Paste many at once: a blank line between questions. Option lines with * before the right one; "= answer" for a
+   fill in the blank; a question on its own with marks like [5] is a written answer (long from 5 marks up). */
 function tsParse(text) {
   const blocks = String(text || "").replace(/\r/g, "").split(/\n\s*\n/).map(b => b.split("\n").map(x => x.trim()).filter(Boolean)).filter(b => b.length);
   return blocks.map((b, i) => {
-    let [question, ...opts] = b; const n = `Question ${i + 1}`, tag = question.match(/\s*\[(\d+(?:\.\d+)?)\]$/), marks = tag ? Number(tag[1]) : 1;
+    let [question, ...opts] = b; const n = `Pasted question ${i + 1}`, tag = question.match(/\s*\[(\d+(?:\.\d+)?)\]$/), marks = tag ? Number(tag[1]) : 1;
     if (tag) question = question.slice(0, tag.index).trim();
-    if (!question) throw new Error(`${n} has no question text.`);
-    if (!(marks > 0 && marks <= 100)) throw new Error(`${n}: marks must be from 1 to 100.`);
-    const base = { position: i + 1, question: question.slice(0, 1000), marks };
-    if (!opts.length) { if (!tag) throw new Error(`${n}: add options, or put marks like [5] at the end for a written answer.`); return { ...base, kind: "written", options: null, correct: null }; }
+    const card = type => ({ ...tsBlank(type), text: question, marks: String(marks) });
+    if (!opts.length) { if (!tag) throw new Error(`${n}: add options, or put marks like [5] at the end for a written answer.`); return card(marks >= 5 ? "long" : "short"); }
+    if (opts.every(o => o.startsWith("="))) return { ...card("fill"), ans: opts.map(o => o.slice(1).trim()).join("; ") };
     if (opts.length < 2 || opts.length > 6) throw new Error(`${n} needs 2 to 6 options, one on each line.`);
     const right = opts.map((o, k) => o.startsWith("*") ? k : -1).filter(k => k >= 0);
     if (right.length !== 1) throw new Error(`${n}: put * in front of exactly one correct option.`);
-    const options = opts.map(o => o.replace(/^\*\s*/, ""));
-    if (options.some(o => !o)) throw new Error(`${n} has an empty option.`);
-    return { ...base, kind: "mcq", options, correct: right[0] };
+    const clean = opts.map(o => o.replace(/^\*\s*/, ""));
+    if (clean.length === 2 && clean.join("|").toLowerCase() === "true|false") return { ...card("tf"), right: right[0] };
+    return { ...card("mcq"), opts: clean, right: right[0] };
   });
 }
 const tsPct = (a, b) => b ? Math.round(Number(a) / Number(b) * 100) : 0;
@@ -54,42 +91,74 @@ function tsStudentView() {
   return avg + tests.map(t => { const a = att(t), st = tsState(t), done = a?.submitted_at;
     const right = a?.score != null ? `<span class="ts-score"><b>${Number(a.score)}</b> / ${Number(t.total)}</span><button class="btn btn-ghost btn-sm" data-act="ts-card" data-id="${t.id}">Scorecard</button>`
       : tsWaiting(t, a) ? badge("Being evaluated", "warn") : a ? badge("Ended", "bad") : st === "open" ? `<button class="btn btn-primary" data-act="ts-start" data-id="${t.id}">Start exam</button>` : badge(st === "soon" ? "Not open yet" : "Closed", st === "soon" ? "warn" : "bad");
-    return `<div class="res-link"><div class="res-tx"><b>${esc(t.title)}</b><span class="muted">${esc(tsSubject(t.class_subject_id))} · ${Number(t.total)} marks · ${t.duration_min} minutes</span><span class="faint">${done ? "Finished " + tsWhen(a.submitted_at) : st === "soon" ? "Opens " + tsWhen(t.opens_at) : "Closes " + tsWhen(t.closes_at)}</span></div><div class="row">${right}</div></div>`; }).join("");
+    return tsItem(t, tsSubject(t.class_subject_id), done ? "Finished " + tsWhen(a.submitted_at) : st === "soon" ? "Opens " + tsWhen(t.opens_at) : "Closes " + tsWhen(t.closes_at), right); }).join("");
 }
+const tsItem = (t, line, when, actions) => `<article class="ts-item"><div class="ts-item-h"><div><small>${esc(line)}</small><b>${esc(t.title)}</b></div></div>
+  <div class="ts-chips"><span>${Number(t.total)} marks</span><span>${t.duration_min} minutes</span><span>${esc(when)}</span></div><div class="ts-item-f">${actions}</div></article>`;
 const tsClassSelect = () => `<div class="field" style="max-width:420px"><label for="ts-cs">Class and subject</label><select class="input" id="ts-cs" data-ui="tsCs" data-reload="1">${allocOpts(resStaffAllocs()).map(([v, l]) => `<option value="${v}" ${v === S.ui.tsCs ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`;
+function tsCard(c, i) {
+  const n = i + 1, pick = (k, label) => `<input type="radio" name="ts-r${i}" data-qi="${i}" data-f="right" value="${k}" ${c.right === k ? "checked" : ""} aria-label="${label}">`;
+  const body = c.type === "mcq" ? `<p class="ts-hint">Tick the correct option.</p>${c.opts.map((o, k) => `<div class="ts-opt">${pick(k, `Option ${"ABCDEF"[k]} is correct`)}<input class="input" data-qi="${i}" data-f="opt" data-k="${k}" maxlength="300" value="${esc(o)}" placeholder="Option ${"ABCDEF"[k]}" aria-label="Option ${"ABCDEF"[k]}"></div>`).join("")}${c.opts.length < 6 ? `<button type="button" class="btn btn-ghost btn-sm" data-act="ts-opt" data-i="${i}">Add option</button>` : ""}`
+    : c.type === "tf" ? `<p class="ts-hint">Choose the correct answer.</p><div class="ts-tf">${["True", "False"].map((w, k) => `<label>${pick(k, w)}<span>${w}</span></label>`).join("")}</div>`
+    : c.type === "fill" ? `<input class="input" data-qi="${i}" data-f="ans" value="${esc(c.ans)}" placeholder="Correct answer" aria-label="Correct answer"><p class="ts-hint">To accept more than one spelling, separate with ; &nbsp;Capital letters do not matter.</p>`
+    : `<p class="ts-hint">The student types the answer. You give the marks after the test.</p>`;
+  return `<div class="ts-qcard"><div class="ts-qhead"><b>Q${n}</b><span>${tsTypeInfo(c.type)[1]}</span><label>Marks <input class="input" type="number" min="0.5" max="100" step="0.5" data-qi="${i}" data-f="marks" value="${esc(c.marks)}"></label><button type="button" class="icon-btn" data-act="ts-qdel" data-i="${i}" aria-label="Remove question ${n}">${icon("x")}</button></div>
+    <textarea class="input" rows="2" maxlength="1000" data-qi="${i}" data-f="text" aria-label="Question ${n}" placeholder="${c.type === "fill" ? "The capital of Tamil Nadu is ______." : "Type the question"}">${esc(c.text)}</textarea>${body}</div>`;
+}
+const tsSum = cards => `${cards.length} question${cards.length === 1 ? "" : "s"} · ${cards.reduce((s, c) => s + (Number(c.marks) || 0), 0)} marks`;
+function tsBuilder() {
+  const d = (S.ui.tsDraft ||= {}), cards = (d.qs ||= []), local = ms => new Date(ms - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  d.open ||= local(Date.now()); d.close ||= local(Date.now() + 864e5); d.min ??= "30";
+  const field = (k, label, attrs) => `<div class="field"><label for="ts-${k}">${label}</label><input class="input" id="ts-${k}" data-ts="${k}" ${attrs} value="${esc(d[k] || "")}"></div>`;
+  return `<div class="stack ts-build"><h3>1. Test details</h3>
+    <div class="ts-grid">${field("title", "Test name", 'maxlength="150" placeholder="CIA-I online test"')}${field("min", "Time allowed (minutes)", 'type="number" min="1" max="180"')}${field("open", "Opens", 'type="datetime-local"')}${field("close", "Closes", 'type="datetime-local"')}</div>
+    <h3>2. Questions <span id="ts-sum">${tsSum(cards)}</span></h3>
+    ${cards.map(tsCard).join("")}
+    <div class="ts-add">${TS_TYPES.map(t => `<button type="button" data-act="ts-qadd" data-v="${t[0]}">+ ${t[1]}</button>`).join("")}</div>
+    <details class="ts-paste" ${d.paste ? "open" : ""}><summary>Paste many questions at once</summary>
+      <textarea class="input" rows="8" data-ts="paste" aria-label="Questions to paste" placeholder="What is 2 + 2? [1]&#10;3&#10;*4&#10;5&#10;&#10;The capital of Tamil Nadu is ______. [1]&#10;= Chennai&#10;&#10;Explain double entry. [5]">${esc(d.paste || "")}</textarea>
+      <p class="ts-hint">Empty line between questions. * marks the correct option, = gives a fill-in answer, [ ] gives marks.</p>
+      <button type="button" class="btn btn-ghost" data-act="ts-import">Add these questions</button></details>
+    <div class="ts-build-f"><button type="button" class="btn btn-ghost" data-act="ts-new">Close</button><button type="button" class="btn btn-primary" data-act="ts-create">Create test</button></div></div>`;
+}
 function tsStaffView() {
   const list = resStaffAllocs();
   if (!list.length) return empty("No classes are allocated yet. Online tests can be created after subjects are allocated to staff.", "file");
-  const d = S.ui.tsDraft || {}, local = ms => new Date(ms - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   const tests = (S.data.tsTests || []).map(t => { const st = tsState(t);
-    return `<div class="res-link"><div class="res-tx"><b>${esc(t.title)}</b><span class="muted">${Number(t.total)} marks · ${t.duration_min} minutes${t.has_written ? (t.published_at ? " · results published" : " · written answers, not published") : ""}</span><span class="faint">${tsWhen(t.opens_at)} to ${tsWhen(t.closes_at)}</span></div>
-      <div class="row">${badge(st === "open" ? "Open" : st === "soon" ? "Scheduled" : "Closed", st === "open" ? "ok" : st === "soon" ? "warn" : "plain")}<button class="btn btn-primary" data-act="ts-live" data-id="${t.id}">Monitor</button><button class="btn btn-ghost" data-act="ts-scores" data-id="${t.id}">Evaluate / scores</button><button class="btn btn-ghost" data-act="ts-paper" data-id="${t.id}">Paper</button><button class="btn btn-ghost" data-act="ts-del" data-id="${t.id}">Delete</button></div></div>`; }).join("");
+    return tsItem(t, st === "open" ? "Open now" : st === "soon" ? "Scheduled" : "Closed" + (t.has_written ? (t.published_at ? " · results published" : " · results not published") : ""), `${tsWhen(t.opens_at)} to ${tsWhen(t.closes_at)}`,
+      `<button class="btn btn-primary" data-act="ts-live" data-id="${t.id}">Monitor</button><button class="btn btn-ghost" data-act="ts-scores" data-id="${t.id}">Evaluate / scores</button><button class="btn btn-ghost" data-act="ts-paper" data-id="${t.id}">Paper</button><button class="btn btn-ghost" data-act="ts-del" data-id="${t.id}">Delete</button>`); }).join("");
   return `${tsClassSelect()}
-    ${tests || empty("No online tests for this class yet.", "file")}
-    <div class="stack res-form"><h3 style="margin:0">New online test</h3>
-      <div class="field"><label for="ts-title">Test name</label><input class="input" id="ts-title" data-ts="title" maxlength="150" value="${esc(d.title || "")}" placeholder="CIA-I online test"></div>
-      <div class="field"><label for="ts-min">Time allowed (minutes)</label><input class="input" id="ts-min" data-ts="min" type="number" min="1" max="180" value="${esc(d.min || "30")}"></div>
-      <div class="field"><label for="ts-open">Opens</label><input class="input" id="ts-open" data-ts="open" type="datetime-local" value="${esc(d.open || local(Date.now()))}"></div>
-      <div class="field"><label for="ts-close">Closes</label><input class="input" id="ts-close" data-ts="close" type="datetime-local" value="${esc(d.close || local(Date.now() + 864e5))}"></div>
-      <div class="field"><label for="ts-q">Questions</label><textarea class="input" id="ts-q" data-ts="q" rows="10" placeholder="What is 2 + 2? [1]&#10;3&#10;*4&#10;5&#10;&#10;Explain double entry. [5]">${esc(d.q || "")}</textarea></div>
-      <p class="muted" style="margin:0;font-size:.82rem">Leave an empty line between questions. Marks go in [ ] after the question. For multiple choice, add options and put * before the correct one. For a written answer, give only the question and its marks.</p>
-      <button class="btn btn-primary" data-act="ts-create">Create test</button></div>`;
+    ${S.ui.tsNew ? tsBuilder() : `<button type="button" class="btn btn-primary" data-act="ts-new">+ Create new test</button>`}
+    ${tests || empty("No online tests for this class yet.", "file")}`;
 }
-document.addEventListener("input", e => { const k = e.target.dataset?.ts; if (k) (S.ui.tsDraft ||= {})[k] = e.target.value; });
+document.addEventListener("input", e => {
+  const el = e.target, k = el.dataset?.ts; if (k) return void ((S.ui.tsDraft ||= {})[k] = el.value);
+  const c = S.ui.tsDraft?.qs?.[el.dataset?.qi]; if (!c) return;
+  const f = el.dataset.f; if (f === "opt") c.opts[el.dataset.k] = el.value; else if (f === "right") c.right = Number(el.value); else c[f] = el.value;
+  const sum = $("#ts-sum"); if (sum) sum.textContent = tsSum(S.ui.tsDraft.qs);
+});
+ACT["ts-new"] = () => { S.ui.tsNew = !S.ui.tsNew; rerender(); };
+ACT["ts-qadd"] = b => { const q = S.ui.tsDraft.qs; if (q.length >= 100) return toast("A test can have up to 100 questions.", "bad"); q.push(tsBlank(b.dataset.v)); rerender(); setTimeout(() => $(`textarea[data-qi="${q.length - 1}"]`)?.focus(), 30); };
+ACT["ts-qdel"] = b => { const c = S.ui.tsDraft.qs[b.dataset.i], go = () => { S.ui.tsDraft.qs.splice(b.dataset.i, 1); rerender(); }; if (!c.text.trim()) return go(); confirmBox("Remove this question?", esc(c.text.slice(0, 120)), "Remove", () => { closeModal(); go(); }); };
+ACT["ts-opt"] = b => { S.ui.tsDraft.qs[b.dataset.i].opts.push(""); rerender(); };
+ACT["ts-import"] = () => { let cards; try { cards = tsParse(S.ui.tsDraft.paste); } catch (e) { return toast(e.message, "bad"); }
+  if (!cards.length) return toast("Paste some questions first.", "bad");
+  S.ui.tsDraft.qs.push(...cards); S.ui.tsDraft.paste = ""; rerender(); toast(`${cards.length} question${cards.length > 1 ? "s" : ""} added`); };
 
 ACT["ts-create"] = async t => {
-  const title = $("#ts-title").value.trim(), min = Number($("#ts-min").value), o = new Date($("#ts-open").value), c = new Date($("#ts-close").value);
+  const d = S.ui.tsDraft || {}, title = String(d.title || "").trim(), min = Number(d.min), o = new Date(d.open), c = new Date(d.close);
   if (!title) return toast("Type a name for the test.", "bad");
   if (!(Number.isInteger(min) && min >= 1 && min <= 180)) return toast("Time allowed must be 1 to 180 minutes.", "bad");
   if (!(c > o) || c <= new Date()) return toast("The closing time must be after the opening time and in the future.", "bad");
-  let qs; try { qs = tsParse($("#ts-q").value); } catch (e) { return toast(e.message, "bad"); }
-  if (!qs.length) return toast("Add at least one question.", "bad");
+  if (!d.qs?.length) return toast("Add at least one question.", "bad");
+  if (String(d.paste || "").trim()) return toast("Tap \"Add these questions\" for the pasted text, or clear it.", "bad");
+  let qs; try { qs = tsBuild(d.qs); } catch (e) { return toast(e.message, "bad"); }
   const done = await busyBtn(t);
   try {
     const row = await q(sb.from("online_tests").insert({ class_subject_id: S.ui.tsCs, title, duration_min: min, opens_at: o.toISOString(), closes_at: c.toISOString(), total: qs.reduce((s, x) => s + x.marks, 0), has_written: qs.some(x => x.kind === "written") }).select().single());
     try { await q(sb.from("online_questions").insert(qs.map(x => ({ ...x, test_id: row.id })))); }
     catch (e) { await sb.from("online_tests").delete().eq("id", row.id); throw e; }
-    S.ui.tsDraft = null; toast(`Test created with ${qs.length} question${qs.length > 1 ? "s" : ""}`); await refresh();
+    S.ui.tsDraft = null; S.ui.tsNew = false; toast(`Test created with ${qs.length} question${qs.length > 1 ? "s" : ""}`); await refresh();
   } catch (e) { done(); toast(errMsg(e), "bad"); }
 };
 ACT["ts-del"] = t => confirmBox("Delete this test?", "Its questions and all student scores will be deleted.", "Delete", async () => { try { await q(sb.from("online_tests").delete().eq("id", t.dataset.id)); toast("Test deleted"); refresh(); } catch (e) { toast(errMsg(e), "bad"); } });
@@ -125,7 +194,7 @@ ACT["ts-eval"] = async b => {
   try {
     const [qs, given] = await Promise.all([q(sb.from("online_questions").select("*").eq("test_id", t.id).order("position")), q(sb.from("online_marks").select("question_id,marks").eq("test_id", t.id).eq("student_id", r.s.id))]);
     const written = qs.filter(x => x.kind === "written");
-    openModal({ title: esc(r.s.name), wide: true, body: `<div class="stack"><p class="muted" style="margin:0">${esc(r.s.reg)} · ${esc(t.title)}. Multiple choice is already marked.</p>
+    openModal({ title: esc(r.s.name), wide: true, body: `<div class="stack"><p class="muted" style="margin:0">${esc(r.s.reg)} · ${esc(t.title)}. Choose, true/false and fill-in questions are already marked.</p>
       ${written.map(x => { const ans = String(r.a.answers?.[x.id] || "").trim(), m = (given || []).find(y => y.question_id === x.id);
         return `<div class="ts-eval"><b>${x.position}. ${esc(x.question)}</b><div class="ts-ans">${ans ? esc(ans) : "<i>No answer</i>"}</div><label>Marks (out of ${Number(x.marks)}) <input class="input ts-mark" type="number" min="0" max="${Number(x.marks)}" step="0.5" data-q="${x.id}" value="${m ? Number(m.marks) : ans ? "" : 0}"></label></div>`; }).join("")}</div>`,
       foot: `<button class="btn btn-ghost" data-act="ts-scores" data-id="${t.id}">Back</button><button class="btn btn-primary" data-act="ts-mark" data-id="${t.id}" data-s="${r.s.id}">Save marks</button>` });
@@ -167,12 +236,13 @@ function tsHead(doc, sub) { doc.setFont("helvetica", "bold").setFontSize(14).tex
 ACT["ts-paper"] = async b => {
   const t = tsFind(b.dataset.id); if (!t) return; const done = await busyBtn(b);
   try {
-    const qs = await q(sb.from("online_questions").select("position,question,options,marks").eq("test_id", t.id).order("position"));
+    const qs = await q(sb.from("online_questions").select("position,kind,long_answer,question,options,marks").eq("test_id", t.id).order("position"));
     if (!qs.length) throw new Error("Only the subject staff and admin can open the question paper.");
     const doc = await tsDoc(); tsHead(doc, tsClean(t.title)); doc.setFont("helvetica", "normal").setFontSize(10).text(tsClean(`${tsSubject(t.class_subject_id)}   |   ${Number(t.total)} marks   |   ${t.duration_min} minutes`), 40, 120);
     let y = 144; const line = (text, x, w, bold) => { doc.setFont("helvetica", bold ? "bold" : "normal").setFontSize(11); for (const l of doc.splitTextToSize(tsClean(text), w)) { if (y > 800) { doc.addPage(); y = 50; } doc.text(l, x, y); y += 15; } };
-    qs.forEach(x => { if (y > 770) { doc.addPage(); y = 50; } const top = y; line(`${x.position}. ${x.question}`, 40, 460, true); doc.setFont("helvetica", "normal").text(`[${Number(x.marks)}]`, 555, top > y ? 50 : top, { align: "right" });
-      (x.options || []).forEach((o, k) => line(`(${"abcdef"[k]}) ${o}`, 60, 480)); y += 10; });
+    tsParts(qs).forEach(p => { if (y > 740) { doc.addPage(); y = 50; } y += 6; line(`${p.name} - ${p.title}  (${p.marks} marks)`, 40, 515, true); y += 6;
+      p.list.forEach(x => { if (y > 770) { doc.addPage(); y = 50; } const top = y; line(`${x.position}. ${x.question}`, 40, 460, true); doc.setFont("helvetica", "normal").text(`[${Number(x.marks)}]`, 555, top > y ? 50 : top, { align: "right" });
+        (x.options || []).forEach((o, k) => line(`(${"abcdef"[k]}) ${o}`, 60, 480)); if (x.kind === "fill") line("Answer: ______________________", 60, 480); y += 10; }); });
     doc.save(`question-paper-${TODAY}.pdf`);
   } catch (e) { toast(e.message || errMsg(e), "bad"); }
   done();
@@ -206,8 +276,14 @@ function tsRun(test, data) {
   const me = S.me.id, end = Date.now() + data.seconds_left * 1000;
   const saved = {};
   const el = document.createElement("div"); el.className = "ts-full"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", test.title);
-  el.innerHTML = `<header><div><b>${esc(test.title)}</b><small>${data.questions.length} questions</small></div><span class="ts-clock" role="timer"></span></header>
-    <div class="ts-body">${data.questions.map((x, i) => `<fieldset><legend>${i + 1}. ${esc(x.question)} <small>[${Number(x.marks || 1)}]</small></legend>${x.kind === "written" ? `<textarea class="input" name="${x.id}" rows="6" maxlength="3000" aria-label="Answer to question ${i + 1}" placeholder="Type your answer"></textarea>` : x.options.map((o, k) => `<label><input type="radio" name="${x.id}" value="${k}"><span>${esc(o)}</span></label>`).join("")}</fieldset>`).join("")}</div>
+  const parts = tsParts(data.questions), ordered = parts.flatMap(p => p.list), num = x => ordered.indexOf(x) + 1;
+  const answer = x => { const n = num(x);
+    if (x.kind === "written") return `<textarea class="input" name="${x.id}" rows="${x.long_answer ? 9 : 3}" maxlength="${x.long_answer ? 3000 : 600}" aria-label="Answer to question ${n}" placeholder="Type your answer"></textarea><small class="ts-count">0 words</small>`;
+    if (x.kind === "fill") return `<input class="input ts-fill" name="${x.id}" maxlength="200" autocomplete="off" aria-label="Answer to question ${n}" placeholder="Type the missing word">`;
+    return `<div class="${tsType(x) === "tf" ? "ts-tf" : "ts-opts"}">${x.options.map((o, k) => `<label><input type="radio" name="${x.id}" value="${k}"><i>${tsType(x) === "tf" ? o[0] : "ABCDEF"[k]}</i><span>${esc(o)}</span></label>`).join("")}</div>`; };
+  el.innerHTML = `<header><div><b>${esc(test.title)}</b><small>${esc(tsSubject(test.class_subject_id))} · ${Number(test.total)} marks</small></div><span class="ts-clock" role="timer"></span></header>
+    <nav class="ts-nav" aria-label="Questions"><div class="ts-bar"><span></span></div><p class="ts-progress">0 of ${ordered.length} answered</p><div class="ts-pal">${ordered.map((x, i) => `<button type="button" data-go="${x.id}" aria-label="Question ${i + 1}, not answered">${i + 1}</button>`).join("")}</div></nav>
+    <div class="ts-body">${parts.map(p => `<h3 class="ts-part"><span>${p.name}</span><b>${p.title}</b><em>${p.marks} mark${p.marks === 1 ? "" : "s"}</em></h3>${p.list.map(x => `<section class="ts-q" id="tsq-${x.id}"><div class="ts-qt"><b>${num(x)}</b><p>${esc(x.question)}</p><small>${Number(x.marks)} mark${Number(x.marks) === 1 ? "" : "s"}</small></div>${answer(x)}</section>`).join("")}`).join("")}</div>
     <footer><p class="ts-warn">Do not close or reload this page. Leaving ends your test.</p><p class="ts-msg" aria-live="polite"></p><div class="row"><button type="button" class="btn btn-primary ts-send">Submit test</button></div></footer>`;
   document.body.appendChild(el); document.body.style.overflow = "hidden"; document.documentElement.style.overscrollBehavior = "none"; /* no pull-to-refresh */
   /* warn before a close or reload, and keep the Back button from leaving */
@@ -224,7 +300,7 @@ function tsRun(test, data) {
       let r; try { r = await q(sb.rpc("test_submit", { p_test: test.id, p_answers: saved })); }
       catch (e) { if (!/time is over/i.test(e.message || "")) throw e; r = await q(sb.rpc("test_finish", { p_test: test.id })); }
       finished = true; clearInterval(timer); clearTimeout(typing); unlock();
-      el.querySelector(".ts-body").innerHTML = `${r.pending ? `<div class="ts-done"><b style="font-size:1.6rem">Submitted</b><p class="muted">Your score will appear after your staff evaluate the written answers.</p></div>` : `<div class="ts-done"><p>Your score</p><b>${Number(r.score)} / ${Number(r.total)}</b><p class="muted">Your staff can also see this score.</p></div>`}`;
+      el.querySelector(".ts-nav").remove(); el.querySelector(".ts-body").innerHTML = `${r.pending ? `<div class="ts-done"><b style="font-size:1.6rem">Submitted</b><p class="muted">Your score will appear after your staff evaluate the written answers.</p></div>` : `<div class="ts-done"><p>Your score</p><b>${Number(r.score)} / ${Number(r.total)}</b><p class="muted">Your staff can also see this score.</p></div>`}`;
       el.querySelector("footer").innerHTML = '<div class="row"><button type="button" class="btn btn-primary ts-ok">Done</button></div>';
       el.querySelector(".ts-ok").onclick = () => { close(); refresh(); };
     } catch (e) { msg.textContent = errMsg(e) + " Your answers are still here."; send.disabled = false; }
@@ -238,9 +314,15 @@ function tsRun(test, data) {
     if (!s && !auto) { auto = true; submit(); }
   };
   const timer = setInterval(tick, 1000); tick();
-  el.addEventListener("change", e => { if (e.target.type !== "radio") return; saved[e.target.name] = Number(e.target.value); asked = false; msg.textContent = ""; keep(); });
-  el.addEventListener("input", e => { if (e.target.tagName !== "TEXTAREA") return; saved[e.target.name] = e.target.value; asked = false; msg.textContent = ""; clearTimeout(typing); typing = setTimeout(keep, 1500); });
-  send.onclick = () => { const left = data.questions.filter(x => saved[x.id] === undefined || saved[x.id] === "").length;
+  const has = id => String(saved[id] ?? "").trim() !== "";
+  const mark = () => { let n = 0; el.querySelectorAll(".ts-pal button").forEach((b, i) => { const on = has(b.dataset.go); n += on; b.classList.toggle("on", on); b.setAttribute("aria-label", `Question ${i + 1}, ${on ? "answered" : "not answered"}`); });
+    const p = el.querySelector(".ts-progress"); if (p) { p.textContent = `${n} of ${ordered.length} answered`; el.querySelector(".ts-bar span").style.width = n / (ordered.length || 1) * 100 + "%"; } };
+  el.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) el.querySelector("#tsq-" + b.dataset.go)?.scrollIntoView({ behavior: "smooth", block: "start" }); });
+  el.addEventListener("change", e => { if (e.target.type !== "radio") return; saved[e.target.name] = Number(e.target.value); asked = false; msg.textContent = ""; mark(); keep(); });
+  el.addEventListener("input", e => { const t = e.target; if (t.tagName !== "TEXTAREA" && !t.classList.contains("ts-fill")) return; saved[t.name] = t.value; asked = false; msg.textContent = "";
+    if (t.tagName === "TEXTAREA") { const w = t.value.trim().split(/\s+/).filter(Boolean).length; t.nextElementSibling.textContent = `${w} word${w === 1 ? "" : "s"}`; }
+    mark(); clearTimeout(typing); typing = setTimeout(keep, 1500); });
+  send.onclick = () => { const left = data.questions.filter(x => !has(x.id)).length;
     if (!asked) { asked = true; msg.textContent = `${left ? left + " question(s) not answered. " : ""}Tap Submit again to finish.`; return; }
     submit(); };
 }
