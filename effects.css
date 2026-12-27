@@ -362,3 +362,10 @@ body.has-chat #content{padding-bottom:150px}
 .ts-paste summary{cursor:pointer;font-weight:600;font-size:.85rem}.ts-paste textarea{width:100%;margin:8px 0}
 .ts-build-f{display:flex;justify-content:flex-end;gap:8px}
 
+
+/* dashboards: compact empty boxes and plain links */
+a.pd-act{text-decoration:none;text-align:center}
+.pd-hero~.card .empty,.pd-hero~.grid .empty,.pd-hero~* .card .empty{padding:6px 0;min-height:0}
+.pd-hero~.card .empty .ic,.pd-hero~.grid .empty .ic,.pd-hero~* .card .empty .ic{display:none}
+.pd-hero~.grid .card{border:1px solid var(--line);border-radius:14px;box-shadow:none}
+.pd-hero~.grid .card-h h3{display:block;font-size:1rem}

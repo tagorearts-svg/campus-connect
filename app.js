@@ -676,6 +676,15 @@ ACT["open-notice"] = t => {
 };
 const noProfile = () => `<section class="card">${empty("Your student record is not complete yet. Ask the college office to assign your class.", "info")}</section>`;
 
+/* ---------- Dashboard pieces shared by student, staff and HOD (same look as the admin dashboard) ---------- */
+const pdHero = (date, title, line) => `<section class="pd-hero"><span class="pd-date">${date}</span><h1>${title}</h1><p>${line}</p></section>`;
+const pdKpi = (ic, label, val, sub, href, tn = "") => `<a class="pd-kpi ${tn}" href="${href}"><span class="pd-k-top"><span>${label}</span>${icon(ic)}</span><b>${val}</b><small>${sub}</small></a>`;
+const pdSec = t => `<h2 class="pd-sec">${t}</h2>`;
+const pdActs = list => `<section class="card pd-acts">${list.map(([r, ic, l]) => `<a class="pd-act" href="#${r}"><span>${icon(ic)}</span>${l}</a>`).join("")}</section>`;
+const pdToday = () => NOW.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+/* add a block under the welcome card */
+const pdTop = (html, block) => { const i = html.indexOf("</section>"); return i < 0 ? block + html : html.slice(0, i + 10) + block + html.slice(i + 10); };
+
 /* ---------- Dashboard ---------- */
 LOAD.student.dashboard = () => need(["myAtt", "myTT", "notices", "exams", "assignments", "submissions", "fees"]);
 VIEWS.student.dashboard = () => {
@@ -687,19 +696,17 @@ VIEWS.student.dashboard = () => {
   const due = (S.data.fees || []).filter(f => f.status === "due").reduce((x, f) => x + Number(f.amount), 0);
   const hr = NOW.getHours(), greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
   const read = readSet();
-  return `<section class="hero">
-    <div class="eyebrow" style="color:#7DD3FC">${NOW.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${tdo ? `Day Order ${ROMAN[tdo]}` : "Holiday"}</div>
-    <h1 style="margin-top:6px">${greet}, ${esc(firstName(S.me.full_name))}</h1>
-    <div class="meta">${S.sp ? `<span class="mono">${esc(S.sp.register_no)}</span>` : ""}${sec ? `<span>${esc(myCourse?.name || "")}</span><span>${esc(sectionLabel(sec))}${S.sp?.semester ? " · Semester " + S.sp.semester : ""}</span>` : "<span>Class not assigned yet</span>"}</div>
-    <div class="quick"><a href="#leave">${icon("file")}Apply leave</a><a href="#timetable">${icon("cal")}Timetable</a><a href="#idcard">${icon("id")}Digital ID</a><a href="#fees">${icon("wallet")}Fees</a><a href="#helpdesk">${icon("buoy")}Help desk</a><a href="#events">${icon("star")}Events</a></div>
-  </section>
+  return `${pdHero(`${pdToday()} · ${tdo ? `Day Order ${ROMAN[tdo]}` : "Holiday"}`, `${greet}, ${esc(firstName(S.me.full_name))}`, sec ? `${esc(myCourse?.name || "")} · ${esc(sectionLabel(sec))}${S.sp?.semester ? " · Semester " + S.sp.semester : ""}` : "Class not assigned yet")}
   ${st.low.length ? `<div class="alert warn">${icon("alert")}<div><b>Low attendance in ${st.low.map(r => esc(r.sub?.name || "")).join(", ")}</b><p>${st.low.map(r => `${esc(r.sub?.name || "")} is at ${r.p}%. Attend the next ${r.need} classes without absence to reach ${minAtt()}%.`).join(" ")}</p></div></div>` : ""}
-  <div class="grid g4">
-    ${stat("Overall attendance", st.p == null ? "–" : st.p + "%", st.T ? `${st.A} of ${st.T} hours` : "No classes marked yet", "check", st.p == null ? "" : toneAtt(st.p))}
-    ${stat("Pending assignments", pendingA.length, pendingA[0] ? `Next due ${fmtShort(pendingA[0].due_date)}` : "All caught up", "list", pendingA.length ? "warn" : "ok")}
-    ${stat("Upcoming exams", exams.length, exams[0] ? `${esc(byId(L.subjects, exams[0].subject_id)?.name || "")} on ${fmtShort(exams[0].exam_date)}` : "None scheduled", "file", "")}
-    ${stat("Fee dues", inr(due), due ? "See Fees for details" : "No dues", "wallet", due ? "bad" : "ok")}
+  <div class="pd-kpis">
+    ${pdKpi("check", "Attendance", st.p == null ? "–" : st.p + "%", st.T ? `${st.A} of ${st.T} hours` : "No classes marked yet", "#attendance")}
+    ${pdKpi("list", "Assignments", pendingA.length, pendingA[0] ? `Next due ${fmtShort(pendingA[0].due_date)}` : "All caught up", "#academics")}
+    ${pdKpi("file", "Exams", exams.length, exams[0] ? `${esc(byId(L.subjects, exams[0].subject_id)?.name || "")} on ${fmtShort(exams[0].exam_date)}` : "None scheduled", "#academics")}
+    ${pdKpi("wallet", "Fee dues", inr(due), due ? "See Fees for details" : "No dues", "#fees")}
   </div>
+  ${pdSec("Quick actions")}
+  ${pdActs([["attendance", "check", "Attendance"], ["timetable", "cal", "Timetable"], ["onlineexams", "pencil", "Internal exam"], ["results", "file", "Results"], ["leave", "send", "Apply leave"], ["fees", "wallet", "Fees"], ["idcard", "id", "Digital ID"], ["helpdesk", "buoy", "Help desk"]])}
+  ${pdSec("Your studies")}
   <div class="grid g-main">
     ${card(`${tdo ? "Today's" : "Next working day's"} timetable <span class="faint" style="font-weight:500">· Day Order ${ROMAN[d]}</span>`, sec ? `<div class="list">${periodsOf(myYear()).map((p, i) => { const e = ttEntry(S.data.myTT, d, i); return `<div class="period ${i === cur && d === tdo ? "now" : ""}"><div class="pno">${p[0]}<small>${p[1]}</small></div><div style="min-width:0">${subjLine(e)}</div>${i === cur && d === tdo ? badge("Now", "info") : ""}</div>`; }).join("")}</div>` : empty("Your class has not been assigned yet."), `<a href="#timetable">Full timetable</a>`)}
     ${card("Latest announcements", (S.data.notices || []).length ? `<div class="list">${S.data.notices.slice(0, 5).map(n => noticeItem(n, read.has(n.id))).join("")}</div>` : empty("No announcements yet."), `<a href="#notices">View all</a>`)}
@@ -1127,10 +1134,16 @@ VIEWS.faculty.dashboard = () => {
   const mine = myAllocations(), ca = (S.data.classAtt || []).filter(x => mine.some(m => m.id === x.class_subject_id));
   const A = ca.reduce((s, x) => s + Number(x.attended || 0), 0), T = ca.reduce((s, x) => s + Number(x.conducted || 0), 0);
   const hr = NOW.getHours(), greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
-  return `<section class="hero"><div class="eyebrow" style="color:#7DD3FC">${NOW.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })} · ${tdo ? `Day Order ${ROMAN[tdo]}` : "Holiday"}</div>
-    <h1 style="margin-top:6px">${greet}, ${esc(S.me.full_name)}</h1><div class="meta"><span>${esc(byId(L.fprofiles, S.me.id)?.designation || (S.me.role === "hod" ? "Head of Department" : "Faculty"))}</span><span>${esc(deptName(S.me.department_id))}</span></div>
-    <div class="quick"><a href="#mark">${icon("check")}Mark attendance</a><a href="#approvals">${icon("ok")}Leave approvals</a><a href="#materials">${icon("upload")}Upload material</a><a href="#marks">${icon("pencil")}Internal marks</a></div></section>
-  <div class="grid g4">${stat("Classes allocated", mine.length, `${new Set(mine.map(m => m.section_id)).size} class sections`, "book", "")}${stat(tdo ? "Hours today" : "Hours next working day", sched.length, `Day Order ${ROMAN[d]}`, "clock", "")}${stat("Pending leave requests", pend.length, myAdvised().length || S.me.role === "hod" ? "Awaiting your review" : "You are not a class advisor", "file", pend.length ? "warn" : "ok")}${stat("Average attendance", T ? pct(A, T) + "%" : "–", T ? `Across your subjects` : "No classes marked yet", "chart", T ? toneAtt(pct(A, T)) : "")}</div>
+  return `${pdHero(`${pdToday()} · ${tdo ? `Day Order ${ROMAN[tdo]}` : "Holiday"}`, `${greet}, ${esc(S.me.full_name)}`, `${esc(byId(L.fprofiles, S.me.id)?.designation || (S.me.role === "hod" ? "Head of Department" : "Faculty"))}${S.me.department_id ? " · " + esc(deptName(S.me.department_id)) : ""}`)}
+  <div class="pd-kpis">
+    ${pdKpi("book", "Classes", mine.length, `${new Set(mine.map(m => m.section_id)).size} class sections`, "#classes")}
+    ${pdKpi("clock", tdo ? "Hours today" : "Next day", sched.length, `Hours · Day Order ${ROMAN[d]}`, "#timetable")}
+    ${pdKpi("file", "Leave requests", pend.length, myAdvised().length || S.me.role === "hod" ? "Awaiting your review" : "You are not a class advisor", "#approvals")}
+    ${pdKpi("chart", "Attendance", T ? pct(A, T) + "%" : "–", T ? "Across your subjects" : "No classes marked yet", "#classes")}
+  </div>
+  ${pdSec("Quick actions")}
+  ${pdActs([["mark", "check", "Mark attendance"], ["classes", "users", "My classes"], ["timetable", "cal", "Timetable"], ["onlineexams", "pencil", "Internal exam"], ["marks", "list", "Internal marks"], ["materials", "upload", "Materials"], ["approvals", "ok", "Approvals"], ["halls", "pin", "Exam halls"]])}
+  ${pdSec("Today")}
   <div class="grid g-main">
     ${card(`${tdo ? "Today's" : "Next working day's"} classes · Day Order ${ROMAN[d]}`, sched.length ? `<div class="list">${sched.map(x => `<div class="period ${d === tdo && x.now ? "now" : ""}"><div class="pno">${x.p[0]}<small>${x.p[1]}</small></div><div style="min-width:0;flex:1"><b>${esc(subjectOf(x.cs)?.name || "")}</b><div class="muted" style="font-size:.78rem">${esc(sectionLabel(x.cs.section_id))}${x.room ? " · " + esc(x.room) : ""}</div></div>${d === tdo ? `<a class="btn btn-ghost btn-sm" href="#mark" data-act="mark-go" data-cs="${x.cs.id}" data-p="${x.i + 1}">Mark</a>` : ""}</div>`).join("")}</div>` : empty(mine.length ? "No classes in the timetable for this day." : "No classes allocated yet."), `<a href="#timetable">Full timetable</a>`)}
     ${card("Pending leave requests", pend.length ? `<div class="list">${pend.slice(0, 5).map(l => `<div class="row between"><div style="min-width:0"><b>${esc(one(l.student)?.full_name || "")}</b><div class="muted" style="font-size:.78rem">${esc(l.leave_type)} · ${fmtShort(l.from_date)}${l.to_date !== l.from_date ? " – " + fmtShort(l.to_date) : ""}</div></div>${sbadge("Pending")}</div>`).join("")}</div>` : empty("Nothing waiting for review.", "ok"), `<a href="#approvals">Review</a>`)}
@@ -1348,10 +1361,17 @@ VIEWS.hod.dashboard = () => {
   const pend = leavesInScope().filter(l => l.status === "pending");
   const bySec = myDeptSections().map(s => { const rows = ca.filter(x => byId(L.allocations, x.class_subject_id)?.section_id === s.id); const a = rows.reduce((t, x) => t + Number(x.attended || 0), 0), t = rows.reduce((u, x) => u + Number(x.conducted || 0), 0); return [sectionLabel(s), t ? pct(a, t) : 0, t && pct(a, t) < minAtt() ? "bar-w" : "bar-r", t]; }).filter(x => x[3]);
   const sched = scheduleFor(S.data.facTT, nextWorkingDO());
-  return `<section class="hero"><div class="eyebrow" style="color:#7DD3FC">Head of Department · ${esc(deptName(S.me.department_id))}</div><h1 style="margin-top:6px">${esc(S.me.full_name)}</h1><div class="meta"><span>${todayDO() ? `Today: Day Order ${ROMAN[todayDO()]}` : "Today is a holiday"}</span></div>
-    <div class="quick"><a href="#students">${icon("users")}Students</a><a href="#monitor">${icon("chart")}Attendance</a><a href="#approvals">${icon("ok")}Approvals</a><a href="#deptnotices">${icon("mega")}Post notice</a></div></section>
+  return `${pdHero(`${pdToday()} · ${todayDO() ? `Day Order ${ROMAN[todayDO()]}` : "Holiday"}`, esc(S.me.full_name), `Head of Department${S.me.department_id ? " · " + esc(deptName(S.me.department_id)) : ""}`)}
   ${!S.me.department_id ? `<div class="alert warn">${icon("alert")}<div><p>You are not linked to a department yet. Ask the administrator to set your department.</p></div></div>` : ""}
-  <div class="grid g4">${stat("Students", studs.length, `${dsec.size} classes`, "users", "")}${stat("Faculty", fac.length, "In the department", "shield", "")}${stat("Department attendance", T ? pct(A, T) + "%" : "–", T ? `${T} student-hours recorded` : "No classes marked yet", "chart", T ? toneAtt(pct(A, T)) : "")}${stat("Pending leave", pend.length, "Across the department", "file", pend.length ? "warn" : "ok")}</div>
+  <div class="pd-kpis">
+    ${pdKpi("users", "Students", studs.length, `${dsec.size} classes`, "#students")}
+    ${pdKpi("shield", "Faculty", fac.length, "In the department", "#ftimetable")}
+    ${pdKpi("chart", "Attendance", T ? pct(A, T) + "%" : "–", T ? `${T} student-hours recorded` : "No classes marked yet", "#monitor")}
+    ${pdKpi("file", "Pending leave", pend.length, "Across the department", "#approvals")}
+  </div>
+  ${pdSec("Quick actions")}
+  ${pdActs([["students", "users", "Students"], ["monitor", "chart", "Attendance"], ["approvals", "ok", "Approvals"], ["deptnotices", "mega", "Post notice"], ["onlineexams", "pencil", "Internal exam"], ["timetable", "cal", "Timetable"], ["subjects", "book", "Subjects"], ["halls", "pin", "Exam halls"]])}
+  ${pdSec("Department")}
   <div class="grid g-main">${card("Attendance by class", bySec.length ? barChart(bySec, { threshold: minAtt() }) : empty("No attendance recorded yet."), `<a href="#monitor">Details</a>`)}
     ${card("Your classes · Day Order " + ROMAN[nextWorkingDO()], sched.length ? `<div class="list">${sched.map(x => `<div class="period"><div class="pno">${x.p[0]}<small>${x.p[1]}</small></div><div><b>${esc(subjectOf(x.cs)?.name || "")}</b><div class="muted" style="font-size:.78rem">${esc(sectionLabel(x.cs.section_id))}</div></div></div>`).join("")}</div>` : empty("No teaching hours."))}</div>`;
 };
@@ -2601,7 +2621,7 @@ VIEWS.student.halls = () => `${pageHead("Exam hall", "Your university exam hall,
     const f = hallLookup(num, S.data.halls || [], false).filter(m => m.se.exam_date === TODAY || m.se.exam_date === addDays(TODAY, 1))[0];
     if (!f) return html;
     const r = f.rows[0], banner = `<a class="hall-banner" href="#halls">${icon("pin")}<div><b>${f.se.exam_date === TODAY ? "Today" : "Tomorrow"} · ${f.se.session === "AN" ? "Afternoon" : "Forenoon"}: Hall ${esc(r.h)}</b><span>${esc([r.b, r.fl].filter(Boolean).join(", "))}${r.s ? " · " + esc(r.s) : ""}</span></div>${icon("right", "sm")}</a>`;
-    return html.replace(/(<\/div>)/, "$1" + banner);
+    return pdTop(html, banner);
   }; }
 
 /* --- Faculty and HOD: look up any student --- */
@@ -2877,7 +2897,7 @@ ACT["feed-event"] = t => { const e = (S.data.events || []).find(x => x.id === t.
 for (const role of ["student", "faculty", "hod", "admin"]) {
   const l0 = LOAD[role].dashboard, v0 = VIEWS[role].dashboard;
   LOAD[role].dashboard = async () => { await Promise.all([l0(), need(["notices", "events"]).catch(() => {})]); };
-  VIEWS[role].dashboard = () => { const html = v0(), i = html.indexOf("</section>"); return i < 0 ? feedTop() + html : html.slice(0, i + 10) + feedTop() + html.slice(i + 10); };
+  VIEWS[role].dashboard = () => v0() + pdSec("College updates") + feedTop();
 }
 
 /* ================= Day order chosen by staff, login activity, animated feed ================= */
@@ -3053,7 +3073,7 @@ VIEWS.admin.logins = () => {
 /* Day order strip on every dashboard, right under the welcome card */
 for (const role of ["student", "faculty", "hod", "admin"]) {
   const v0 = VIEWS[role].dashboard;
-  VIEWS[role].dashboard = () => { const h = v0(), i = h.indexOf("</section>"); return i < 0 ? doStrip() + h : h.slice(0, i + 10) + doStrip() + h.slice(i + 10); };
+  VIEWS[role].dashboard = () => { const h = v0(), a = h.indexOf('pd-acts">'); if (a < 0) return pdTop(h, doStrip()); const i = h.indexOf("</section>", a) + 10; return h.slice(0, i) + doStrip() + h.slice(i); };
 }
 
 /* ---------- Animated circulars and events ---------- */
@@ -3137,7 +3157,7 @@ function quickLinks() {
 }
 for (const role of ["student", "faculty", "hod", "admin"]) {
   const v0 = VIEWS[role].dashboard;
-  VIEWS[role].dashboard = () => { const h = v0(), i = h.indexOf("</section>"); return i < 0 ? quickLinks() + h : h.slice(0, i + 10) + quickLinks() + h.slice(i + 10); };
+  VIEWS[role].dashboard = () => v0() + pdSec("College links") + quickLinks();
 }
 
 /* ================= Department filters, multi-department circulars, staff leave ================= */
