@@ -695,7 +695,6 @@ VIEWS.student.dashboard = () => {
   const pendingA = (S.data.assignments || []).filter(a => !subs.has(a.id) && a.due_date >= TODAY).sort((a, b) => a.due_date.localeCompare(b.due_date));
   const due = (S.data.fees || []).filter(f => f.status === "due").reduce((x, f) => x + Number(f.amount), 0);
   const hr = NOW.getHours(), greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
-  const read = readSet();
   return `${pdHero(`${pdToday()} · ${tdo ? `Day Order ${ROMAN[tdo]}` : "Holiday"}`, `${greet}, ${esc(firstName(S.me.full_name))}`, sec ? `${esc(myCourse?.name || "")} · ${esc(sectionLabel(sec))}${S.sp?.semester ? " · Semester " + S.sp.semester : ""}` : "Class not assigned yet")}
   ${st.low.length ? `<div class="alert warn">${icon("alert")}<div><b>Low attendance in ${st.low.map(r => esc(r.sub?.name || "")).join(", ")}</b><p>${st.low.map(r => `${esc(r.sub?.name || "")} is at ${r.p}%. Attend the next ${r.need} classes without absence to reach ${minAtt()}%.`).join(" ")}</p></div></div>` : ""}
   <div class="pd-kpis">
@@ -707,9 +706,8 @@ VIEWS.student.dashboard = () => {
   ${pdSec("Quick actions")}
   ${pdActs([["attendance", "check", "Attendance"], ["timetable", "cal", "Timetable"], ["onlineexams", "pencil", "Internal exam"], ["results", "file", "Results"], ["leave", "send", "Apply leave"], ["fees", "wallet", "Fees"], ["idcard", "id", "Digital ID"], ["helpdesk", "buoy", "Help desk"]])}
   ${pdSec("Your studies")}
-  <div class="grid g-main">
+  <div class="grid">
     ${card(`${tdo ? "Today's" : "Next working day's"} timetable <span class="faint" style="font-weight:500">· Day Order ${ROMAN[d]}</span>`, sec ? `<div class="list">${periodsOf(myYear()).map((p, i) => { const e = ttEntry(S.data.myTT, d, i); return `<div class="period ${i === cur && d === tdo ? "now" : ""}"><div class="pno">${p[0]}<small>${p[1]}</small></div><div style="min-width:0">${subjLine(e)}</div>${i === cur && d === tdo ? badge("Now", "info") : ""}</div>`; }).join("")}</div>` : empty("Your class has not been assigned yet."), `<a href="#timetable">Full timetable</a>`)}
-    ${card("Latest announcements", (S.data.notices || []).length ? `<div class="list">${S.data.notices.slice(0, 5).map(n => noticeItem(n, read.has(n.id))).join("")}</div>` : empty("No announcements yet."), `<a href="#notices">View all</a>`)}
   </div>
   <div class="grid g2">
     ${card("Upcoming examinations", exams.length ? `<div class="list">${exams.slice(0, 5).map(e => `<div class="row" style="flex-wrap:nowrap"><div class="date-tile"><b>${parseISO(e.exam_date).getDate()}</b><span>${parseISO(e.exam_date).toLocaleDateString("en-IN", { month: "short" })}</span></div><div style="flex:1;min-width:0"><b>${esc(byId(L.subjects, e.subject_id)?.name || "")}</b><div class="muted" style="font-size:.78rem">${e.exam_type} · ${e.session === "FN" ? "Forenoon" : "Afternoon"}${e.hall ? " · " + esc(e.hall) : ""}</div></div>${badge(e.exam_type, e.exam_type === "University" ? "navy" : "info")}</div>`).join("")}</div>` : empty("No upcoming exams."), `<a href="#academics" data-act="ui-go" data-k="acadTab" data-v="exams">Exam timetable</a>`)}
@@ -2897,7 +2895,7 @@ ACT["feed-event"] = t => { const e = (S.data.events || []).find(x => x.id === t.
 for (const role of ["student", "faculty", "hod", "admin"]) {
   const l0 = LOAD[role].dashboard, v0 = VIEWS[role].dashboard;
   LOAD[role].dashboard = async () => { await Promise.all([l0(), need(["notices", "events"]).catch(() => {})]); };
-  VIEWS[role].dashboard = () => v0() + pdSec("College updates") + feedTop();
+  VIEWS[role].dashboard = () => pdTop(v0(), feedTop()); /* circulars and events first, under the welcome card */
 }
 
 /* ================= Day order chosen by staff, login activity, animated feed ================= */

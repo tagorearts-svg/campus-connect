@@ -315,7 +315,6 @@ VIEWS.admin.dashboard = () => {
   const donut = fees === undefined ? noData("Loading…") : !fees ? noData("Fee records could not be loaded.", "alert") : !tot ? noData("No fee records for this period.", "wallet") : `<div class="fee-wrap"><div class="donut"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#F28A25" stroke-width="14"/><circle cx="60" cy="60" r="52" fill="none" stroke="#0866EA" stroke-width="14" stroke-dasharray="${CIR * col / tot} ${CIR}"/></svg><div class="donut-c"><b>${P}%</b><span>Collected</span></div></div>
     <div class="fee-leg"><div><i style="background:#0866EA"></i><span>Collected</span><b>${inr(col)}</b></div><div><i style="background:#F28A25"></i><span>Pending</span><b>${inr(pen)}</b></div><div><i style="background:#06245A"></i><span>Total Fee</span><b>${inr(tot)}</b></div></div></div>`;
 
-  const evs = (S.data.events || []).filter(e => e.event_date >= TODAY).slice(0, 3);
   const qa = [["student", "userplus", "Add student"], ["staff", "users", "Add staff"], ["attendance", "calck", "Attendance"], ["circular", "send", "Circular"],
     ["fees", "rupee", "Fees"], ["reports", "file", "Reports"], ["settings", "gear", "Settings"], ["access", "shield", "Access"]];
   const kpiBox = (ic, label, val, sub, href) => `<a class="pd-kpi" href="${href}"><span class="pd-k-top"><span>${label}</span>${icon(ic)}</span><b>${val}</b><small>${sub}</small></a>`;
@@ -326,6 +325,7 @@ VIEWS.admin.dashboard = () => {
   return `<section class="pd-hero">
       <span class="pd-date">${NOW.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</span>
       <h1>${greet().split(" · ")[0]}, ${nm}</h1><p>Administrator dashboard${S.settings.academic_year ? " · " + esc(S.settings.academic_year) : ""}</p></section>
+  ${typeof feedTop === "function" ? feedTop() : ""}
   <div class="pd-kpis">
     ${kpiBox("cap", "Students", c.student ?? "–", D.newStu ? `+${D.newStu} in 30 days` : "Total enrolled", "#students")}
     ${kpiBox("users", "Staff", staffN, D.newStaff ? `+${D.newStaff} in 30 days` : "Teaching and office", "#staff")}
@@ -347,8 +347,6 @@ VIEWS.admin.dashboard = () => {
   </div>
   ${sec("Updates")}
   <div class="pd-grid">
-    ${card("Upcoming events", evs.length ? `<div class="ev-list">${evs.map(e => { const d = parseISO(e.event_date); return `<a class="ev" href="#events"><span class="ev-d"><b>${pad(d.getDate())}</b><span>${d.toLocaleDateString("en-IN", { month: "short" })}</span></span><span><b class="t">${esc(e.title)}</b><span class="m">${esc(e.venue || e.category || "")}</span></span></a>`; }).join("")}</div>` : none(S.data.events, "No upcoming events."), `<a class="link" href="#events">View all</a>`)}
-    ${card("Announcements", (S.data.notices || []).length ? `<div class="att-list">${S.data.notices.slice(0, 4).map(n => `<a class="att-item" href="#circulars"><span>${esc(n.title)}</span><span class="muted">${ago(n.published_at)}</span></a>`).join("")}</div>` : none(S.data.notices, "No circulars published yet."), `<a class="link" href="#circulars">View all</a>`)}
     ${card("Recent activity", acts.length ? `<div class="act-list">${acts.map(x => `<div class="act"><span class="act-ic ${x.tone}">${icon(x.ic)}</span><div class="act-tx"><b>${esc(x.t)}</b><span>${esc(x.d)}</span></div><time>${x.ts ? ago(x.ts) : ""}</time></div>`).join("")}</div>` : none(D.act, "Activity will appear here as records are added."))}
     ${card("Sign-ins today", logins?.length ? logins.slice(0, 5).map(loginRow).join("") : none(logins, "No one has signed in yet today."), `<a class="link" href="#logins">View all</a>`)}
   </div>

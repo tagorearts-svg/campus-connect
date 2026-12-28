@@ -405,3 +405,5 @@ a.pd-act{text-decoration:none;text-align:center}
 .ed-name{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer}
 .ed-name .ed-who{flex:1}
 .ed-mx .input[data-c="att"]{padding-right:4px}
+/* dashboard: two circulars on a phone, so the events start on the first screen too */
+@media (max-width:640px){.pd-hero~.feed .nt-view.scroll{height:184px}}
