@@ -117,7 +117,9 @@ function calView() {
    one semester at a time. Grade point = total out of 100 / 10. */
 const CG_SEL = "id,semester,subject,credits,grade_point,passed,internal,external,internal_max";
 const cgCanEdit = () => S.me.role === "admin";
-const cgTheory = () => Number(S.settings?.cia_max) || 25;
+/* The super admin chooses how 100 marks split between internal and external. */
+const cgTheory = () => Number(S.data.cgRule?.theory_internal) || 30;
+const cgPractical = () => Number(S.data.cgRule?.practical_internal) || 40;
 const cgNum = v => v === null || v === undefined ? "" : Number(v);
 /* Pass needs 40 in total and 40% of the end semester paper. */
 const cgPass = (i, e, imax) => i + e >= 40 && e >= Math.ceil((100 - imax) * 0.4);
@@ -143,6 +145,7 @@ const cgByStudent = (ids, sel) => ids.length ? fetchAll(() => sb.from("semester_
 async function cgLoad() {
   if (S.me.role === "student") { S.data.cg = await q(sb.from("semester_results").select(CG_SEL).eq("student_id", S.me.id).order("semester").order("subject")); return; }
   if (S.ui.cgStudent) { S.data.cg = await q(sb.from("semester_results").select(CG_SEL).eq("student_id", S.ui.cgStudent.id).order("semester").order("subject")); return; }
+  S.data.cgRule = (await q(sb.from("result_rules").select("theory_internal,practical_internal").limit(1)))?.[0];
   const { sec } = cgChoice(), studs = sec ? await roster(sec) : [];
   S.data.cgList = { studs, rows: await cgByStudent(studs.map(s => s.id), "student_id,semester,credits,grade_point,passed") };
 }
@@ -161,7 +164,7 @@ function cgView() {
   const who = S.ui.cgStudent;
   if (who) return `${pageHead(who.name, esc(who.reg || "No register number"), `<button class="btn btn-ghost" data-act="cg-back">‹ Back to class</button>${cgCanEdit() ? `<button class="btn btn-primary" data-act="cg-form">Enter semester marks</button>` : ""}`)}${cgSheet(S.data.cg || [])}`;
   const c = cgChoice(), d = S.data.cgList || { studs: [], rows: [] };
-  return `${pageHead("CGPA & Arrears", cgCanEdit() ? "Choose the class, then tap a student to enter or see marks." : "Choose the class, then tap a student to see marks.")}
+  return `${pageHead("CGPA & Arrears", cgCanEdit() ? "Choose the class, then tap a student to enter or see marks." : "Choose the class, then tap a student to see marks.", isSuper() ? `<button class="btn btn-ghost" data-act="cg-rule">Marks split: ${cgTheory()} + ${100 - cgTheory()}</button>` : "")}
   <section class="card stack">${c.depts.length ? edFld("cg-dept", "Department", edSel("cg-dept", c.depts.map(x => [x.id, x.name]), c.dept, `data-ed="cgDept"`)) + edFld("cg-sec", "Class", edSel("cg-sec", c.classes.map(x => [x.id, sectionLabel(x)]), c.sec, `data-ed="cgSec"`)) : empty("No classes to show.", "users")}
   ${d.studs.map(s => { const r = d.rows.filter(x => x.student_id === s.id), n = new Set(r.map(x => x.semester)).size, a = r.filter(x => !x.passed).length;
     return `<button type="button" class="ed-name" data-act="cg-open" data-id="${s.id}"><span class="ed-who"><b>${esc(s.name)}</b><span class="muted">${esc(s.reg || "No register number")}${n ? ` · ${n} of 6 semesters · CGPA ${cgAvg(r)}` : " · No marks yet"}</span></span>${a ? badge(a + (a > 1 ? " arrears" : " arrear"), "bad") : n ? badge("No arrears", "ok") : ""}<span aria-hidden="true">›</span></button>`; }).join("")}
@@ -173,13 +176,33 @@ ACT["cg-open"] = t => {
 };
 ACT["cg-back"] = () => { S.ui.cgStudent = null; refresh(); };
 
+ACT["cg-rule"] = () => {
+  const box = (id, label, val) => edFld(id, label, `<input class="input" id="${id}" type="number" inputmode="numeric" min="0" max="100" step="1" value="${val}">`);
+  openModal({ title: "Marks split", body: `<div class="stack"><p class="muted">Type the internal marks. External is the rest of 100. For 30 + 70, type 30.</p>
+    ${box("cg-rt", "Theory: internal marks", cgTheory())}${box("cg-rp", "Practical: internal marks", cgPractical())}</div>`,
+    foot: `${edCancel}<button class="btn btn-primary" data-act="cg-rule-save">Save</button>` });
+};
+ACT["cg-rule-save"] = async b => {
+  const theory_internal = Number($("#cg-rt").value), practical_internal = Number($("#cg-rp").value);
+  if ([theory_internal, practical_internal].some(n => !(Number.isInteger(n) && n > 0 && n < 100))) return toast("Type a whole number from 1 to 99.", "bad");
+  const done = await busyBtn(b);
+  try {
+    const r = await q(sb.from("result_rules").update({ theory_internal, practical_internal }).eq("id", 1).select());
+    if (!r.length) { done(); return toast("Only the super admin can change this.", "bad"); }
+    closeModal(); toast("Marks split saved"); await refresh();
+  } catch (e) { done(); toast(errMsg(e), "bad"); }
+};
+
 /* The entry screen: one student, one semester. */
 const cgRow = (r = {}) => {
   const imax = Number(r.internal_max) || cgTheory(), has = cgNum(r.internal) !== "";
+  const papers = [[cgTheory(), "Theory"], [cgPractical(), "Practical"]];
+  if (!papers.some(p => p[0] === imax)) papers.push([imax, "Earlier"]);
+  const sel = papers.findIndex(p => p[0] === imax);
   return `<div class="ed-mark">
   <input class="input ed-wide" data-c="subject" aria-label="Subject code" placeholder="Subject code" maxlength="150" list="cg-subs" autocomplete="off" autocapitalize="characters" value="${esc(r.subject || "")}" ${r.id ? "readonly" : ""}>
   <label>Credits<input class="input" data-c="credits" type="number" inputmode="decimal" min="0.5" max="20" step="0.5" value="${r.credits ? Number(r.credits) : ""}"></label>
-  <label>Paper<select class="input" data-c="imax"><option value="${cgTheory()}">Theory ${cgTheory()} + ${100 - cgTheory()}</option><option value="40" ${imax === 40 && cgTheory() !== 40 ? "selected" : ""}>Practical 40 + 60</option></select></label>
+  <label>Paper<select class="input" data-c="imax">${papers.map(([v, l], i) => `<option value="${v}" ${i === sel ? "selected" : ""}>${l} ${v} + ${100 - v}</option>`).join("")}</select></label>
   <label>Internal<input class="input" data-c="internal" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${has ? cgNum(r.internal) : ""}"></label>
   <label>External<input class="input" data-c="external" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${has ? cgNum(r.external) : ""}"></label>
   <span class="ed-total" data-c="total">${has ? "Total " + cgTotal(r) : ""}</span>
