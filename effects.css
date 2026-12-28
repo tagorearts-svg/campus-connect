@@ -404,3 +404,4 @@ a.pd-act{text-decoration:none;text-align:center}
 .ed-total{align-self:end;padding-bottom:10px;font-weight:700}
 .ed-name{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer}
 .ed-name .ed-who{flex:1}
+.ed-mx .input[data-c="att"]{padding-right:4px}

@@ -132,15 +132,15 @@ const cgSubject = text => {
   return known ? [known.code, known.name].filter(Boolean).join(" · ") : /^\S+$/.test(t) ? t.toUpperCase() : t;
 };
 /* Admin sees every class, an HOD the department's, a teacher the classes they teach or advise. */
-function cgSections() {
+function cgSections(key = "cgpa_marks") {
   if (S.me.role === "admin") return L.sections;
-  const granted = canManage("cgpa_marks");
+  const granted = canManage(key);
   if (S.me.role === "office") return granted ? L.sections.filter(s => secInScope(s.id)) : [];
   const own = new Set(myAllocations().map(a => a.section_id));
   return L.sections.filter(s => own.has(s.id) || s.advisor_id === S.me.id || ((S.me.role === "hod" || granted) && courseOf(s)?.department_id === S.me.department_id));
 }
-function cgChoice() {
-  const secs = cgSections(), depts = L.departments.filter(d => secs.some(s => courseOf(s)?.department_id === d.id));
+function cgChoice(key) {
+  const secs = cgSections(key), depts = L.departments.filter(d => secs.some(s => courseOf(s)?.department_id === d.id));
   const dept = depts.some(d => d.id === S.ui.cgDept) ? S.ui.cgDept : depts.some(d => d.id === edMyDept()) ? edMyDept() : depts[0]?.id;
   const classes = secs.filter(s => courseOf(s)?.department_id === dept).sort((a, b) => sectionLabel(a).localeCompare(sectionLabel(b)));
   return { depts, dept, classes, sec: classes.some(s => s.id === S.ui.cgSec) ? S.ui.cgSec : classes[0]?.id };
@@ -277,6 +277,94 @@ ACT["cg-del"] = t => confirmBox("Remove this mark?", "It will be taken off the s
   try { await q(sb.from("semester_results").delete().eq("id", t.dataset.id)); closeModal(); toast("Removed"); refresh(); } catch (e) { toast(errMsg(e), "bad"); }
 });
 
+/* ---------- Model exam marks: same steps as CGPA (department, class, student, semester) ---------- */
+const MX_SEL = "id,student_id,semester,subject,marks,max_marks,absent";
+const mxMax = () => Number(S.settings?.model_max) || 100;
+const mxPass = r => !r.absent && Number(r.marks) >= Math.ceil(Number(r.max_marks) * 0.4);
+const mxCanEdit = () => S.me.role === "admin" || (canManage("model_marks") && cgMayEnter(byId(L.sections, S.ui.cgSec)?.id));
+const mxMine = id => q(sb.from("model_marks").select(MX_SEL).eq("student_id", id).order("semester").order("subject"));
+async function mxLoad() {
+  if (S.me.role === "student") { S.data.mx = await mxMine(S.me.id); return; }
+  if (S.ui.mxStudent) { S.data.mx = await mxMine(S.ui.mxStudent.id); return; }
+  const { sec } = cgChoice("model_marks"), studs = sec ? await roster(sec) : [];
+  S.data.mxList = { studs, rows: await mxFor(studs.map(s => s.id)) };
+}
+const mxFor = ids => ids.length ? fetchAll(() => sb.from("model_marks").select(MX_SEL).in("student_id", ids).order("id")) : [];
+function mxSheet(rows) {
+  if (!rows.length) return `<section class="card">${empty("No model exam marks entered yet.", "file")}</section>`;
+  const sems = [...new Set(rows.map(r => r.semester))].sort((a, b) => a - b), edit = mxCanEdit();
+  return sems.map(n => { const s = rows.filter(r => r.semester === n), max = s.reduce((t, r) => t + Number(r.max_marks), 0), got = s.reduce((t, r) => t + (r.absent ? 0 : Number(r.marks)), 0);
+    return card(`Semester ${n} <span class="muted">· ${+got.toFixed(2)} of ${max} (${Math.round(got / max * 100)}%)</span>`, table(["Subject", "Marks", "Out of", "Result", ...(edit ? [""] : [])], s.map(r => `<tr><td>${esc(r.subject)}</td><td class="num">${r.absent ? "Absent" : Number(r.marks)}</td><td class="num">${Number(r.max_marks)}</td><td>${badge(mxPass(r) ? "Pass" : "Fail", mxPass(r) ? "ok" : "bad")}</td>${edit ? `<td><button class="btn btn-ghost btn-sm" data-act="mx-del" data-id="${r.id}">Remove</button></td>` : ""}</tr>`))); }).join("");
+}
+function mxView() {
+  if (S.me.role === "student") return `${pageHead("Model Exam", "Your model exam marks, semester by semester.")}${mxSheet(S.data.mx || [])}`;
+  const who = S.ui.mxStudent;
+  if (who) return `${pageHead(who.name, esc(who.reg || "No register number"), `<button class="btn btn-ghost" data-act="mx-back">‹ Back to class</button>${mxCanEdit() ? `<button class="btn btn-primary" data-act="mx-form">Enter model exam marks</button>` : ""}`)}${mxSheet(S.data.mx || [])}`;
+  const c = cgChoice("model_marks"), d = S.data.mxList || { studs: [], rows: [] };
+  return `${pageHead("Model Exam", "Choose the class, then tap a student to enter or see model exam marks.")}
+  <section class="card stack">${c.depts.length ? edFld("mx-dept", "Department", edSel("mx-dept", c.depts.map(x => [x.id, x.name]), c.dept, `data-ed="cgDept"`)) + edFld("mx-sec", "Class", edSel("mx-sec", c.classes.map(x => [x.id, sectionLabel(x)]), c.sec, `data-ed="cgSec"`)) : empty("No classes to show.", "users")}
+  ${d.studs.map(s => { const r = d.rows.filter(x => x.student_id === s.id), f = r.filter(x => !mxPass(x)).length;
+    return `<button type="button" class="ed-name" data-act="mx-open" data-id="${s.id}"><span class="ed-who"><b>${esc(s.name)}</b><span class="muted">${esc(s.reg || "No register number")}${r.length ? ` · ${r.length} subject${r.length > 1 ? "s" : ""} entered` : " · No marks yet"}</span></span>${f ? badge(f + " failed", "bad") : r.length ? badge("All pass", "ok") : ""}<span aria-hidden="true">›</span></button>`; }).join("")}
+  ${c.sec && !d.studs.length ? empty("No students have been added to this class yet.", "users") : ""}</section>`;
+}
+ACT["mx-open"] = t => {
+  const s = (S.data.mxList?.studs || []).find(x => x.id === t.dataset.id), c = cgChoice("model_marks"); if (!s) return;
+  Object.assign(S.ui, { cgDept: c.dept, cgSec: c.sec, mxStudent: { id: s.id, reg: s.reg, name: s.name } }); S.data.mx = []; window.scrollTo(0, 0); refresh();
+};
+ACT["mx-back"] = () => { S.ui.mxStudent = null; refresh(); };
+const mxRow = (r = {}) => `<div class="ed-mark ed-mx">
+  <input class="input ed-wide" data-c="subject" aria-label="Subject code" placeholder="Subject code" maxlength="150" list="mx-subs" autocomplete="off" autocapitalize="characters" value="${esc(r.subject || "")}" ${r.id ? "readonly" : ""}>
+  <label>Marks<input class="input" data-c="marks" type="number" inputmode="decimal" min="0" step="0.5" value="${r.id && !r.absent ? Number(r.marks) : ""}"></label>
+  <label>Attendance<select class="input" data-c="att"><option value="p">Present</option><option value="a" ${r.absent ? "selected" : ""}>Absent</option></select></label></div>`;
+/* Saved marks first, then the subjects already typed for classmates. */
+async function mxFill() {
+  const sem = Number($("#mxf-sem").value), box = $("#mxf-rows"), id = S.ui.mxStudent.id, key = id + "|" + sem;
+  box.dataset.key = key; box.innerHTML = `<p class="muted">Loading…</p>`;
+  const mine = (S.data.mx || []).filter(r => r.semester === sem);
+  let others = [];
+  try { others = (await mxFor((S.data.mxList?.studs || []).map(s => s.id).filter(x => x !== id))).filter(r => r.semester === sem); } catch (e) { toast(errMsg(e), "bad"); }
+  if (!box.isConnected || box.dataset.key !== key) return;
+  const seen = new Set(mine.map(r => r.subject)), extra = [];
+  others.forEach(r => { if (!seen.has(r.subject)) { seen.add(r.subject); extra.push({ subject: r.subject }); } });
+  extra.sort((a, b) => a.subject.localeCompare(b.subject));
+  if (mine[0]) $("#mxf-max").value = Number(mine[0].max_marks);
+  const rows = [...mine, ...extra];
+  box.innerHTML = rows.length ? rows.map(mxRow).join("") + mxRow() : mxRow().repeat(5);
+}
+document.addEventListener("change", e => { if (e.target.id === "mxf-sem") mxFill(); });
+ACT["mx-form"] = () => {
+  const who = S.ui.mxStudent, entered = new Set((S.data.mx || []).map(r => r.semester)), next = [1, 2, 3, 4, 5, 6].find(n => !entered.has(n)) || 1;
+  openModal({ title: esc(who.name), wide: true, body: `<div class="stack"><span class="muted">${esc(who.reg || "")}</span>
+    ${edFld("mxf-sem", "Semester", edSel("mxf-sem", [1, 2, 3, 4, 5, 6].map(n => [n, "Semester " + n + (entered.has(n) ? " (entered)" : "")]), next))}
+    ${edFld("mxf-max", "Each paper is out of", `<input class="input" id="mxf-max" type="number" inputmode="numeric" min="1" max="1000" value="${mxMax()}">`)}
+    <datalist id="mx-subs">${L.subjects.filter(s => s.code).map(s => `<option value="${esc(s.code)}">${esc(s.name)}</option>`).join("")}</datalist>
+    <div id="mxf-rows"></div>
+    <button type="button" class="btn btn-ghost" data-act="mx-more">+ Add another subject</button></div>`,
+    foot: `${edCancel}<button class="btn btn-primary" data-act="mx-put">Save marks</button>` });
+  mxFill();
+};
+ACT["mx-more"] = () => $("#mxf-rows").insertAdjacentHTML("beforeend", mxRow());
+ACT["mx-put"] = async b => {
+  const who = S.ui.mxStudent, semester = Number($("#mxf-sem").value), max_marks = Number($("#mxf-max").value), rows = [];
+  if (!(max_marks > 0 && max_marks <= 1000)) return toast("Check the “out of” marks.", "bad");
+  for (const el of document.querySelectorAll("#mxf-rows .ed-mark")) {
+    const v = c => el.querySelector(`[data-c="${c}"]`).value.trim(), subject = v("subject") && cgSubject(v("subject")).slice(0, 150), absent = v("att") === "a";
+    if (v("marks") === "" && !absent) continue;
+    if (!subject) return toast("Type the subject code for every mark you enter.", "bad");
+    const marks = absent ? 0 : Number(v("marks"));
+    if (!(marks >= 0 && marks <= max_marks)) return toast(`Marks for ${subject} must be 0 to ${max_marks}.`, "bad");
+    rows.push({ student_id: who.id, semester, subject, marks, max_marks, absent });
+  }
+  if (!rows.length) return toast("Enter marks for at least one subject.", "bad");
+  if (new Set(rows.map(r => r.subject)).size !== rows.length) return toast("A subject code is entered twice.", "bad");
+  const done = await busyBtn(b);
+  try { await q(sb.from("model_marks").upsert(rows, { onConflict: "student_id,semester,subject" })); closeModal(); toast(`Semester ${semester} saved.`); await refresh(); }
+  catch (e) { done(); toast(errMsg(e), "bad"); }
+};
+ACT["mx-del"] = t => confirmBox("Remove this mark?", "It will be taken off the student's model exam record.", "Remove", async () => {
+  try { await q(sb.from("model_marks").delete().eq("id", t.dataset.id)); closeModal(); toast("Removed"); refresh(); } catch (e) { toast(errMsg(e), "bad"); }
+});
+
 /* ---------- 5. Doubt box ---------- */
 async function dbLoad() {
   S.data.dbt = await q(sb.from("doubts").select("*, student:people!doubts_student_id_fkey(full_name)").order("created_at", { ascending: false }).limit(300));
@@ -351,7 +439,7 @@ ACT["fb-close"] = () => confirmBox("Close feedback?", "Students can no longer se
 /* ---------- Menu ---------- */
 {
   const PAGES = [["syllabus", "Syllabus", "book", syLoad, syView], ["lessons", "Lesson Plan", "list", lpLoad, lpView], ["acadcal", "Academic Calendar", "cal", calLoad, calView],
-    ["cgpa", "CGPA & Arrears", "cap", cgLoad, cgView], ["doubts", "Doubt Box", "mail", dbLoad, dbView], ["feedback", "Teaching Feedback", "star", fbLoad, fbView]];
+    ["cgpa", "CGPA & Arrears", "cap", cgLoad, cgView], ["modelexam", "Model Exam", "pencil", mxLoad, mxView], ["doubts", "Doubt Box", "mail", dbLoad, dbView], ["feedback", "Teaching Feedback", "star", fbLoad, fbView]];
   ["student", "faculty", "hod", "admin"].forEach(role => {
     const mine = PAGES;
     mine.forEach(([k, , , load, view]) => { LOAD[role][k] = load; VIEWS[role][k] = view; });
@@ -360,11 +448,12 @@ ACT["fb-close"] = () => confirmBox("Close feedback?", "Students can no longer se
   });
   const erp = name => ERP_GROUPS.find(g => g[0] === name)[2];
   erp("Academics").push("syllabus", "lessons", "acadcal", "papers", "doubts", "feedback");
-  erp("Examination").push("cgpa");
+  erp("Examination").push("cgpa", "modelexam");
 }
 /* The tick box in Staff, like "Edit timetable". */
 OFFICE_MODULES.push({ key: "cgpa_marks", label: "Enter CGPA marks", desc: "Tick to let this person enter internal and external marks and see those students' details: their own department (faculty, HOD) or the chosen departments (office).", group: "People", grant: true, onLabel: "Can enter", pages: [["cgpa", "CGPA & Arrears", "cap"]] });
-LOAD.office.cgpa = cgLoad; VIEWS.office.cgpa = cgView;
+OFFICE_MODULES.push({ key: "model_marks", label: "Enter model exam marks", desc: "Tick to let this person enter model exam marks and see those students' details: their own department (faculty, HOD) or the chosen departments (office).", group: "People", grant: true, onLabel: "Can enter", pages: [["modelexam", "Model Exam", "pencil"]] });
+LOAD.office.cgpa = cgLoad; VIEWS.office.cgpa = cgView; LOAD.office.modelexam = mxLoad; VIEWS.office.modelexam = mxView;
 officeNav(); extraNav();
-if (typeof BK_TABLES !== "undefined") BK_TABLES.push("syllabus", "lesson_units", "semester_results", "doubts");
+if (typeof BK_TABLES !== "undefined") BK_TABLES.push("syllabus", "lesson_units", "semester_results", "model_marks", "doubts");
 if (S.booted && S.me) rerender();
