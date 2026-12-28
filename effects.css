@@ -407,3 +407,31 @@ a.pd-act{text-decoration:none;text-align:center}
 .ed-mx .input[data-c="att"]{padding-right:4px}
 /* dashboard: two circulars on a phone, so the events start on the first screen too */
 @media (max-width:640px){.pd-hero~.feed .nt-view.scroll{height:184px}}
+/* Chennai student morning (chennai.js) */
+.ch-scene{height:104px;border-radius:14px;overflow:hidden;flex:none;background:linear-gradient(180deg,#8EC9F5,#FFD9A8 62%,#7FC4E8 63%)}
+.ch-scene svg{display:block;width:100%;height:100%}
+.ch-scene.on-dash{height:76px;margin-top:14px}
+.wb+.ch-scene.on-dash{margin:0;height:96px}
+.ch-scene *{animation-delay:calc(var(--d,0s) - var(--t0,0s))}
+.ch-sun{animation:ch-sun 8s ease-in-out infinite alternate}
+.ch-sea{animation:ch-sea 3s linear infinite}
+.ch-lane{animation:ch-lane 1.2s linear infinite}
+.ch-train{animation:ch-train 13s linear infinite}
+.ch-bus{animation:ch-bus 11s linear infinite}
+.ch-auto{animation:ch-auto 8s linear infinite}
+.ch-sway{animation:ch-sway 2.6s ease-in-out infinite alternate}
+.ch-walk{animation:ch-walk 3.5s ease-in-out infinite alternate}
+.ch-bob{animation:ch-bob .42s ease-in-out infinite alternate}
+.ch-leg{transform-origin:0 9px;animation:ch-leg .84s ease-in-out infinite alternate}
+.ch-leg.b{animation-direction:alternate-reverse}
+@keyframes ch-sun{from{transform:translateY(12px)}to{transform:translateY(-10px)}}
+@keyframes ch-sea{to{transform:translateX(-32px)}}
+@keyframes ch-lane{to{stroke-dashoffset:-26}}
+@keyframes ch-train{from{transform:translateX(730px)}to{transform:translateX(-220px)}}
+@keyframes ch-bus{from{transform:translateX(-100px)}to{transform:translateX(730px)}}
+@keyframes ch-auto{from{transform:translateX(730px)}to{transform:translateX(-60px)}}
+@keyframes ch-sway{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+@keyframes ch-walk{from{transform:translateX(-9px)}to{transform:translateX(9px)}}
+@keyframes ch-bob{to{transform:translateY(-1.6px)}}
+@keyframes ch-leg{from{transform:rotate(26deg)}to{transform:rotate(-26deg)}}
+@media (prefers-reduced-motion:reduce){.ch-scene *{animation:none!important}.ch-train{transform:translateX(250px)}.ch-bus{transform:translateX(330px)}.ch-auto{transform:translateX(420px)}}
