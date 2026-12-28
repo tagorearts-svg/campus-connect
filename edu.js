@@ -116,7 +116,9 @@ function calView() {
    Staff choose department and class, tap a student's name, then enter internal and external marks
    one semester at a time. Grade point = total out of 100 / 10. */
 const CG_SEL = "id,semester,subject,credits,grade_point,passed,internal,external,internal_max";
-const cgCanEdit = () => S.me.role === "admin";
+/* Admin, or faculty, HOD and office staff given the "Enter CGPA marks" tick. */
+const cgMayEnter = sec => S.me.role === "office" ? secInScope(sec) : !!S.me.department_id && deptOfSection(sec) === S.me.department_id;
+const cgCanEdit = () => S.me.role === "admin" || (canManage("cgpa_marks") && cgMayEnter(byId(L.sections, S.ui.cgSec)?.id));
 /* The super admin chooses how 100 marks split between internal and external. */
 const cgTheory = () => Number(S.data.cgRule?.theory_internal) || 30;
 const cgPractical = () => Number(S.data.cgRule?.practical_internal) || 40;
@@ -132,8 +134,10 @@ const cgSubject = text => {
 /* Admin sees every class, an HOD the department's, a teacher the classes they teach or advise. */
 function cgSections() {
   if (S.me.role === "admin") return L.sections;
+  const granted = canManage("cgpa_marks");
+  if (S.me.role === "office") return granted ? L.sections.filter(s => secInScope(s.id)) : [];
   const own = new Set(myAllocations().map(a => a.section_id));
-  return L.sections.filter(s => own.has(s.id) || s.advisor_id === S.me.id || (S.me.role === "hod" && courseOf(s)?.department_id === S.me.department_id));
+  return L.sections.filter(s => own.has(s.id) || s.advisor_id === S.me.id || ((S.me.role === "hod" || granted) && courseOf(s)?.department_id === S.me.department_id));
 }
 function cgChoice() {
   const secs = cgSections(), depts = L.departments.filter(d => secs.some(s => courseOf(s)?.department_id === d.id));
@@ -358,5 +362,9 @@ ACT["fb-close"] = () => confirmBox("Close feedback?", "Students can no longer se
   erp("Academics").push("syllabus", "lessons", "acadcal", "papers", "doubts", "feedback");
   erp("Examination").push("cgpa");
 }
+/* The tick box in Staff, like "Edit timetable". */
+OFFICE_MODULES.push({ key: "cgpa_marks", label: "Enter CGPA marks", desc: "Tick to let this person enter internal and external marks and see those students' details: their own department (faculty, HOD) or the chosen departments (office).", group: "People", grant: true, onLabel: "Can enter", pages: [["cgpa", "CGPA & Arrears", "cap"]] });
+LOAD.office.cgpa = cgLoad; VIEWS.office.cgpa = cgView;
+officeNav(); extraNav();
 if (typeof BK_TABLES !== "undefined") BK_TABLES.push("syllabus", "lesson_units", "semester_results", "doubts");
 if (S.booted && S.me) rerender();
