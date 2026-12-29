@@ -1,4 +1,4 @@
-/* ================= Super admin: "View as" any user. A read-only preview of exactly which menu and pages that person gets. ================= */
+/* ================= Super admin: "View as" a role. A read-only preview of the menu and pages that role gets. ================= */
 let VA = null; /* the super admin's own record while a preview is open */
 const VA_ROLES = [["hod", "HOD"], ["faculty", "Faculty"], ["student", "Student"], ["office", "Office staff"], ["security", "Gate security"], ["admin", "Admin"]];
 const VA_MSG = "This is a preview, so nothing can be saved or sent. Press Exit view first.";
@@ -20,7 +20,7 @@ function vaRefuse() { const p = new Proxy({}, { get: (_, k) => k === "then" ? (o
 
 function vaMenus() { officeNav(); extraNav(); gateNav(); }
 function vaReset() { S.data = {}; S.ui = {}; S.error = null; closeModal(); const sr = $("#sheet-root"); if (sr) sr.innerHTML = ""; }
-async function vaEnter(id) {
+async function vaEnter(id, label) {
   if (!isSuper() && !VA) return;
   try {
     const p = await q(sb.from("people").select("*").eq("id", id).maybeSingle());
@@ -29,6 +29,7 @@ async function vaEnter(id) {
     const sp = p.role === "student" ? await q(sb.from("student_profiles").select("*").eq("person_id", p.id).maybeSingle()) : null;
     let photo = null;
     if (sp?.photo_path) { const { data } = await sb.storage.from("photos").createSignedUrl(sp.photo_path, 3600); photo = data?.signedUrl || null; }
+    p.full_name = label; photo = null;   /* the preview shows the role, not whose account it borrows */
     const own = VA || { me: S.me, sp: S.sp, photo: S.ui.photoUrl };
     vaReset(); VA = own; S.me = p; S.sp = sp; S.ui.photoUrl = photo; vaMenus();
     history.replaceState(null, "", "#dashboard"); await go("dashboard");
@@ -40,35 +41,40 @@ async function vaExit() {
   history.replaceState(null, "", "#dashboard"); await go("dashboard");
 }
 
-/* choosing the person */
-async function vaFind(role, text) {
-  const s = String(text || "").replace(/[,()"'\\%*]/g, " ").trim().toLowerCase();
-  if (role !== "student") return (L.staff || []).filter(p => p.role === role && p.is_active !== false && (!s || (p.full_name + " " + (p.email || "") + " " + (deptName(p.department_id) || "")).toLowerCase().includes(s))).slice(0, 30).map(p => ({ id: p.id, name: p.full_name, sub: deptName(p.department_id) || p.email || "" }));
-  let ids = null;
-  if (s) { const byNo = await q(sb.from("student_profiles").select("person_id").or(`register_no.ilike.%${s}%,roll_no.ilike.%${s}%`).limit(30)); ids = byNo.map(x => x.person_id); }
-  let rows = await q((() => { let r = sb.from("people").select("id,full_name,department_id").eq("role", "student").eq("is_active", true); if (s) r = r.ilike("full_name", `%${s}%`); return r.order("full_name").limit(30); })());
-  if (ids?.length) rows = [...await q(sb.from("people").select("id,full_name,department_id").in("id", ids)), ...rows];
-  return [...new Map(rows.map(p => [p.id, { id: p.id, name: p.full_name, sub: deptName(p.department_id) || "" }])).values()].slice(0, 30);
+/* choosing the role. One account of that role is borrowed for the preview: the one with the most to show. */
+async function vaSample(role) {
+  const stu = (await q(sb.from("student_profiles").select("person_id,section_id").not("section_id", "is", null).limit(1)))?.[0];
+  if (role === "student") {
+    if (stu) return stu.person_id;
+    return (await q(sb.from("people").select("id").eq("role", "student").eq("is_active", true).limit(1)))?.[0]?.id;
+  }
+  const dept = stu ? deptOfSection(stu.section_id) : null;
+  const score = p => role === "office" ? Object.keys(p.permissions || {}).length
+    : (role === "faculty" && (L.allocations || []).some(a => a.faculty_id === p.id) ? 2 : 0) + (dept && p.department_id === dept ? 1 : 0);
+  return (L.staff || []).filter(p => p.role === role && p.is_active !== false).sort((a, b) => score(b) - score(a))[0]?.id;
 }
-const vaList = rows => rows.length ? `<div class="list">${rows.map(r => `<div class="row between" style="flex-wrap:nowrap;gap:8px"><div style="min-width:0"><b>${esc(r.name)}</b><div class="faint" style="font-size:.76rem">${esc(r.sub)}</div></div><button class="btn btn-primary btn-sm" data-act="va-enter" data-id="${esc(r.id)}">View</button></div>`).join("")}</div>` : empty("No one found.", "search");
-async function vaPick(role, text = "") {
+async function vaRole(role) {
   if (!isSuper()) return;
-  let rows = [];
-  try { rows = await vaFind(role, text); } catch (e) { toast(errMsg(e), "bad"); }
-  openModal({ title: "View as a user", body: `<div class="stack"><div class="row" style="gap:6px;flex-wrap:wrap">${VA_ROLES.map(([v, l]) => `<button type="button" class="btn btn-sm ${v === role ? "btn-primary" : "btn-ghost"}" data-act="va-role" data-v="${v}">${l}</button>`).join("")}</div>
-    <form data-form="vafind" novalidate class="row" style="gap:8px;flex-wrap:nowrap"><input type="hidden" name="role" value="${role}"><input class="input" name="s" value="${esc(text)}" placeholder="${role === "student" ? "Name or roll number" : "Name or department"}" aria-label="Search" style="min-width:0"><button class="btn btn-ghost" type="submit">${icon("search", "sm")} Search</button></form>${vaList(rows)}</div>` });
+  const label = VA_ROLES.find(x => x[0] === role)[1];
+  try {
+    const id = await vaSample(role);
+    if (!id) return toast(`There is no ${label} account yet.`, "bad");
+    await vaEnter(id, label);
+  } catch (e) { toast(errMsg(e), "bad"); }
 }
-ACT["va-open"] = () => vaPick("hod");
-ACT["va-role"] = t => vaPick(t.dataset.v);
-ACT["va-enter"] = t => vaEnter(t.dataset.id);
+function vaPick() {
+  if (!isSuper()) return;
+  openModal({ title: "View as", body: `<div class="stack">${VA_ROLES.map(([v, l]) => `<button type="button" class="btn btn-ghost btn-block" style="padding:12px" data-act="va-role" data-v="${v}">${l}</button>`).join("")}</div>` });
+}
+ACT["va-open"] = () => vaPick();
+ACT["va-role"] = t => vaRole(t.dataset.v);
 ACT["va-exit"] = () => vaExit();
-FORM.vafind = async v => { await vaPick(v.role, v.s); };
 
 /* the button for the super admin, and the bar shown during a preview */
 { const _r = render; render = function () {
     _r.apply(this, arguments);
     const c = document.getElementById("content"); if (!c || !S.me) return;
-    if (VA) c.insertAdjacentHTML("afterbegin", `<div class="alert warn" style="position:sticky;top:64px;z-index:20">${icon("user")}<div class="row between" style="flex:1;gap:8px"><p style="margin:0">Viewing as <b>${esc(S.me.full_name)}</b> (${esc((VA_ROLES.find(x => x[0] === S.me.role) || [, S.me.role])[1])}). View only.</p><button class="btn btn-primary btn-sm" data-act="va-exit">Exit view</button></div></div>`);
+    if (VA) c.insertAdjacentHTML("afterbegin", `<div class="alert warn" style="position:sticky;top:64px;z-index:20">${icon("user")}<div class="row between" style="flex:1;gap:8px"><p style="margin:0">Viewing as <b>${esc(S.me.full_name)}</b>. View only.</p><button class="btn btn-primary btn-sm" data-act="va-exit">Exit view</button></div></div>`);
     else if (isSuper() && S.route === "dashboard" && !S.loading) c.insertAdjacentHTML("afterbegin", `<div class="row" style="justify-content:flex-end"><button class="btn btn-primary" data-act="va-open">${icon("user", "sm")} View as user</button></div>`);
   }; }
 { const _lm = loadMe; loadMe = async () => { VA = null; await _lm(); }; }
