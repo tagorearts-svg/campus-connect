@@ -6,6 +6,7 @@
   const canFees = () => role() === "admin" || has("fees");
   const canResults = () => role() === "admin" || role() === "hod" || role() === "faculty" || has("exams") || has("cgpa_marks") || has("model_marks");
   const canAtt = () => role() === "admin" || role() === "hod" || role() === "faculty" || has("attendance") || has("mark_attendance");
+  const canLate = () => role() === "admin" || role() === "hod";   /* who the database lets read the late register */
   const cls = id => { const s = byId(L.sections, id); return s ? sectionLabel(s) : "No class"; };
 
   async function find(text) {
@@ -23,14 +24,15 @@
   }
   async function detail(row) {
     const id = row.person_id, mine = t => sb.from(t).select("*").eq("student_id", id);
-    const [att, res, model, fees] = await Promise.all([
+    const [att, res, model, fees, late] = await Promise.all([
       canAtt() ? q(mine("attendance_summary")) : null,
       canResults() ? q(mine("semester_results").order("semester").order("subject")) : null,
       canResults() ? q(mine("model_marks").order("semester").order("subject")) : null,
-      canFees() ? q(mine("fee_records").eq("status", "due").order("due_date")) : null]);
+      canFees() ? q(mine("fee_records").eq("status", "due").order("due_date")) : null,
+      canLate() ? q(mine("student_late_entries").order("late_date", { ascending: false }).limit(300)) : null]);
     let names = [];
     if (att?.length) names = await q(sb.from("class_subjects").select("id,subjects(code,name)").in("id", att.map(a => a.class_subject_id)));
-    return { row, att, res, model, fees, names };
+    return { row, att, res, model, fees, late, names };
   }
 
   /* ---------- drawing ---------- */
@@ -48,6 +50,13 @@
     const sub = id => { const s = one(byId(d.names, id)?.subjects); return s ? `${s.code} ${s.name}` : "Subject"; };
     return card("Attendance", `<div class="stack"><p style="margin:0">Overall ${pcBadge(pct(done, total))} <span class="faint">${done} of ${total} periods${role() === "faculty" ? " (classes you can see)" : ""}</span></p>
       ${table(["Subject", "Attended", "%"], a.map(x => `<tr><td>${esc(sub(x.class_subject_id))}</td><td>${x.attended}/${x.conducted}</td><td>${pcBadge(pct(Number(x.attended), Number(x.conducted)))}</td></tr>`))}</div>`);
+  }
+  const lateTime = x => x.scanned_at ? new Date(x.scanned_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "–";
+  const times = n => `${n} time${n > 1 ? "s" : ""}`;
+  function lateCard(d) {
+    if (!d.late) return card("Late coming", hidden("late entries"));
+    if (!d.late.length) return card("Late coming", none("No late entry recorded."));
+    return card("Late coming", `<div class="stack"><p style="margin:0">Late ${badge(times(d.late.length), "bad")}${d.late.length > 10 ? ` <span class="faint">last 10 shown</span>` : ""}</p>${table(["Date", "Time"], d.late.slice(0, 10).map(x => `<tr><td>${fmtShort(x.late_date)}</td><td>${lateTime(x)}</td></tr>`))}</div>`);
   }
   function resCard(d) {
     if (!d.res) return card("Results", hidden("results"));
@@ -69,17 +78,18 @@
   }
   const sheet = d => !d ? "" : `<section class="card stack"><div class="row between" style="gap:8px"><div><h2 style="margin:0;font-size:1.15rem">${esc(name(d.row))}</h2>
       <div class="faint">${esc(d.row.register_no || "")}${d.row.roll_no ? " · Roll " + esc(d.row.roll_no) : ""} · ${esc(cls(d.row.section_id))}${d.row.semester ? " · Semester " + d.row.semester : ""}</div></div>
-      <button class="btn btn-ghost btn-sm" data-act="ss-back">Back to list</button></div></section>${attCard(d)}${resCard(d)}${feeCard(d)}`;
+      <button class="btn btn-ghost btn-sm" data-act="ss-back">Back to list</button></div></section>${attCard(d)}${lateCard(d)}${resCard(d)}${feeCard(d)}`;
 
   /* a short answer for the chatbot */
   function brief(d) {
     const line = (label, text) => `<br>${label}: ${text}`;
     const blank = text => role() === "admin" ? text : "nothing your login can see";
-    let att = "your login cannot see this", res = att, fee = att;
+    let att = "your login cannot see this", res = att, fee = att, late = att;
     if (d.att) {
       const done = d.att.reduce((n, x) => n + Number(x.attended), 0), total = d.att.reduce((n, x) => n + Number(x.conducted), 0);
       att = total ? `<b>${pct(done, total)}%</b> (${done} of ${total} periods${role() === "faculty" ? " you can see" : ""})` : blank("not marked yet");
     }
+    if (d.late) late = d.late.length ? `<b>${times(d.late.length)}</b>, last on ${fmtShort(d.late[0].late_date)}` : blank("no late entry recorded");
     if (d.res) {
       const pass = d.res.filter(r => r.passed), cr = pass.reduce((n, r) => n + Number(r.credits), 0), arrears = d.res.length - pass.length;
       res = d.res.length ? `CGPA <b>${cr ? (pass.reduce((n, r) => n + Number(r.credits) * Number(r.grade_point), 0) / cr).toFixed(2) : "–"}</b>, ${arrears ? `<b>${arrears}</b> arrear${arrears > 1 ? "s" : ""}` : "no arrears"}`
@@ -87,7 +97,7 @@
     }
     if (d.fees) fee = d.fees.length ? `<b>${inr(d.fees.reduce((n, f) => n + Number(f.amount), 0))}</b>` : "no fee is pending in the app";
     return `<b>${esc(name(d.row))}</b><br>${esc(d.row.register_no || "")}${d.row.roll_no ? " · Roll " + esc(d.row.roll_no) : ""} · ${esc(cls(d.row.section_id))}`
-      + line("Attendance", att) + line("Results", res) + line("Fees pending", fee);
+      + line("Attendance", att) + line("Late coming", late) + line("Results", res) + line("Fees pending", fee);
   }
 
   const view = () => `${pageHead("Student Search", "Search by name, register number or roll number.")}

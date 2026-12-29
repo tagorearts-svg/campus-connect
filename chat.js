@@ -170,7 +170,7 @@
   const mayFind = () => !!window.StudSearch?.may();
   const askName = () => { waiting = true; return { html: "Type the student's name, register number or roll number." }; };
   const pageLink = (label, id = "") => `<a class="cb-go" href="#studsearch" data-ss-page="${esc(id)}">${label}</a>`;
-  const clip = text => text.replace(/\b(attendance|results?|marks?|fees?|pending|details?|of|for)\b/gi, " ").replace(/\s+/g, " ").trim();
+  const clip = text => text.replace(/\b(attendance|results?|marks?|fees?|late(?: coming| entr(?:y|ies))?|pending|details?|of|for)\b/gi, " ").replace(/\s+/g, " ").trim();
   async function students(term, quiet) {
     const rows = await window.StudSearch.find(term);
     if (rows === null) return quiet ? null : askName();
