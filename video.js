@@ -6,7 +6,15 @@
   const skip = () => matchMedia("(prefers-reduced-motion:reduce)").matches || navigator.connection?.saveData;
   const make = () => { const v = document.createElement("video"); v.muted = v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "none"; v.disablePictureInPicture = true; return v; };
   let player, box, showing = false, timer;   /* one player for the dashboard, so it carries on where it left off */
-  const play = v => { if (!v.src) v.src = "campus.mp4?v=2"; v.play()?.catch(() => { if (!v.muted) { v.muted = true; v.play()?.catch(() => {}); } }); };
+  /* The admin's own upload, if there is one; otherwise the video that came with the app. */
+  const BUCKET = "campus-media", PATH = "welcome/video.mp4", BUILT_IN = "campus.mp4?v=2";
+  const uploaded = () => { try { return sb.storage.from(BUCKET).getPublicUrl(PATH).data.publicUrl; } catch { return ""; } };
+  const load = v => {
+    if (v.src) return;
+    const own = uploaded(); v.src = own || BUILT_IN;
+    if (own) v.addEventListener("error", () => { v.src = BUILT_IN; v.play()?.catch(() => {}); }, { once: true });
+  };
+  const play = v => { load(v); v.play()?.catch(() => { if (!v.muted) { v.muted = true; v.play()?.catch(() => {}); } }); };
   const KEY = "tc-video-muted";
   const wantsSound = () => { try { return localStorage.getItem(KEY) !== "1"; } catch { return true; } };
   const soundButton = v => {
@@ -38,6 +46,48 @@
       foot.parentNode.insertBefore(b, foot); if (!skip()) { v.autoplay = true; play(v); }
     }
   };
+  /* ---------- Admin page: change the video ---------- */
+  const MAX_MB = 50;
+  const forget = () => { player?.pause(); player = null; showing = false; clearTimeout(timer); };   /* so the dashboard loads the new one */
+  LOAD.admin.welcomevideo = async () => {
+    const url = uploaded(); let own = false;
+    try { own = !!url && (await fetch(url, { method: "HEAD", cache: "no-store" })).ok; } catch {}
+    S.data.wv = { own, src: own ? url + "?t=" + Date.now() : BUILT_IN };
+  };
+  VIEWS.admin.welcomevideo = () => {
+    const w = S.data.wv || { own: false, src: BUILT_IN };
+    return pageHead("Welcome Video", "The video on the sign-in page and the dashboard.")
+      + card(w.own ? "Now showing: your upload" : "Now showing: the original college video",
+        `<video class="wv-prev" src="${w.src}" controls playsinline preload="metadata"></video>
+         ${w.own ? `<div><button class="btn btn-ghost" data-act="wv-remove">Go back to the original video</button></div>` : ""}`)
+      + card("Upload a new video",
+        `<div class="stack"><label class="field"><span>Video file (MP4, up to ${MAX_MB} MB)</span><input type="file" id="wv-file" accept="video/mp4,.mp4"></label>
+         <div class="alert info">${icon("info")}<div><p>Anyone can watch this video, even without signing in. A small file is best: every viewing counts against the college's monthly data limit.</p></div></div>
+         <div><button class="btn btn-primary" data-act="wv-upload">${icon("upload")} Upload video</button></div></div>`);
+  };
+  ACT["wv-upload"] = async btn => {
+    const f = document.getElementById("wv-file")?.files[0];
+    if (!f) return toast("Choose a video first.", "bad");
+    if (!(f.type === "video/mp4" || /\.mp4$/i.test(f.name))) return toast("Please choose an MP4 video.", "bad");
+    if (f.size > MAX_MB * 1048576) return toast(`This video is ${Math.ceil(f.size / 1048576)} MB. The limit is ${MAX_MB} MB.`, "bad");
+    const done = await busyBtn(btn);
+    try {
+      const { error } = await sb.storage.from(BUCKET).upload(PATH, f, { upsert: true, contentType: "video/mp4", cacheControl: "300" });
+      if (error) throw error;
+      forget(); toast("Video uploaded. Others see it within a few minutes."); await refresh();
+    } catch (e) { toast(errMsg(e), "bad"); } finally { done(); }
+  };
+  ACT["wv-remove"] = () => confirmBox("Use the original video?", "Your uploaded video will be deleted.", "Delete upload", async () => {
+    try {
+      const { data, error } = await sb.storage.from(BUCKET).remove([PATH]);
+      if (error) throw error; if (!data?.length) throw new Error("The video could not be deleted.");
+      closeModal(); forget(); toast("Back to the original video"); refresh();
+    } catch (e) { toast(errMsg(e), "bad"); }
+  });
+  NAV.admin[0][1].push(["welcomevideo", "Welcome Video", "star"]);
+  ERP_GROUPS.find(g => g[0] === "Events & Circulars")?.[2].push("welcomevideo");
+  if (S.booted && S.me) rerender();
+
   new MutationObserver(place).observe(document.body, { childList: true, subtree: true });
   document.addEventListener("visibilitychange", () => { const v = document.querySelector(".cv.on-login video") || (showing && player); if (!v) return; if (document.hidden) v.pause(); else if (!skip()) play(v); });
   place();

@@ -417,3 +417,4 @@ a.pd-act{text-decoration:none;text-align:center}
 .cv.on-hero.show{opacity:1}
 .cv.on-login{position:relative;width:100%;aspect-ratio:608/328;max-height:260px;border-radius:14px;flex:none}
 @media (min-width:901px){.pd-hero{min-height:240px}}
+.wv-prev{display:block;width:100%;max-width:608px;border-radius:12px;background:#06245A;aspect-ratio:608/328}
