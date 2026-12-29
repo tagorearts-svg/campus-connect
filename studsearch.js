@@ -14,7 +14,12 @@
     const [byNo, byName] = await Promise.all([
       q(sb.from("student_profiles").select(SEL).or(`register_no.ilike.%${s}%,roll_no.ilike.%${s}%`).order("register_no").limit(25)),
       q(sb.from("student_profiles").select(SEL).ilike("person.full_name", `%${s}%`).order("register_no").limit(25))]);
-    return [...new Map([...byNo, ...byName].map(r => [r.person_id, r])).values()].slice(0, 30);
+    /* faculty: their whole department too (names, numbers and class only). Without the database function they keep the classes they teach. */
+    let dept = [];
+    if (role() === "faculty") {
+      try { dept = (await q(sb.rpc("dept_students", { p_text: s })) || []).map(r => ({ ...r, person: { full_name: r.full_name } })); } catch (e) { console.warn(e); }
+    }
+    return [...new Map([...byNo, ...byName, ...dept].map(r => [r.person_id, r])).values()].slice(0, 30);
   }
   async function detail(row) {
     const id = row.person_id, mine = t => sb.from(t).select("*").eq("student_id", id);
@@ -66,6 +71,25 @@
       <div class="faint">${esc(d.row.register_no || "")}${d.row.roll_no ? " · Roll " + esc(d.row.roll_no) : ""} · ${esc(cls(d.row.section_id))}${d.row.semester ? " · Semester " + d.row.semester : ""}</div></div>
       <button class="btn btn-ghost btn-sm" data-act="ss-back">Back to list</button></div></section>${attCard(d)}${resCard(d)}${feeCard(d)}`;
 
+  /* a short answer for the chatbot */
+  function brief(d) {
+    const line = (label, text) => `<br>${label}: ${text}`;
+    const blank = text => role() === "admin" ? text : "nothing your login can see";
+    let att = "your login cannot see this", res = att, fee = att;
+    if (d.att) {
+      const done = d.att.reduce((n, x) => n + Number(x.attended), 0), total = d.att.reduce((n, x) => n + Number(x.conducted), 0);
+      att = total ? `<b>${pct(done, total)}%</b> (${done} of ${total} periods${role() === "faculty" ? " you can see" : ""})` : blank("not marked yet");
+    }
+    if (d.res) {
+      const pass = d.res.filter(r => r.passed), cr = pass.reduce((n, r) => n + Number(r.credits), 0), arrears = d.res.length - pass.length;
+      res = d.res.length ? `CGPA <b>${cr ? (pass.reduce((n, r) => n + Number(r.credits) * Number(r.grade_point), 0) / cr).toFixed(2) : "–"}</b>, ${arrears ? `<b>${arrears}</b> arrear${arrears > 1 ? "s" : ""}` : "no arrears"}`
+        : d.model.length ? `model exam marks for ${d.model.length} subject${d.model.length > 1 ? "s" : ""}` : blank("no marks entered yet");
+    }
+    if (d.fees) fee = d.fees.length ? `<b>${inr(d.fees.reduce((n, f) => n + Number(f.amount), 0))}</b>` : "no fee is pending in the app";
+    return `<b>${esc(name(d.row))}</b><br>${esc(d.row.register_no || "")}${d.row.roll_no ? " · Roll " + esc(d.row.roll_no) : ""} · ${esc(cls(d.row.section_id))}`
+      + line("Attendance", att) + line("Results", res) + line("Fees pending", fee);
+  }
+
   const view = () => `${pageHead("Student Search", "Search by name, register number or roll number.")}
     <section class="card stack" ${S.data.ssStu ? "hidden" : ""} id="ss-find"><input class="input" id="ss-q" type="search" autocomplete="off" placeholder="Name, register no. or roll no." aria-label="Search students" value="${esc(S.ui.ssQ || "")}">
       <div id="ss-list">${list(S.data.ssRows === undefined ? null : S.data.ssRows)}</div></section>
@@ -107,5 +131,11 @@
     const dash = VIEWS[r].dashboard; if (!dash) continue;
     VIEWS[r].dashboard = (...a) => { const h = dash(...a); if (r === "office" && !officeMay()) return h; const i = h.indexOf('<section class="feed'); return i < 0 ? button() + h : h.slice(0, i) + button() + h.slice(i); };
   }
+  /* used by the chatbot; show() fills the Student Search page before it opens */
+  window.StudSearch = {
+    may: () => !!S.me && (["admin", "hod", "faculty"].includes(role()) || (role() === "office" && officeMay())),
+    find, detail, brief, name, cls,
+    show: (text, rows, d) => { clearTimeout(timer); seq++; S.ui.ssQ = text; S.data.ssRows = rows; S.data.ssStu = d || null; if (S.route === "studsearch") rerender(); },
+  };
   if (S.booted && S.me) rerender();
 })();

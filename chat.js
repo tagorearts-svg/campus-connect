@@ -150,39 +150,78 @@
     [/circular|notice|announcement|news/, notices],
     [/podcast|spotify|vox/, () => "Listen to our college podcast." + open("podcasts", "Open Tagore Vox")],
     [/insta|facebook|social/, () => "Follow the college:" + ext(LINKS.insta.url, "Instagram") + ext(LINKS.fb.url, "Facebook")],
-    [/mail/, () => "College webmail:" + ext(LINKS.webmail.url, "Open webmail")],
+    [/\b(web ?|e-?)?mail\b/, () => "College webmail:" + ext(LINKS.webmail.url, "Open webmail")],
     [/umis/, () => "Government student portal:" + ext(LINKS.umis.url, "Open UMIS")],
     [/website|contact|address|phone|admission/, () => "Tagore College of Arts and Science, Chromepet, Chennai. For contact and admission details, see the website." + ext(LINKS.web.url, "College website")],
   ];
   async function answer(raw) {
+    const person = await lookup(raw); if (person) return person;
     const text = clean(raw);
     for (const [re, fn, more] of INTENTS) if (re.test(text)) { const a = await fn(text); if (a) return { html: a, more }; }
     const hit = navItems(S.me.role).filter(x => x[0] !== "dashboard" && x[1].toLowerCase().split(/\W+/).some(w => w.length > 3 && text.includes(w.replace(/s$/, ""))));
     if (hit.length) return { html: "You can find it here:" + hit.slice(0, 4).map(x => open(x[0], esc(x[1]))).join("") };
+    /* a few words that match nothing else may be a student's name */
+    if (mayFind() && /^[a-z .]{3,40}$/i.test(raw.trim()) && raw.trim().split(/\s+/).length <= 4) { const s = await students(raw.trim(), true); if (s) return s; }
     return { html: "Sorry, I don't have an answer for that. Try one of the buttons below, or ask the college office." };
   }
-  const starters = () => student() ? ["Today's classes", "My attendance", "Upcoming exams", "My fees", "Assignments", "Exam hall", "Circulars"]
+  /* ---------- finding a student (staff only; the database decides what each login may read) ---------- */
+  let waiting = false, found = { text: "", rows: [], opened: {} };
+  const forget = () => { waiting = false; found = { text: "", rows: [], opened: {} }; };
+  const mayFind = () => !!window.StudSearch?.may();
+  const askName = () => { waiting = true; return { html: "Type the student's name, register number or roll number." }; };
+  const pageLink = (label, id = "") => `<a class="cb-go" href="#studsearch" data-ss-page="${esc(id)}">${label}</a>`;
+  const clip = text => text.replace(/\b(attendance|results?|marks?|fees?|pending|details?|of|for)\b/gi, " ").replace(/\s+/g, " ").trim();
+  async function students(term, quiet) {
+    const rows = await window.StudSearch.find(term);
+    if (rows === null) return quiet ? null : askName();
+    if (!rows.length) return quiet ? null : { html: "No student found that your login can see." };
+    found = { text: term, rows, opened: {} };
+    return { html: (rows.length > 1 ? "Tap the student:" : "Tap to see details:")
+      + rows.slice(0, 6).map(r => `<button type="button" class="cb-go cb-stu" data-ss="${esc(r.person_id)}"><b>${esc(window.StudSearch.name(r))}</b><br><small>${esc(r.register_no || "")} · ${esc(window.StudSearch.cls(r.section_id))}</small></button>`).join("")
+      + (rows.length > 6 ? pageLink("See all on Student Search") : "") };
+  }
+  async function lookup(raw) {
+    const text = raw.trim(), wasWaiting = waiting; waiting = false;
+    if (!mayFind()) return null;
+    if (text === FIND) return askName();
+    if (wasWaiting && !starters().includes(text)) return students(clip(text) || text);
+    let m = /^(?:(?:find|search|show|check)\s+)?(?:a\s+)?student(?:s)?\b[\s:-]*(?:search\b)?(.*)$/i.exec(text);
+    if (m) { const term = clip(m[1]); return term ? students(term) : askName(); }
+    m = /^(?:find|search)\s+(?:for\s+)?(.+)$/i.exec(text);
+    if (m && clip(m[1])) return students(clip(m[1]), true);
+    const num = clip(text);  /* a register or roll number, typed by itself or with "fees", "attendance"… */
+    return /^[a-z0-9\/-]{3,}$/i.test(num) && /\d{3}/.test(num) ? students(num, true) : null;
+  }
+  async function openStudent(id) {
+    const row = found.rows.find(r => r.person_id === id); if (!row) return { html: "Please search for the student again." };
+    const d = await window.StudSearch.detail(row); found.opened[id] = d;
+    return { html: window.StudSearch.brief(d) + pageLink("Open full details", id) };
+  }
+
+  const FIND = "Find a student";
+  const starters = () => mayFind() ? [FIND, ...roleStarters()] : roleStarters();
+  const roleStarters = () => student() ? ["Today's classes", "My attendance", "Upcoming exams", "My fees", "Assignments", "Exam hall", "Circulars"]
     : teacher() ? ["Today's classes", "Day order", "Attendance", "Pay slip", "Events", "Circulars"]
     : S.me.role === "admin" ? ["Pending work", "Total students", "Day order", "Events", "Circulars"] : ["Day order", "Pay slip", "Attendance", "Events", "Circulars"];
   const buttons = more => { chips.innerHTML = [...new Set([...(more || []), ...starters()])].map(x => `<button type="button">${x}</button>`).join(""); chips.scrollLeft = 0; };
   let turn = Promise.resolve();
-  function ask(text) {
+  function ask(text, work = () => answer(text)) {
     say(esc(text), "me"); const wait = say('<span class="cb-dots"><i></i><i></i><i></i></span>'), who = owner;
     turn = turn.then(async () => {  /* replies stay in the order the questions were asked */
-      let a; try { a = await answer(text); } catch (e) { console.warn(e); a = { html: "I couldn't load that just now. Please check your internet and try again." }; }
+      let a; try { a = await work(); } catch (e) { console.warn(e); a = { html: "I couldn't load that just now. Please check your internet and try again." }; }
       if (who !== owner) return;
       wait.innerHTML = a.html; log.scrollTop = wait.offsetTop - log.offsetTop - 40; buttons(a.more);
     });
   }
   function reset() {
-    log.innerHTML = ""; buttons();
+    log.innerHTML = ""; forget(); buttons();
     say(`Hello ${esc(S.me.full_name || "")}. ${student() ? "Ask me about your classes, attendance, exams or fees." : "Ask me about the day order, events, circulars or where to find something."}`);
   }
   const show = v => { box.hidden = !v; fab.hidden = v || !on(); };
   const on = () => !!(S.me && S.settings && S.route === "dashboard");
   function sync() {
     const id = S.me ? S.me.id + S.me.role : null;
-    if (id !== owner) { owner = id; log.innerHTML = ""; chips.innerHTML = ""; box.hidden = true; }  /* never carry a chat across accounts */
+    if (id !== owner) { owner = id; log.innerHTML = ""; chips.innerHTML = ""; box.hidden = true; forget(); }  /* never carry a chat across accounts */
     if (!on()) box.hidden = true;
     fab.hidden = !on() || !box.hidden; document.body.classList.toggle("has-chat", on());
   }
@@ -190,7 +229,13 @@
   box.querySelector(".cb-x").addEventListener("click", () => show(false));
   chips.addEventListener("click", e => { const b = e.target.closest("button"); if (b) ask(b.textContent); });
   box.querySelector("form").addEventListener("submit", e => { e.preventDefault(); e.stopPropagation(); const v = input.value.trim(); if (!v) return; input.value = ""; ask(v); });
-  log.addEventListener("click", e => { if (e.target.closest('a[href^="#"]')) show(false); });
+  log.addEventListener("click", e => {
+    const pick = e.target.closest("[data-ss]");
+    if (pick) return ask(pick.querySelector("b").textContent, () => openStudent(pick.dataset.ss));
+    const link = e.target.closest('a[href^="#"]'); if (!link) return;
+    if (link.hasAttribute("data-ss-page")) window.StudSearch.show(found.text, found.rows, found.opened[link.dataset.ssPage]);
+    show(false);
+  });
   addEventListener("keydown", e => { if (e.key === "Escape" && !box.hidden) show(false); });
   const r0 = render; render = function (...a) { const out = r0.apply(this, a); sync(); return out; };
   sync();

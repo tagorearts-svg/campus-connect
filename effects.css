@@ -289,6 +289,8 @@ h2.pd-sec::after{display:none}
 .cb-msg.me{align-self:flex-end;background:#06245A;color:#fff;border-bottom-right-radius:4px}
 .cb-msg ul{margin:6px 0 0;padding-left:18px}
 .cb-go{display:block;margin-top:8px;padding:8px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);color:var(--sky-ink);font-weight:600;text-decoration:none}
+button.cb-stu{width:100%;text-align:left;font:inherit;cursor:pointer}
+.cb-stu small{font-weight:500;color:var(--ink)}
 .cb-chips{display:flex;gap:8px;overflow-x:auto;padding:8px 12px;flex:none;scrollbar-width:none}
 .cb-chips button{flex:none;padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:.8rem;font-weight:600;cursor:pointer}
 .cb-form{display:flex;gap:8px;padding:0 12px 12px;flex:none}.cb-form .input{flex:1;min-width:0}
