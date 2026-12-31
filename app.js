@@ -3590,8 +3590,8 @@ ACT["satt-template"] = () => saveXlsx("staff-attendance-template.xlsx", [["Emplo
 
 /* ---------- data ---------- */
 const monthOf = () => S.ui.saMonth || TODAY.slice(0, 7);
-/* the month picker goes a few years ahead, so the calendar of a coming year can be opened too */
-const saMaxMonth = () => `${Number(TODAY.slice(0, 4)) + 5}-12`;
+/* the month picker goes up to 2040, so the calendar of a coming year can be opened too */
+const saMaxMonth = () => "2040-12";
 const monthRange = m => { const [y, mo] = m.split("-").map(Number); return [`${m}-01`, `${m}-${pad(new Date(y, mo, 0).getDate())}`]; };
 FETCH.satt = () => { const [a, b] = monthRange(monthOf()); return fetchAll(() => sb.from("staff_attendance").select("person_id,on_date,in_time,out_time,status,source,leave_name").gte("on_date", a).lte("on_date", b).order("on_date")); };
 const WH = (d, pid) => { const o = d && (L.dayHours || []).find(x => x.on_date === d), pp = pid && (L.personHours || []).find(x => x.person_id === pid), t = v => v ? String(v).slice(0, 5) : ""; return { start: t(pp?.work_start) || t(o?.work_start) || S.settings?.staff_work_start || "08:00", end: t(pp?.work_end) || t(o?.work_end) || S.settings?.staff_work_end || "16:00", late: t(pp?.late_after) || t(o?.late_after) || S.settings?.staff_late_after || "08:15", custom: !!o, own: !!pp }; };
