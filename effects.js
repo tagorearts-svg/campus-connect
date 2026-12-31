@@ -1,20 +1,10 @@
-/* Tap ripple and header shadow. Purely visual: nothing here touches data or changes the pressed element. */
+/* Header shadow once the page has scrolled. */
 (() => {
-  const TARGETS = ".btn,.bottom-nav a,.bottom-nav button,.tabs button,.qa,.sc,.nav a,.nav .nav-toggle,.icon-btn";
-  const reduced = matchMedia("(prefers-reduced-motion:reduce)");
-  document.addEventListener("pointerdown", e => {
-    const el = e.target.closest?.(TARGETS); if (!el || el.disabled || reduced.matches) return;
-    const r = el.getBoundingClientRect(), d = Math.hypot(r.width, r.height) * 2;
-    const box = document.createElement("span"), dot = document.createElement("i");
-    box.className = "fx-ripple"; box.setAttribute("aria-hidden", "true");
-    box.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:${getComputedStyle(el).borderRadius}`;
-    dot.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
-    box.appendChild(dot); document.body.appendChild(box); setTimeout(() => box.remove(), 850);
-  }, { passive: true });
   addEventListener("scroll", () => document.documentElement.classList.toggle("fx-scrolled", scrollY > 6), { passive: true });
 })();
 
-/* Tap burst: the pressed button springs, its icon pops, and coloured dots fly out from the finger.
+/* Tap burst: the pressed button springs and coloured dots fly out from the finger.
+   Effects are added to <html>, not <body>: the app watches <body> and would redo its work on every tap.
    It runs on click, so scrolling over a button does not set it off. */
 (() => {
   const TARGETS = ".btn,.bottom-nav a,.bottom-nav button,.tabs button,.qa,.sc,.nav a,.icon-btn,.pd-act,.pd-kpi,.pd-row,.ss-open,.cb-fab,.cb-chips button,.cb-go,.ql-apps a,.fx-chips a";
@@ -24,18 +14,17 @@
   const piece = (cls, x, y, frames, ms, colour) => {
     const n = document.createElement("span"); n.className = cls; n.setAttribute("aria-hidden", "true");
     n.style.left = `${x}px`; n.style.top = `${y}px`; if (colour) n.style.background = colour;
-    document.body.appendChild(n); n.animate(frames, { duration: ms, easing: spring, fill: "forwards" }); setTimeout(() => n.remove(), ms);
+    document.documentElement.appendChild(n); n.animate(frames, { duration: ms, easing: spring, fill: "forwards" }); setTimeout(() => n.remove(), ms);
   };
   document.addEventListener("click", e => {
     const el = e.target.closest?.(TARGETS); if (!el || el.disabled || reduced.matches || !el.animate) return;
-    el.animate([{ scale: 1 }, { scale: .9 }, { scale: 1.06 }, { scale: 1 }], { duration: 420, easing: "ease-out" });
-    el.querySelector(".pd-act span,svg.i")?.animate([{ rotate: "0deg", scale: 1 }, { rotate: "-14deg", scale: 1.25 }, { rotate: "9deg", scale: 1.1 }, { rotate: "0deg", scale: 1 }], { duration: 520, easing: "ease-out" });
-    if ((!e.clientX && !e.clientY) || document.querySelectorAll(".fx-spark").length > 30) return;   /* keyboard press, or many fast taps */
+    el.animate([{ transform: "scale(1)" }, { transform: "scale(.93)" }, { transform: "scale(1.03)" }, { transform: "scale(1)" }], { duration: 300, easing: "ease-out" });
+    if ((!e.clientX && !e.clientY) || document.querySelectorAll(".fx-spark").length > 12) return;   /* keyboard press, or many fast taps */
     piece("fx-ring", e.clientX, e.clientY, [{ transform: "scale(.2)", opacity: .9 }, { transform: "scale(1.5)", opacity: 0 }], 480);
-    for (let i = 0; i < 10; i++) {
-      const turn = (Math.PI * 2 * i) / 10 + Math.random() * .4, far = 34 + Math.random() * 30;
+    for (let i = 0; i < 6; i++) {
+      const turn = (Math.PI * 2 * i) / 6 + Math.random() * .4, far = 34 + Math.random() * 30;
       piece("fx-spark", e.clientX, e.clientY, [{ transform: "translate(0,0) scale(1)", opacity: 1 },
-        { transform: `translate(${Math.cos(turn) * far}px,${Math.sin(turn) * far}px) scale(.2)`, opacity: 0 }], 520 + Math.random() * 160, COLORS[i % COLORS.length]);
+        { transform: `translate(${Math.cos(turn) * far}px,${Math.sin(turn) * far}px) scale(.2)`, opacity: 0 }], 420 + Math.random() * 120, COLORS[i % COLORS.length]);
     }
   }, true);
 })();

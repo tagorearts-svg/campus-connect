@@ -37,9 +37,6 @@ th,:root:not([data-theme="light"]) th{background:var(--sky-soft);color:var(--sky
 /* loading: a thin bar runs across the top */
 body:has(#content>.skel)::before{content:"";position:fixed;left:0;top:env(safe-area-inset-top,0px);width:40%;height:3px;z-index:200;border-radius:3px;background:linear-gradient(90deg,#0866EA,#FFD43B);animation:fx-load 1.1s ease-in-out infinite}
 
-/* tap ripple (drawn by effects.js on top of the pressed item) */
-.fx-ripple{position:fixed;overflow:hidden;pointer-events:none;z-index:300}
-.fx-ripple i{position:absolute;border-radius:50%;background:rgba(120,170,255,.38);transform:scale(0);animation:fx-ripple .55s ease-out forwards}
 
 @media (max-width:900px){
   .bottom-nav{box-shadow:0 -8px 24px rgba(6,36,90,.10);border-radius:18px 18px 0 0}
@@ -52,10 +49,9 @@ body:has(#content>.skel)::before{content:"";position:fixed;left:0;top:env(safe-a
 @keyframes fx-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes fx-float{50%{transform:translateY(-6px)}}
 @keyframes fx-load{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
-@keyframes fx-ripple{to{transform:scale(1);opacity:0}}
 @keyframes fx-bounce{0%{transform:scale(.7)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
 @keyframes fx-up{from{opacity:0;transform:translateY(60px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.fx-ripple{display:none}body:has(#content>.skel)::before,.empty .ic{animation:none}}
+@media (prefers-reduced-motion:reduce){body:has(#content>.skel)::before,.empty .ic{animation:none}}
 
 /* dark mode: keep text readable where the base theme used fixed navy or white */
 @media (prefers-color-scheme:dark){
@@ -231,7 +227,6 @@ html.side-mini .app .side .nav-in a::before{display:none}
 .app .side .side-brand{position:relative;overflow:hidden;padding-bottom:30px}
 .app .side .side-brand::after{height:28px}
 .login::after{content:"";position:fixed;left:0;bottom:0;width:calc(100% + 360px);height:36px;opacity:.7;background:var(--wave-a) 0 0/360px 100% repeat-x,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='40' viewBox='0 0 360 40' preserveAspectRatio='none'%3E%3Cpath d='M0 26C60 40 120 40 180 26S300 12 360 26V40H0Z' fill='rgba(8,102,234,.14)'/%3E%3C/svg%3E") 90px 8px/360px 100% repeat-x;pointer-events:none;animation:fx-wave 9s linear infinite}
-.fx-ripple i{background:radial-gradient(circle,rgba(142,211,240,.10) 30%,rgba(120,190,255,.34) 48%,rgba(142,211,240,.10) 56%,rgba(120,190,255,.38) 66%,rgba(142,211,240,0) 71%);animation:fx-ripple .8s cubic-bezier(.2,.7,.3,1) forwards}
 @keyframes fx-wave{to{transform:translateX(-360px)}}
 @media (prefers-reduced-motion:reduce){.wb .wb-mid::after,.side-brand::after,.login::after{animation:none!important}}
 
@@ -468,7 +463,7 @@ a.pd-act{text-decoration:none;text-align:center}
 .ss-open{border-radius:99px;border:2px solid transparent;background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(100deg,#2F7BF6,#A066F7,#F59E0B) border-box}
 .cb-fab{background:linear-gradient(140deg,#2F7BF6,#6D28D9)}
 @media (max-width:900px){
-  .bottom-nav{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:6px;border:1px solid var(--line);border-radius:26px;background:var(--card);background:color-mix(in srgb,var(--card) 82%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);box-shadow:0 14px 30px -12px rgba(6,36,90,.35)}
+  .bottom-nav{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:6px;border:1px solid var(--line);border-radius:26px;background:var(--card);box-shadow:0 14px 30px -12px rgba(6,36,90,.35)}
 }
 .fx-spark{position:fixed;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;pointer-events:none;z-index:400}
 .fx-ring{position:fixed;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:3px solid #6EA8FF;pointer-events:none;z-index:400}

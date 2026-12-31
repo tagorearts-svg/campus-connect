@@ -39,9 +39,16 @@
     if (off) document.querySelectorAll(".clgv").forEach(c => c.remove());
     place();
   };
+  /* scrolled out of sight: stop the video, so the phone is not busy playing it while you read */
+  const away = new WeakSet();
+  const sight = window.IntersectionObserver ? new IntersectionObserver(list => list.forEach(e => {
+    const v = e.target.querySelector("video"); if (!v) return;
+    if (!e.isIntersecting) { away.add(v); v.pause(); }
+    else if (away.delete(v) && (v !== player || showing) && !document.hidden && !skip()) play(v);
+  }), { threshold: 0.2 }) : null;
   const hide = () => { showing = false; box?.classList.remove("show"); };
   /* name first, then the whole video; when it ends, the name again */
-  const later = () => { clearTimeout(timer); timer = setTimeout(() => { if (!box?.isConnected || skip()) return; if (document.hidden) return later(); showing = true; player.muted = !wantsSound(); play(player); }, NAME_MS); };
+  const later = () => { clearTimeout(timer); timer = setTimeout(() => { if (!box?.isConnected || skip()) return; if (document.hidden) return later(); showing = true; player.muted = !wantsSound(); if (!away.has(player)) play(player); }, NAME_MS); };
   const place = () => {
     if (off !== false) return;
     const hero = document.querySelector(".pd-hero");
@@ -53,13 +60,13 @@
         player.addEventListener("playing", () => { if (showing) box.classList.add("show"); });
         player.addEventListener("ended", () => { hide(); later(); });
       }
-      box = document.createElement("div"); box.className = "clgv on-hero"; box.append(player, soundButton(player)); hero.appendChild(box);
+      box = document.createElement("div"); box.className = "clgv on-hero"; box.append(player, soundButton(player)); hero.appendChild(box); away.delete(player); sight?.observe(hero);
       if (showing) { box.classList.add("show"); play(player); } else later();   /* a refresh of the same page keeps the video on */
     }
     const foot = document.querySelector(".login .login-brand .login-foot");
     if (foot && !foot.parentNode.querySelector(".clgv")) {
       const b = document.createElement("div"), v = make(); b.className = "clgv on-login"; v.loop = true; v.poster = "campus-poster.jpg"; b.append(v, soundButton(v));
-      foot.parentNode.insertBefore(b, foot); if (!skip()) { v.autoplay = true; play(v); }
+      foot.parentNode.insertBefore(b, foot); sight?.observe(b); if (!skip()) { v.autoplay = true; play(v); }
     }
   };
   /* ---------- Admin page: change the video ---------- */
@@ -125,6 +132,6 @@
   if (S.booted && S.me) rerender();
 
   new MutationObserver(place).observe(document.body, { childList: true, subtree: true });
-  document.addEventListener("visibilitychange", () => { const v = document.querySelector(".clgv.on-login video") || (showing && player); if (!v) return; if (document.hidden) v.pause(); else if (!skip()) play(v); });
+  document.addEventListener("visibilitychange", () => { const v = document.querySelector(".clgv.on-login video") || (showing && player); if (!v) return; if (document.hidden) v.pause(); else if (!skip() && !away.has(v)) play(v); });
   checkOff();
 })();
