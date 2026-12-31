@@ -3590,6 +3590,8 @@ ACT["satt-template"] = () => saveXlsx("staff-attendance-template.xlsx", [["Emplo
 
 /* ---------- data ---------- */
 const monthOf = () => S.ui.saMonth || TODAY.slice(0, 7);
+/* the month picker goes a few years ahead, so the calendar of a coming year can be opened too */
+const saMaxMonth = () => `${Number(TODAY.slice(0, 4)) + 5}-12`;
 const monthRange = m => { const [y, mo] = m.split("-").map(Number); return [`${m}-01`, `${m}-${pad(new Date(y, mo, 0).getDate())}`]; };
 FETCH.satt = () => { const [a, b] = monthRange(monthOf()); return fetchAll(() => sb.from("staff_attendance").select("person_id,on_date,in_time,out_time,status,source,leave_name").gte("on_date", a).lte("on_date", b).order("on_date")); };
 const WH = (d, pid) => { const o = d && (L.dayHours || []).find(x => x.on_date === d), pp = pid && (L.personHours || []).find(x => x.person_id === pid), t = v => v ? String(v).slice(0, 5) : ""; return { start: t(pp?.work_start) || t(o?.work_start) || S.settings?.staff_work_start || "08:00", end: t(pp?.work_end) || t(o?.work_end) || S.settings?.staff_work_end || "16:00", late: t(pp?.late_after) || t(o?.late_after) || S.settings?.staff_late_after || "08:15", custom: !!o, own: !!pp }; };
@@ -3797,7 +3799,7 @@ FORM.sanotify = async (v, btn) => {
 /* ---------- page ---------- */
 const saCanEdit = () => typeof canManage === "function" && canManage("staff_attendance"), saSeeAll = () => S.me.role === "admin" || (typeof canView === "function" && canView("staff_attendance"));
 const saFilters = daily => `<div class="row filter-row" style="align-items:flex-end;flex-wrap:wrap">
-  ${daily ? `<div class="field" style="max-width:190px"><label for="sa-d">Date</label><input class="input" type="date" id="sa-d" value="${S.ui.saDate || TODAY}" max="${TODAY}" data-ui="saDate" data-sadate="1"></div>` : `<div class="field" style="max-width:190px"><label for="sa-m">Month</label><input class="input" type="month" id="sa-m" value="${monthOf()}" max="${TODAY.slice(0, 7)}" data-ui="saMonth" data-reload="1"></div>`}
+  ${daily ? `<div class="field" style="max-width:190px"><label for="sa-d">Date</label><input class="input" type="date" id="sa-d" value="${S.ui.saDate || TODAY}" max="${TODAY}" data-ui="saDate" data-sadate="1"></div>` : `<div class="field" style="max-width:190px"><label for="sa-m">Month</label><input class="input" type="month" id="sa-m" value="${monthOf()}" max="${saMaxMonth()}" data-ui="saMonth" data-reload="1"></div>`}
   ${saSeeAll() ? deptSelect("dept_satt") : ""}</div>`;
 document.addEventListener("change", e => { if (e.target.dataset?.sadate) { const m = (e.target.value || "").slice(0, 7); if (m && m !== monthOf()) { S.ui.saMonth = m; refresh(); } } });
 LOAD.admin.staffatt = () => { S.ui.saMonth = S.ui.saMonth || TODAY.slice(0, 7); return need(["satt"]); };
@@ -3814,7 +3816,7 @@ const myAtt = () => {
   const rs = (S.data.myatt || []).filter(r => hdEff(r, r.on_date, S.me.department_id)), c = tally(rs), m = Object.fromEntries(rs.map(r => [r.on_date, r])), [a, b] = monthRange(monthOf()), lead = (dowOf(a) + 6) % 7, days = saDays(a, b);
   const cells = [...Array(lead).fill(`<div class="sacal-x"></div>`), ...days.map(d => { const r = m[d], hol = !r && saHol(d, S.me.department_id); return `<div class="sacal-d ${r ? "sa-" + r.status : hol ? "sa-hol" : "sa-none"}${r && isLate(r) ? " late" : ""}${d === TODAY ? " today" : ""}${dowOf(d) === 0 ? " sun" : ""}"><b>${+d.slice(8)}</b>${r ? `<span>${SA_CODE[r.status]}</span><small>${r.in_time ? fmtT(r.in_time) : esc(r.leave_name || SA_LABEL[r.status])}</small>` : hol ? `<span>HL</span><small>${esc(hol)}</small>` : `<small>${d > TODAY ? "" : "–"}</small>`}</div>`; })];
   return `${pageHead("My Attendance", "Your attendance, day by day, from the biometric machine.")}
-  <section class="card stack"><div class="row filter-row" style="align-items:flex-end"><div class="field" style="max-width:190px"><label for="sa-m">Month</label><input class="input" type="month" id="sa-m" value="${monthOf()}" max="${TODAY.slice(0, 7)}" data-ui="saMonth" data-reload="1"></div></div>
+  <section class="card stack"><div class="row filter-row" style="align-items:flex-end"><div class="field" style="max-width:190px"><label for="sa-m">Month</label><input class="input" type="month" id="sa-m" value="${monthOf()}" max="${saMaxMonth()}" data-ui="saMonth" data-reload="1"></div></div>
   <div class="grid g4">${stat("Present", c.present, c.od ? `${c.od} on duty` : "", "check", "ok")}${stat("Half day", c.half, "", "clock", "warn")}${stat("Absent", c.absent, "", "x", "bad")}${stat("Leave", c.cl + c.pl + c.leave, `CL ${c.cl} · PL ${c.pl}${c.leave ? " · other " + c.leave : ""}`, "calendar")}${stat("Late", c.late, `after ${fmtT(hhmm(lateMin()))}`, "alert")}${stat("Attendance", c.pct == null ? "–" : c.pct + "%", "", "chart")}</div>
   ${saLegend()}
   <div class="sacal"><div class="sacal-h">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(x => `<span>${x}</span>`).join("")}</div><div class="sacal-g">${cells.join("")}</div></div></section>`;

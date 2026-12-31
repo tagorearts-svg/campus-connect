@@ -504,3 +504,7 @@ a.pd-act{text-decoration:none;text-align:center}
   html .app .side .nav .nav-in a::before{display:none}
   html .app .side .nav .nav-in a[aria-current="page"]{background:#06245A;color:#fff}
 }
+
+/* dashboard number boxes: all the same size, even when one label or note is longer */
+.pd-kpis{grid-auto-rows:1fr}
+@media (max-width:420px){.pd-kpi .pd-k-top span{letter-spacing:.02em;font-size:.68rem}}
