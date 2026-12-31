@@ -40,6 +40,20 @@
   }, true);
 })();
 
+/* Menu tiles pop in one after another when the menu opens (not every time it redraws). */
+(() => {
+  const reduced = matchMedia("(prefers-reduced-motion:reduce)");
+  document.addEventListener("click", e => {
+    const b = e.target.closest?.('[data-act="drawer"],[data-act="more"]'); if (!b || reduced.matches || !matchMedia("(max-width:900px)").matches) return;
+    requestAnimationFrame(() => {
+      const list = b.dataset.act === "more" ? document.querySelectorAll(".sheet .sheet-grid a")
+        : document.documentElement.classList.contains("drawer-open") ? document.querySelectorAll(".side .nav>*") : [];
+      list.forEach((n, i) => n.animate?.([{ opacity: 0, translate: "0 22px", scale: .7 }, { opacity: 1, translate: "0 0", scale: 1 }],
+        { duration: 420, delay: Math.min(i * 30, 420), easing: "cubic-bezier(.2,1.4,.4,1)", fill: "backwards" }));
+    });
+  });
+})();
+
 /* Round shortcut pills at the top of every dashboard, built from the pages that person can already open. */
 (() => {
   if (typeof VIEWS === "undefined") return;
