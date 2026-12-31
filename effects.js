@@ -14,6 +14,32 @@
   addEventListener("scroll", () => document.documentElement.classList.toggle("fx-scrolled", scrollY > 6), { passive: true });
 })();
 
+/* Tap burst: the pressed button springs, its icon pops, and coloured dots fly out from the finger.
+   It runs on click, so scrolling over a button does not set it off. */
+(() => {
+  const TARGETS = ".btn,.bottom-nav a,.bottom-nav button,.tabs button,.qa,.sc,.nav a,.icon-btn,.pd-act,.pd-kpi,.pd-row,.ss-open,.cb-fab,.cb-chips button,.cb-go,.ql-apps a,.fx-chips a";
+  const COLORS = ["#2F7BF6", "#A066F7", "#14B88A", "#F59E0B", "#F43F5E"];
+  const reduced = matchMedia("(prefers-reduced-motion:reduce)");
+  const spring = "cubic-bezier(.2,.8,.3,1)";
+  const piece = (cls, x, y, frames, ms, colour) => {
+    const n = document.createElement("span"); n.className = cls; n.setAttribute("aria-hidden", "true");
+    n.style.left = `${x}px`; n.style.top = `${y}px`; if (colour) n.style.background = colour;
+    document.body.appendChild(n); n.animate(frames, { duration: ms, easing: spring, fill: "forwards" }); setTimeout(() => n.remove(), ms);
+  };
+  document.addEventListener("click", e => {
+    const el = e.target.closest?.(TARGETS); if (!el || el.disabled || reduced.matches || !el.animate) return;
+    el.animate([{ scale: 1 }, { scale: .9 }, { scale: 1.06 }, { scale: 1 }], { duration: 420, easing: "ease-out" });
+    el.querySelector(".pd-act span,svg.i")?.animate([{ rotate: "0deg", scale: 1 }, { rotate: "-14deg", scale: 1.25 }, { rotate: "9deg", scale: 1.1 }, { rotate: "0deg", scale: 1 }], { duration: 520, easing: "ease-out" });
+    if ((!e.clientX && !e.clientY) || document.querySelectorAll(".fx-spark").length > 30) return;   /* keyboard press, or many fast taps */
+    piece("fx-ring", e.clientX, e.clientY, [{ transform: "scale(.2)", opacity: .9 }, { transform: "scale(1.5)", opacity: 0 }], 480);
+    for (let i = 0; i < 10; i++) {
+      const turn = (Math.PI * 2 * i) / 10 + Math.random() * .4, far = 34 + Math.random() * 30;
+      piece("fx-spark", e.clientX, e.clientY, [{ transform: "translate(0,0) scale(1)", opacity: 1 },
+        { transform: `translate(${Math.cos(turn) * far}px,${Math.sin(turn) * far}px) scale(.2)`, opacity: 0 }], 520 + Math.random() * 160, COLORS[i % COLORS.length]);
+    }
+  }, true);
+})();
+
 /* Round shortcut pills at the top of every dashboard, built from the pages that person can already open. */
 (() => {
   if (typeof VIEWS === "undefined") return;
