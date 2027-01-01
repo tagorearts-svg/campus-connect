@@ -2793,10 +2793,10 @@ const MEDIA_BUCKET = "campus-media";
 const mediaUrl = p => sb.storage.from(MEDIA_BUCKET).getPublicUrl(p).data.publicUrl;
 const mediaOf = x => Array.isArray(x?.media) ? x.media.filter(m => m && m.path) : [];
 const mediaEl = (m, cls = "") => m.type === "video"
-  ? `<video class="${cls}" src="${esc(mediaUrl(m.path))}" muted playsinline preload="metadata"></video>`
+  ? `<video class="${cls}" poster="video-cover.jpg" src="${esc(mediaUrl(m.path))}" muted playsinline preload="metadata"></video>`
   : `<img class="${cls}" src="${esc(mediaUrl(m.path))}" alt="${esc(m.name || "")}" loading="lazy">`;
 const mediaGallery = list => list.length ? `<div class="m-gallery">${list.map(m => m.type === "video"
-  ? `<video src="${esc(mediaUrl(m.path))}" controls playsinline preload="metadata"></video>`
+  ? `<video poster="video-cover.jpg" src="${esc(mediaUrl(m.path))}" controls playsinline preload="metadata"></video>`
   : `<a href="${esc(mediaUrl(m.path))}" target="_blank" rel="noopener"><img src="${esc(mediaUrl(m.path))}" alt="${esc(m.name || "")}" loading="lazy"></a>`).join("")}</div>` : "";
 
 /* --- Admin picker: uploads at once, keeps the list until the form is saved --- */
@@ -3091,10 +3091,10 @@ const REDUCED = () => matchMedia?.("(prefers-reduced-motion: reduce)").matches;
       ${read.has(n.id) || role !== "student" ? "" : `<span class="nt-new">New</span>`}</button>`; };
     const scroll = notes.length > 3;
     const noteHref = role === "admin" ? "#circulars" : "#notices", evHref = role === "admin" || role === "student" ? "#events" : "";
-    const slide = (e, i) => { const m = mediaOf(e)[0], d = parseISO(e.event_date), left = Math.round((d - parseISO(TODAY)) / 864e5);
+    const slide = (e, i) => { const list = mediaOf(e), m = list.find(x => x.type !== "video") || list[0], film = list.some(x => x.type === "video"), d = parseISO(e.event_date), left = Math.round((d - parseISO(TODAY)) / 864e5);
       return `<button class="ev-slide ${i === 0 ? "on" : ""}" data-act="feed-event" data-id="${e.id}" data-i="${i}" aria-hidden="${i === 0 ? "false" : "true"}" ${i ? 'tabindex="-1"' : ""}>
         ${m && m.type !== "video" ? `<span class="ev-blur" style="background-image:url('${esc(encodeURI(mediaUrl(m.path)).replace(/'/g, "%27"))}')"></span>` : ""}
-        <span class="ev-bg ${m ? (m.type === "video" ? "ev-vid" : "") : "ev-blank c" + (i % 4)}">${m ? mediaEl(m) + (m.type === "video" ? `<span class="ev-play"></span>` : "") : `<span class="ev-sparks">${icon("star", "lg")}</span>`}</span><span class="ev-shade"></span>
+        <span class="ev-bg ${!m ? "ev-blank c" + (i % 4) : m.type === "video" ? "ev-film" : ""}">${!m ? `<span class="ev-sparks">${icon("star", "lg")}</span>` : m.type === "video" ? "" : mediaEl(m)}${film ? `<span class="ev-play"></span>` : ""}${m?.type === "video" ? `<span class="ev-watch">Tap to watch the video</span>` : ""}</span><span class="ev-shade"></span>
         <span class="ev-date"><b>${d.getDate()}</b>${d.toLocaleDateString("en-IN", { month: "short" })}</span>
         <span class="ev-when ${left < 0 ? "done" : ""}">${left < 0 ? "Completed" : left === 0 ? "Today" : left === 1 ? "Tomorrow" : `In ${left} days`}</span>
         <span class="ev-info"><span class="eyebrow">${esc(e.category)}</span><b>${esc(e.title)}</b><span>${e.venue ? esc(e.venue) + " · " : ""}${fmtDate(e.event_date)}</span></span></button>`; };
@@ -3124,8 +3124,6 @@ function evStart() {
   car.addEventListener("focusin", () => (car._hold = true)); car.addEventListener("focusout", () => (car._hold = false));
   _evTimer = setInterval(() => { const c = document.getElementById("ev-car"); if (!c) { clearInterval(_evTimer); return; } if (c._hold || document.hidden) return; evShow(_evIdx + 1); }, 4500);
 }
-/* a video shows only once it has a picture to show; until then phones would draw a large grey play icon */
-document.addEventListener("loadeddata", e => { if (e.target.closest?.(".ev-vid")) e.target.classList.add("ready"); }, true);
 /* swipe left or right on the poster */
 let _evX = null, _evY = 0;
 document.addEventListener("touchstart", e => { const c = e.target.closest?.("#ev-car"); _evX = c ? e.touches[0].clientX : null; if (c) { _evY = e.touches[0].clientY; c._hold = true; } }, { passive: true });

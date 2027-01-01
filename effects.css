@@ -436,8 +436,10 @@ a.pd-act{text-decoration:none;text-align:center}
 }
 .ev-blur{position:absolute;inset:-30px;background-size:cover;background-position:center;filter:blur(22px) saturate(1.2);opacity:.55}
 .ev-slide:not(.on) .ev-blur{display:none}
-.ev-vid video{opacity:0}.ev-vid video.ready{opacity:1}
-.ev-play{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 10px 24px rgba(0,0,0,.35);pointer-events:none}
+.ev-film{background:url(video-cover.jpg) center/cover}
+.feed.feed2 .ev-slide .ev-bg.ev-film{inset:0}
+.ev-watch{position:absolute;left:0;right:0;top:calc(50% + 44px);text-align:center;color:#fff;font-size:.82rem;font-weight:600;letter-spacing:.02em;opacity:.9}
+.ev-play{z-index:1;position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 10px 24px rgba(0,0,0,.35);pointer-events:none}
 .ev-play::after{content:"";position:absolute;left:23px;top:18px;border:11px solid transparent;border-left:17px solid #0B2545;border-right:0}
 /* sign-in messages stay readable on the dark page */
 .login .alert.bad,.login .alert.bad p,.login .alert.warn p,.login .alert.warn b{color:#7A1620}
