@@ -418,30 +418,27 @@ a.pd-act{text-decoration:none;text-align:center}
 .clgv.on-login{position:relative;width:100%;aspect-ratio:608/328;max-height:260px;border-radius:14px;flex:none}
 @media (min-width:901px){.pd-hero{min-height:240px}}
 .wv-prev{display:block;width:100%;max-width:608px;border-radius:12px;background:#06245A;aspect-ratio:608/328}
-/* dashboard on a phone: circulars on the left, events on the right */
+/* dashboard on a phone: events across the full width first, circulars under them */
 @media (max-width:640px){
-  .feed.feed2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch}
-  .feed.feed2 .ticker{grid-column:1/-1}
-  .feed.feed2 .f-col{min-width:0;padding:12px 10px;display:flex;flex-direction:column}
-  .feed.feed2 .f-col>.row.between{flex-wrap:wrap;gap:6px}
-  .feed.feed2 .f-col h2{font-size:.95rem;gap:5px}
-  .feed.feed2 .f-col h2 svg{width:16px;height:16px;flex:none}
-  .feed.feed2 .f-col .btn{width:100%;order:3;padding:5px 8px;font-size:.72rem;min-height:0}
-  .feed.feed2 .nt-view{margin-top:8px}
-  .feed.feed2 .nt-view.scroll,.pd-hero~.feed.feed2 .nt-view.scroll{height:220px}
-  .feed.feed2 .nt-card{display:block;padding:8px;min-width:0;text-align:left}
-  .feed.feed2 .nt-ic,.feed.feed2 .nt-thumb,.feed.feed2 .nt-new,.feed.feed2 .nt-card .f-txt .muted{display:none}
-  .feed.feed2 .nt-card .f-txt{display:block;min-width:0}
-  .feed.feed2 .nt-card .eyebrow{display:block;font-size:.6rem;letter-spacing:.04em}
-  .feed.feed2 .nt-card b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:.8rem;line-height:1.3;overflow-wrap:anywhere}
-  .feed.feed2 .ev-car{height:220px;margin-top:8px}
-  .feed.feed2 .ev-bg img,.feed.feed2 .ev-bg video{object-fit:contain}
-  .feed.feed2 .ev-nav,.feed.feed2 .ev-when,.feed.feed2 .ev-info .eyebrow,.feed.feed2 .ev-info span:not(.eyebrow){display:none}
-  .feed.feed2 .ev-date{transform:scale(.75);transform-origin:top left}
-  .feed.feed2 .ev-info{left:8px;right:8px;bottom:30px}
-  .feed.feed2 .ev-info b{white-space:normal;font-size:.82rem;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-  .feed.feed2 .ev-dots{gap:0}
+  .feed.feed2 .ticker{order:-2}
+  .feed.feed2 .f-events{order:-1}
+  .feed.feed2 .f-col{min-width:0;padding:14px 12px}
+  .feed.feed2 .ev-car{height:calc(min(100vw,440px) + 40px);margin-top:10px;border-radius:20px;background:#0B1F3A}
+  .feed.feed2 .ev-slide .ev-bg{inset:10px 10px 96px}
+  .feed.feed2 .ev-slide .ev-bg.ev-blank{inset:0}
+  .feed.feed2 .ev-bg img,.feed.feed2 .ev-bg video{object-fit:contain;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))}
+  .feed.feed2 .ev-slide .ev-shade{display:block;background:linear-gradient(to top,rgba(5,14,32,.92) 0,rgba(5,14,32,.7) 72px,transparent 98px)}
+  .feed.feed2 .ev-slide .ev-info{left:16px;right:16px;bottom:34px;gap:3px}
+  .feed.feed2 .ev-slide .ev-info b{font-size:1.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .feed.feed2 .ev-info>span:last-child{font-size:.78rem;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .feed.feed2 .ev-slide .ev-when{top:14px;bottom:auto;right:14px;z-index:1}
+  .feed.feed2 .ev-nav{display:none}
 }
+.ev-blur{position:absolute;inset:-30px;background-size:cover;background-position:center;filter:blur(22px) saturate(1.2);opacity:.55}
+.ev-slide:not(.on) .ev-blur{display:none}
+.ev-vid video{opacity:0}.ev-vid video.ready{opacity:1}
+.ev-play{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 10px 24px rgba(0,0,0,.35);pointer-events:none}
+.ev-play::after{content:"";position:absolute;left:23px;top:18px;border:11px solid transparent;border-left:17px solid #0B2545;border-right:0}
 /* sign-in messages stay readable on the dark page */
 .login .alert.bad,.login .alert.bad p,.login .alert.warn p,.login .alert.warn b{color:#7A1620}
 .login .alert.warn p,.login .alert.warn b{color:#6B3E00}

@@ -3093,15 +3093,16 @@ const REDUCED = () => matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const noteHref = role === "admin" ? "#circulars" : "#notices", evHref = role === "admin" || role === "student" ? "#events" : "";
     const slide = (e, i) => { const m = mediaOf(e)[0], d = parseISO(e.event_date), left = Math.round((d - parseISO(TODAY)) / 864e5);
       return `<button class="ev-slide ${i === 0 ? "on" : ""}" data-act="feed-event" data-id="${e.id}" data-i="${i}" aria-hidden="${i === 0 ? "false" : "true"}" ${i ? 'tabindex="-1"' : ""}>
-        <span class="ev-bg ${m ? "" : "ev-blank c" + (i % 4)}">${m ? mediaEl(m) : `<span class="ev-sparks">${icon("star", "lg")}</span>`}</span><span class="ev-shade"></span>
+        ${m && m.type !== "video" ? `<span class="ev-blur" style="background-image:url('${esc(encodeURI(mediaUrl(m.path)).replace(/'/g, "%27"))}')"></span>` : ""}
+        <span class="ev-bg ${m ? (m.type === "video" ? "ev-vid" : "") : "ev-blank c" + (i % 4)}">${m ? mediaEl(m) + (m.type === "video" ? `<span class="ev-play"></span>` : "") : `<span class="ev-sparks">${icon("star", "lg")}</span>`}</span><span class="ev-shade"></span>
         <span class="ev-date"><b>${d.getDate()}</b>${d.toLocaleDateString("en-IN", { month: "short" })}</span>
         <span class="ev-when ${left < 0 ? "done" : ""}">${left < 0 ? "Completed" : left === 0 ? "Today" : left === 1 ? "Tomorrow" : `In ${left} days`}</span>
         <span class="ev-info"><span class="eyebrow">${esc(e.category)}</span><b>${esc(e.title)}</b><span>${e.venue ? esc(e.venue) + " · " : ""}${fmtDate(e.event_date)}</span></span></button>`; };
     return `<section class="feed feed2">
       ${ticker}
-      <div class="card f-col"><div class="row between"><h2>${icon("mega")} Circulars</h2><a class="btn btn-ghost btn-sm" href="${noteHref}">View all</a></div>
+      <div class="card f-col f-notes"><div class="row between"><h2>${icon("mega")} Circulars</h2><a class="btn btn-ghost btn-sm" href="${noteHref}">View all</a></div>
         ${notes.length ? `<div class="nt-view ${scroll ? "scroll" : ""}"><div class="nt-run" style="--dur:${notes.length * 4.5}s">${notes.map(noteCard).join("")}${scroll ? `<div class="nt-dup" aria-hidden="true">${notes.map(noteCard).join("").replace(/<button /g, '<button tabindex="-1" ')}</div>` : ""}</div></div>` : empty("No circulars yet.")}</div>
-      <div class="card f-col"><div class="row between"><h2>${icon("star")} Events</h2>${evHref ? `<a class="btn btn-ghost btn-sm" href="${evHref}">View all</a>` : ""}</div>
+      <div class="card f-col f-events"><div class="row between"><h2>${icon("star")} Events</h2>${evHref ? `<a class="btn btn-ghost btn-sm" href="${evHref}">View all</a>` : ""}</div>
         ${evs.length ? `<div class="ev-car" id="ev-car" data-n="${evs.length}"><div class="ev-stage">${evs.map(slide).join("")}</div>
           ${evs.length > 1 ? `<button class="ev-nav prev" data-act="ev-go" data-d="-1" aria-label="Previous event">${icon("right", "sm")}</button><button class="ev-nav next" data-act="ev-go" data-d="1" aria-label="Next event">${icon("right", "sm")}</button>
           <div class="ev-dots">${evs.map((e, i) => `<button class="${i ? "" : "on"}" data-act="ev-dot" data-i="${i}" aria-label="Event ${i + 1}"><i></i></button>`).join("")}</div>` : ""}</div>` : empty("No events yet.")}</div>
@@ -3123,6 +3124,16 @@ function evStart() {
   car.addEventListener("focusin", () => (car._hold = true)); car.addEventListener("focusout", () => (car._hold = false));
   _evTimer = setInterval(() => { const c = document.getElementById("ev-car"); if (!c) { clearInterval(_evTimer); return; } if (c._hold || document.hidden) return; evShow(_evIdx + 1); }, 4500);
 }
+/* a video shows only once it has a picture to show; until then phones would draw a large grey play icon */
+document.addEventListener("loadeddata", e => { if (e.target.closest?.(".ev-vid")) e.target.classList.add("ready"); }, true);
+/* swipe left or right on the poster */
+let _evX = null, _evY = 0;
+document.addEventListener("touchstart", e => { const c = e.target.closest?.("#ev-car"); _evX = c ? e.touches[0].clientX : null; if (c) { _evY = e.touches[0].clientY; c._hold = true; } }, { passive: true });
+document.addEventListener("touchend", e => {
+  if (_evX == null) return; const car = document.getElementById("ev-car"), dx = e.changedTouches[0].clientX - _evX, dy = e.changedTouches[0].clientY - _evY; _evX = null; if (!car) return;
+  car._hold = false;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) evShow(_evIdx + (dx < 0 ? 1 : -1));
+}, { passive: true });
 ACT["ev-go"] = t => { evShow(_evIdx + Number(t.dataset.d)); };
 ACT["ev-dot"] = t => { evShow(Number(t.dataset.i)); };
 new MutationObserver(() => { const car = document.getElementById("ev-car"); if (car && !car._wired) { car._wired = true; evStart(); } }).observe(document.body, { childList: true, subtree: true });
