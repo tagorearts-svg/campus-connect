@@ -3823,14 +3823,30 @@ FETCH.myatt = () => { const [a, b] = monthRange(monthOf()); return q(sb.from("st
 LOAD.faculty.myatt = () => { S.ui.saMonth = S.ui.saMonth || TODAY.slice(0, 7); return need(["myatt"]); }; LOAD.hod.myatt = LOAD.faculty.myatt;
 const myAtt = () => {
   const rs = (S.data.myatt || []).filter(r => hdEff(r, r.on_date, S.me.department_id)), c = tally(rs), m = Object.fromEntries(rs.map(r => [r.on_date, r])), [a, b] = monthRange(monthOf()), lead = (dowOf(a) + 6) % 7, days = saDays(a, b);
-  const cells = [...Array(lead).fill(`<div class="sacal-x"></div>`), ...days.map(d => { const r = m[d], hol = !r && saHol(d, S.me.department_id); return `<div class="sacal-d ${r ? "sa-" + r.status : hol ? "sa-hol" : "sa-none"}${r && isLate(r) ? " late" : ""}${d === TODAY ? " today" : ""}${dowOf(d) === 0 ? " sun" : ""}"><b>${+d.slice(8)}</b>${r ? `<span>${SA_CODE[r.status]}</span><small>${r.in_time ? fmtT(r.in_time) : esc(r.leave_name || SA_LABEL[r.status])}</small>` : hol ? `<span>HL</span><small>${esc(hol)}</small>` : `<small>${d > TODAY ? "" : "–"}</small>`}</div>`; })];
+  const cells = [...Array(lead).fill(`<div class="sacal-x"></div>`), ...days.map(d => { const r = m[d], hol = !r && saHol(d, S.me.department_id); return `<div class="sacal-d ${r ? "sa-" + r.status : hol ? "sa-hol" : "sa-none"}${r && isLate(r) ? " late" : ""}${d === TODAY ? " today" : ""}${dowOf(d) === 0 ? " sun" : ""}"${r || hol || d <= TODAY ? ` data-act="myatt-day" data-date="${d}" tabindex="0" role="button" aria-label="Details for ${fmtDate(d)}"` : ""}><b>${+d.slice(8)}</b>${r ? `<span>${SA_CODE[r.status]}</span><small>${r.in_time ? fmtT(r.in_time) : esc(r.leave_name || SA_LABEL[r.status])}</small>` : hol ? `<span>HL</span><small>${esc(hol)}</small>` : `<small>${d > TODAY ? "" : "–"}</small>`}</div>`; })];
   return `${pageHead("My Attendance", "Your attendance, day by day, from the biometric machine.")}
   <section class="card stack"><div class="row filter-row" style="align-items:flex-end"><div class="field" style="max-width:190px"><label for="sa-m">Month</label><input class="input" type="month" id="sa-m" value="${monthOf()}" max="${saMaxMonth()}" data-ui="saMonth" data-reload="1"></div></div>
   <div class="grid g4">${stat("Present", c.present, c.od ? `${c.od} on duty` : "", "check", "ok")}${stat("Half day", c.half, "", "clock", "warn")}${stat("Absent", c.absent, "", "x", "bad")}${stat("Leave", c.cl + c.pl + c.leave, `CL ${c.cl} · PL ${c.pl}${c.leave ? " · other " + c.leave : ""}`, "calendar")}${stat("Late", c.late, `after ${fmtT(hhmm(lateMin()))}`, "alert")}${stat("Attendance", c.pct == null ? "–" : c.pct + "%", "", "chart")}</div>
-  ${saLegend()}
+  ${saLegend()}<span class="muted" style="font-size:.8rem">Tap a date to see the details.</span>
   <div class="sacal"><div class="sacal-h">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(x => `<span>${x}</span>`).join("")}</div><div class="sacal-g">${cells.join("")}</div></div></section>`;
 };
 VIEWS.faculty.myatt = myAtt; VIEWS.hod.myatt = myAtt;
+ACT["myatt-day"] = t => {
+  const d = t.dataset.date, dept = S.me.department_id, r = (S.data.myatt || []).find(x => x.on_date === d && hdEff(x, d, dept)), hol = saHol(d, dept);
+  const line = (k, v) => `<div class="row between" style="gap:12px;padding:9px 0;border-bottom:1px solid rgba(120,140,170,.18)"><span class="muted">${k}</span><b style="text-align:right">${v}</b></div>`;
+  let h = "";
+  if (r) {
+    const mins = r.in_time && r.out_time ? Math.max(0, toMin(r.out_time) - toMin(r.in_time)) : 0, worked = r.in_time || r.out_time || r.status === "present" || r.status === "half";
+    const note = [isLate(r) ? "Late" : "", isEarly(r) ? "Left early" : ""].filter(Boolean).join(", ");
+    h += line("Status", badge(SA_LABEL[r.status], SA_TONE[r.status]));
+    if (r.leave_name) h += line("Leave", esc(r.leave_name));
+    if (worked) h += line("In time", fmtT(r.in_time)) + line("Out time", fmtT(r.out_time)) + line("Hours", mins ? `${Math.floor(mins / 60)}h ${pad(mins % 60)}m` : "–");
+    if (note) h += line("Note", note);
+    if (hol) h += line("Holiday", esc(hol));
+  } else if (hol) h = line("Status", badge("Holiday", "info")) + line("Holiday", esc(hol));
+  else h = `<p class="muted" style="margin:0">No attendance recorded for this day.</p>`;
+  openModal({ title: `${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][dowOf(d)]}, ${fmtDate(d)}`, body: h, foot: `<button class="btn btn-primary" data-act="close-modal">Close</button>` });
+};
 const grpPush = (role, names, item) => { const g = NAV[role].find(x => names.test(x[0])) || NAV[role][0]; g[1].push(item); };
 grpPush("admin", /people/i, ["staffatt", "Staff Attendance", "clock"]); grpPush("hod", /department/i, ["staffatt", "Staff Attendance", "clock"]);
 NAV.hod[0][1].push(["myatt", "My Attendance", "check"]); NAV.faculty[0][1].push(["myatt", "My Attendance", "check"]);

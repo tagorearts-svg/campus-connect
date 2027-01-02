@@ -406,6 +406,7 @@ tr.row-bad td{background:var(--bad-soft)}
 .sacal-h,.sacal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .sacal-h span{text-align:center;font-size:.75rem;font-weight:600;opacity:.65;padding:4px 0}
 .sacal-d{min-height:68px;border-radius:10px;padding:6px 7px;display:flex;flex-direction:column;gap:2px;color:var(--sc);background:var(--sb);border:1px solid rgba(0,0,0,.06)}
+.sacal-d[data-act]{cursor:pointer}.sacal-d[data-act]:active{transform:scale(.94)}
 .sacal-d b{font-size:.78rem;color:var(--fg,#13294b)}.sacal-d span{font-weight:800;font-size:1rem}.sacal-d small{font-size:.66rem;opacity:.8}
 .sacal-d.sa-none{background:transparent;color:#9aa8bb}.sacal-d.sun.sa-none{background:rgba(120,140,170,.1)}
 .sacal-d.late{box-shadow:inset 0 -3px 0 #e0a100}.sacal-d.today{outline:2px solid #1d4fa8}
