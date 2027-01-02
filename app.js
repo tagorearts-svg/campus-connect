@@ -3457,18 +3457,19 @@ quickLinks = function () {
 const SESS = { fresh: false, ch: null, timer: null, kicking: false };
 const jwtSid = () => { try { return JSON.parse(atob((S.session?.access_token || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).session_id || null; } catch { return null; } };
 { const o = FORM.signin; FORM.signin = async (v, btn) => { SESS.fresh = true; try { await o(v, btn); } finally { setTimeout(() => { SESS.fresh = false; }, 15000); } }; }
-function sessUnwatch() { if (SESS.timer) clearInterval(SESS.timer); SESS.timer = null; if (SESS.ch) { try { sb.removeChannel(SESS.ch); } catch {} } SESS.ch = null; }
+function sessUnwatch() { if (SESS.timer) clearInterval(SESS.timer); SESS.timer = null; SESS.uid = null; if (SESS.ch) { try { sb.removeChannel(SESS.ch); } catch {} } SESS.ch = null; }
 async function sessKicked() {
   if (SESS.kicking || !S.me) return; SESS.kicking = true; sessUnwatch();
   try { await signOutNow(); } finally { SESS.kicking = false; }
   S.ui = { loginError: "You were signed out because your account was just signed in on another device. Only one sign-in is allowed at a time." }; render();
 }
 async function sessCheck() {
-  if (!S.me || SESS.kicking) return; const sid = jwtSid(); if (!sid) return;
-  try { const row = await q(sb.from("active_sessions").select("session_id").eq("person_id", S.me.id).maybeSingle()); if (row && row.session_id !== sid) sessKicked(); } catch (e) { console.warn("session check", e); }
+  /* SESS.uid is the account that signed in. S.me is someone else during "View as". */
+  if (!S.me || !SESS.uid || SESS.kicking) return; const sid = jwtSid(); if (!sid) return;
+  try { const row = await q(sb.from("active_sessions").select("session_id").eq("person_id", SESS.uid).maybeSingle()); if (row && row.session_id !== sid) sessKicked(); } catch (e) { console.warn("session check", e); }
 }
 function sessWatch() {
-  sessUnwatch(); const me = S.me.id;
+  sessUnwatch(); const me = SESS.uid = S.me.id;
   if (sb.channel) { try { SESS.ch = sb.channel("sess-" + me).on("postgres_changes", { event: "*", schema: "public", table: "active_sessions", filter: `person_id=eq.${me}` }, p => { const n = p.new?.session_id; if (n && n !== jwtSid()) sessKicked(); }).subscribe(); } catch (e) { console.warn(e); } }
   SESS.timer = setInterval(sessCheck, 30000);
 }
